@@ -377,7 +377,8 @@ clean:
 
 veryclean: clean
 	-rm -f *.o *.gcno *.gcda *.out *~ #*#
-	-rm -rf $(PGM:=.dSYM) $(CPGM:=.dSYM) $(CDRVPGM:=.dSYM) $(FPGM:=.dSYM)
+	-rm -f $(FSRCGEN)
+	-rm -rf *.dSYM
 
 ${FSRCGEN}: ../docs/minpack-documentation.txt
 	cat $< | awk  '					\
