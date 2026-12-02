@@ -62,8 +62,9 @@ void __cminpack_lapack__(geqrf_)(
   __cminpack_real__ *tau, __cminpack_real__ *work, __CLPK_integer *lwork, __CLPK_integer *info);
 #endif
 
-/* lmcore: the iteration shared by lmdif and lmder (in lmder.c). Internal:
-   not part of the API. The callbacks are described in lmder.c. */
+/* lmcore and hybcore: the iterations shared by lmdif and lmder (in lmder.c),
+   and by hybrd and hybrj (in hybrj.c). Internal: not part of the API. The
+   callbacks are described in lmder.c and hybrj.c. */
 typedef int (*cminpack_lmcore_fcn)(void *data, int m, int n,
   const __cminpack_real__ *x, __cminpack_real__ *fvec, int iflag);
 typedef int (*cminpack_lmcore_jac)(void *data, int m, int n,
@@ -76,6 +77,21 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
   __cminpack_real__ ftol, __cminpack_real__ xtol, __cminpack_real__ gtol,
   int maxfev, __cminpack_real__ *diag, int mode, __cminpack_real__ factor,
   int nprint, int *nfev, int *njev, int *ipvt, __cminpack_real__ *qtf,
+  __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
+  __cminpack_real__ *wa4);
+
+typedef int (*cminpack_hybcore_fcn)(void *data, int n,
+  const __cminpack_real__ *x, __cminpack_real__ *fvec, int iflag);
+typedef int (*cminpack_hybcore_jac)(void *data, int n,
+  __cminpack_real__ *x, __cminpack_real__ *fvec, __cminpack_real__ *fjac,
+  int ldfjac, __cminpack_real__ *wa1, __cminpack_real__ *wa2);
+__cminpack_attr__
+int __cminpack_func__(hybcore)(cminpack_hybcore_fcn fcn, cminpack_hybcore_jac jac,
+  void *data, int jac_nfev, int n, __cminpack_real__ *x,
+  __cminpack_real__ *fvec, __cminpack_real__ *fjac, int ldfjac,
+  __cminpack_real__ xtol, int maxfev, __cminpack_real__ *diag, int mode,
+  __cminpack_real__ factor, int nprint, int *nfev, int *njev,
+  __cminpack_real__ *r, int lr, __cminpack_real__ *qtf,
   __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
   __cminpack_real__ *wa4);
 
