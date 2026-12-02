@@ -67,7 +67,10 @@ jobs:
         run: |
           cd cminpack
           make longdouble
+          # Only the built files matter here, not the test results; but if
+          # the build fails, the check below would pass without testing them.
           make -C examples ctest LIBSUFFIX=ld CFLAGS="-g -Wall -D__cminpack_long_double__" || true
+          test -x examples/ldtcppwrap && test -x examples/cmpfiles
           make -C examples tchkder.f
           make veryclean
           git status --short --ignored
