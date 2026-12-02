@@ -313,7 +313,7 @@ when those options are on.</p>
 
 <h2>Simulating box constraints</h2>
 
-<p>Note that box constraints can easily be simulated in C++ Minpack, using a change of variables in the function (that hint was found in the <a href="http://apps.jcns.fz-juelich.de/doku/sc/lmfit:constraints">lmfit documentation</a>).</p>
+<p>Note that box constraints can easily be simulated in C++ Minpack, using a change of variables in the function (that hint was found in the <a href="https://web.archive.org/web/20190204223728/http://apps.jcns.fz-juelich.de/doku/sc/lmfit:constraints">lmfit documentation</a> (archived)).</p>
 
 <p>For example, say you want <code>xmin[j] &lt; x[j] &lt; xmax[j]</code>, just apply the following change of variable at the beginning of <code>fcn</code> on the variables vector, and also on the computed solution after the optimization was performed:</p>
 <pre>
