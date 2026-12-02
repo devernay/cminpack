@@ -378,7 +378,7 @@ clean:
 veryclean: clean
 	-rm -f *.o *.gcno *.gcda *.out *~ #*#
 	-rm -f $(FSRCGEN)
-	-rm -rf *.dSYM
+	-rm -rf *.dSYM __pycache__
 
 ${FSRCGEN}: ../docs/minpack-documentation.txt
 	cat $< | awk  '					\
