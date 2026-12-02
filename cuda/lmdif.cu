@@ -6,6 +6,7 @@
 #include "fdjac2.cu"
 #include "lmpar.cu"
 #include "qrfac.cu"
+#include "lmder.cu"   /* lmcore */
 #include <lmdif.c>
 
 #endif
