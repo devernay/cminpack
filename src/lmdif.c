@@ -239,8 +239,146 @@ int __cminpack_func__(lmdif)(__cminpack_decl_fcn_mn__ void *p, int m, int n, rea
     data.epsfcn = epsfcn;
     return __cminpack_func__(lmcore)(lmdif_fcn, lmdif_jac, &data, n, m, n,
 	x, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag, mode, factor,
-	nprint, nfev, &njev, ipvt, qtf, wa1, wa2, wa3, wa4);
+	nprint, nfev, &njev, ipvt, qtf, wa1, wa2, wa3, wa4, NULL, NULL, NULL);
 
 /*     last card of subroutine lmdif. */
 
 } /* lmdif_ */
+
+/* lmdif_bc: lmdif with bounds lb <= x <= ub (see cminpack.h). The function
+   is never evaluated outside the box: lmcore keeps its trial points in the
+   box, and lmdif_bc_jac takes each difference step towards the inside. */
+
+typedef struct {
+    lmdif_data d;   /* first, so that lmdif_fcn can be used */
+    const real *lb, *ub;
+    int *nfev;      /* lmdif_bc_jac adds its evaluations to *nfev */
+} lmdif_bc_data;
+
+/* the point x[j] + h of the difference step for variable j, taken towards
+   the inside of the box: if x[j] + h is above ub[j], the step is -h, and if
+   the box is narrower than h on both sides, the step goes to the farther
+   bound. */
+__cminpack_attr__
+static real lmdif_bc_point(real xj, real h, real lb, real ub)
+{
+    if (xj + h > ub) {
+        if (xj - h >= lb) {
+            h = -h;
+        } else if (ub - xj >= xj - lb) {
+            h = ub - xj;
+        } else {
+            h = lb - xj;
+        }
+    }
+    xj += h;
+    if (xj < lb) {
+        xj = lb;
+    }
+    if (xj > ub) {
+        xj = ub;
+    }
+    return xj;
+}
+
+/* fdjac2 with bounds. A fixed variable (lb[j] == ub[j]) gets a zero column
+   without evaluating fcn_mn. Column j divides by the actual step
+   xj - x[j], which may differ from h (rounding, or a step clamped to the
+   box). If |x[j]| < 1 and the step h = eps |x[j]| changed no f_i by more
+   than 10 rounding errors (10 epsmch |f_i|), the column is mostly rounding
+   noise, or zero: this happens when a step onto a bound leaves x[j] tiny,
+   and would stop lmcore at a wrong point. The column is then computed again
+   once, with h = eps. Every evaluation is added to *d->nfev. */
+__cminpack_attr__
+static int lmdif_bc_jac(void *data, int m, int n, real *x, real *fvec,
+	real *fjac, int ldfjac, real *wa)
+{
+    lmdif_bc_data *d = (lmdif_bc_data *)data;
+    const real lbinf = -HUGE_VAL, ubinf = HUGE_VAL;
+    const real *lb = d->lb, *ub = d->ub;
+#ifndef __CUDACC__
+    cminpack_func_mn fcn_mn = d->d.fcn_mn;
+#endif
+    real h, eps, temp, xj, xprev, lbj, ubj, epsmch;
+    int i, j, iflag, retry, lost;
+
+    epsmch = __cminpack_func__(dpmpar)(1);
+    eps = sqrt((max(d->d.epsfcn,epsmch)));
+    for (j = 0; j < n; ++j) {
+        temp = x[j];
+        lbj = lb != NULL ? lb[j] : lbinf;
+        ubj = ub != NULL ? ub[j] : ubinf;
+        if (lbj == ubj) {
+            for (i = 0; i < m; ++i) {
+                fjac[i + j * ldfjac] = 0.;
+            }
+            continue;
+        }
+        h = eps * fabs(temp);
+        if (h == 0.) {
+            h = eps;
+        }
+        xj = lmdif_bc_point(temp, h, lbj, ubj);
+        for (retry = 0; ; retry = 1) {
+            x[j] = xj;
+            iflag = fcn_mn(d->d.p, m, n, x, wa, 2);
+            ++*d->nfev;
+            x[j] = temp;
+            if (iflag < 0) {
+                return iflag;
+            }
+            h = xj - temp;
+            for (i = 0; i < m; ++i) {
+                fjac[i + j * ldfjac] = (wa[i] - fvec[i]) / h;
+            }
+            lost = !retry && fabs(temp) < 1.;
+            for (i = 0; lost && i < m; ++i) {
+                lost = fabs(wa[i] - fvec[i]) <= 10 * epsmch * fabs(fvec[i]);
+            }
+            xprev = xj;
+            if (lost) {
+                xj = lmdif_bc_point(temp, eps, lbj, ubj);
+            }
+            if (!lost || xj == xprev) {
+                break;
+            }
+        }
+    }
+    return 0;
+}
+
+__cminpack_attr__
+int __cminpack_func__(lmdif_bc)(__cminpack_decl_fcn_mn__ void *p, int m,
+	int n, real *x, const real *lb, const real *ub, real *fvec, real ftol,
+	real xtol, real gtol, int maxfev, real epsfcn, real *diag, int mode,
+	real factor, int nprint, int *nfev, real *fjac, int ldfjac, int *ipvt,
+	real *qtf, real *wa1, real *wa2, real *wa3, real *wa4, real *wab)
+{
+    lmdif_bc_data data;
+    int finite;
+    int njev;   /* counted by lmcore, not returned by lmdif_bc */
+
+    *nfev = 0;
+    finite = __cminpack_func__(lmbc_check)(n, x, lb, ub);
+    if (finite < 0 || (finite && wab == NULL)) {
+        return 0;
+    }
+#ifndef __CUDACC__
+    data.d.fcn_mn = fcn_mn;
+#endif
+    data.d.p = p;
+    data.d.epsfcn = epsfcn;
+    if (!finite) {
+        return __cminpack_func__(lmcore)(lmdif_fcn, lmdif_jac, &data.d, n,
+            m, n, x, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag, mode,
+            factor, nprint, nfev, &njev, ipvt, qtf, wa1, wa2, wa3, wa4,
+            NULL, NULL, NULL);
+    }
+    data.lb = lb;
+    data.ub = ub;
+    data.nfev = nfev;
+    return __cminpack_func__(lmcore)(lmdif_fcn, lmdif_bc_jac, &data,
+        0, m, n, x, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev,
+        diag, mode, factor, nprint, nfev, &njev, ipvt, qtf, wa1, wa2, wa3,
+        wa4, lb, ub, wab);
+} /* lmdif_bc */

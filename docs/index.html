@@ -157,7 +157,7 @@ which came from the FORTRAN version:</p>
 
 <p><code>include/cminpackcpp.hpp</code> is a header-only C++ wrapper (issue <a href="https://github.com/devernay/cminpack/issues/74">#74</a>). The C API takes the user callback as a plain function pointer plus an opaque <code>void *p</code> for user data, which a capturing lambda, a functor, or a <code>std::function</code> cannot satisfy. The wrapper adds overloads in namespace <code>cminpack</code> that accept <b>any callable</b> whose signature matches the C callback minus the leading <code>void *p</code>; the callable is forwarded through the <code>void *p</code> slot by a small template trampoline, so no global state is needed. It adds no allocation and no virtual dispatch, and the callable only has to outlive the solver call.</p>
 
-<p>The wrapped entry points are <code>hybrd1</code>/<code>hybrd</code> and <code>hybrj1</code> (nonlinear equations), and <code>lmdif1</code>/<code>lmdif</code>, <code>lmder1</code>/<code>lmder</code> and <code>lmstr1</code>/<code>lmstr</code> (least squares). Every argument after the callable is identical to the C function &mdash; you just drop the <code>(fcn, p)</code> pair and pass your callable first:</p>
+<p>The wrapped entry points are <code>hybrd1</code>/<code>hybrd</code> and <code>hybrj1</code> (nonlinear equations), and <code>lmdif1</code>/<code>lmdif</code>, <code>lmder1</code>/<code>lmder</code>, <code>lmstr1</code>/<code>lmstr</code>, and the bounded <code>lmdif1_bc</code>/<code>lmdif_bc</code> and <code>lmder1_bc</code>/<code>lmder_bc</code> (least squares). Every argument after the callable is identical to the C function &mdash; you just drop the <code>(fcn, p)</code> pair and pass your callable first:</p>
 
 <pre>#include &lt;cminpackcpp.hpp&gt;
 #include &lt;vector&gt;
@@ -311,9 +311,23 @@ when those options are on.</p>
        P. Rabinowitz, editor. Gordon and Breach, 1970.</li>
 </ul>
 
+<h2>Box constraints</h2>
+
+<p><code>lmder_bc</code>, <code>lmdif_bc</code> and their short forms <code>lmder1_bc</code> and <code>lmdif1_bc</code> minimize the sum of squares with bounds <code>lb[j] &lt;= x[j] &lt;= ub[j]</code> on the variables. They take the arguments of <code>lmder</code>, <code>lmdif</code>, <code>lmder1</code> and <code>lmdif1</code>, with the bounds right after <code>x</code> and, for the long forms, a work array <code>wab</code> of length <code>3*n</code> at the end; the short forms need <code>lwa &gt;= 8*n + m</code> (<code>lmder1_bc</code>) and <code>lwa &gt;= m*n + 8*n + m</code> (<code>lmdif1_bc</code>). Either bound array may be <code>NULL</code>, an element may be <code>-HUGE_VAL</code> or <code>HUGE_VAL</code> for no bound, and <code>lb[j] == ub[j]</code> keeps <code>x[j]</code> fixed. The starting point must be in the box, and the long forms need <code>wab</code> if a bound is finite (otherwise the return value is 0 and the function is not called). The function is never evaluated outside the box, and the iterates may be exactly on a bound, so the Jacobian must be finite and moderate on the faces of the box: with <code>mode = 1</code>, a function like <code>sqrt(x[j])</code> or <code>log(x[j])</code> with a bound at its singularity can stall, because the scaling of <code>x[j]</code> never decreases; use <code>mode = 2</code>, or move the bound off the singularity. Without any finite bound, the results are exactly those of the unbounded functions. <code>covar</code> and <code>covar1</code> work on the returned <code>fjac</code> and <code>ipvt</code>, but they report a zero variance for a variable frozen on a bound (or fixed), which is not an uncertainty estimate. The C++ bindings have the same four functions.</p>
+
+<p>The method is MINPACK's Levenberg-Marquardt iteration, with steps that stay in the box, a predicted reduction computed for the step actually taken, and a projected-gradient (Cauchy) step as a safeguard. These rules follow the hypotheses of the convergence theory of trust-region methods for bound constraints (Conn, Gould and Toint 1988; Mor&eacute; 1988). See <a href="https://github.com/devernay/cminpack/issues/204">issue #204</a> for the details and references.</p>
+
+<pre>
+  real lb[3] = { 0., 0.1, 0.5 }, ub[3] = { 2., 1.5, 2.3 };
+  real x[3] = { 1., 1., 1. }, fvec[15], fjac[15*3], wa[8*3 + 15];
+  int ipvt[3];
+  int info = lmder1_bc(fcn, &amp;data, 15, 3, x, lb, ub, fvec, fjac, 15, tol,
+                       ipvt, wa, 8*3 + 15);
+</pre>
+
 <h2>Simulating box constraints</h2>
 
-<p>Note that box constraints can easily be simulated in C++ Minpack, using a change of variables in the function (that hint was found in the <a href="https://web.archive.org/web/20190204223728/http://apps.jcns.fz-juelich.de/doku/sc/lmfit:constraints">lmfit documentation</a> (archived)).</p>
+<p>Box constraints can also be simulated in C++ Minpack, using a change of variables in the function (that hint was found in the <a href="https://web.archive.org/web/20190204223728/http://apps.jcns.fz-juelich.de/doku/sc/lmfit:constraints">lmfit documentation</a> (archived)).</p>
 
 <p>For example, say you want <code>xmin[j] &lt; x[j] &lt; xmax[j]</code>, just apply the following change of variable at the beginning of <code>fcn</code> on the variables vector, and also on the computed solution after the optimization was performed:</p>
 <pre>
@@ -541,7 +555,7 @@ when those options are on.</p>
 
 <p>There is now a very powerful alternative to MINPACK, which is the <a href="http://ceres-solver.org/">Ceres Solver</a>. You may want to consider using Ceres for any new project.</p>
 
-<p>The main feature that's missing on cminpack is the possibility to add constraints on variables. Simple boundary constraints should be enough, as implemented in <a href="http://www.alglib.net/optimization/levenbergmarquardt.php">ALGLIB</a> or <a href="http://www.physics.wisc.edu/~craigm/idl/cmpfit.html">MPFIT</a>, and they can easily be implemented using the hack above (section "Simulating box constraints").</p>
+<p>Bounds on the variables are available in <code>lmder_bc</code> and <code>lmdif_bc</code> (section "Box constraints"); <code>lmstr</code> does not have them yet.</p>
 
 <p><a href="http://www.ics.forth.gr/~lourakis/levmar/">levmar</a> also has linear constraints, but they should not be necessary since linear constraints can be changed to box constraints by a simple change of variables. If you really need nonlinear constraints, and no reparameterization of variables (which may be able to linearize these constraints), you should consider using <a href="http://ab-initio.mit.edu/wiki/index.php/NLopt">NLopt</a> instead of cminpack.</p>
 

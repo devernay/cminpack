@@ -64,7 +64,9 @@ void __cminpack_lapack__(geqrf_)(
 
 /* lmcore and hybcore: the iterations shared by lmdif and lmder (in lmder.c),
    and by hybrd and hybrj (in hybrj.c). Internal: not part of the API. The
-   callbacks are described in lmder.c and hybrj.c. */
+   callbacks are described in lmder.c and hybrj.c. lmcore also does the
+   bounded iteration of lmder_bc and lmdif_bc: lb, ub and wab are NULL for
+   lmder and lmdif. */
 typedef int (*cminpack_lmcore_fcn)(void *data, int m, int n,
   const __cminpack_real__ *x, __cminpack_real__ *fvec, int iflag);
 typedef int (*cminpack_lmcore_jac)(void *data, int m, int n,
@@ -78,7 +80,11 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
   int maxfev, __cminpack_real__ *diag, int mode, __cminpack_real__ factor,
   int nprint, int *nfev, int *njev, int *ipvt, __cminpack_real__ *qtf,
   __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
-  __cminpack_real__ *wa4);
+  __cminpack_real__ *wa4, const __cminpack_real__ *lb,
+  const __cminpack_real__ *ub, __cminpack_real__ *wab);
+__cminpack_attr__
+int __cminpack_func__(lmbc_check)(int n, const __cminpack_real__ *x,
+  const __cminpack_real__ *lb, const __cminpack_real__ *ub);
 
 typedef int (*cminpack_hybcore_fcn)(void *data, int n,
   const __cminpack_real__ *x, __cminpack_real__ *fvec, int iflag);

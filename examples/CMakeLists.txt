@@ -142,6 +142,13 @@ if (BUILD_EXAMPLES)
     add_test (NAME ${p}thybrjfd
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}thybrjfd>)
 
+    # Bounded solvers lmder_bc and lmdif_bc (issue #204): self-checking API
+    # tests and bound-constrained test problems. See tlmbcc.c.
+    add_executable (${p}tlmbcc tlmbcc.c)
+    target_link_libraries (${p}tlmbcc ${lib})
+    add_test (NAME ${p}tlmbcc
+      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmbcc>)
+
     # dpmpar(1) must be the machine precision. See tissue198.c.
     add_executable (${p}tissue198 tissue198.c)
     target_link_libraries (${p}tissue198 ${lib})

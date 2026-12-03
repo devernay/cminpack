@@ -58,9 +58,10 @@ If the callable throws, the solver is stopped as if it returned -1, the callable
 is not called again, and the exception is rethrown after the solver returns.
 
 The wrapped entry points are `hybrd1`/`hybrd` and `hybrj1` (nonlinear
-equations), and `lmdif1`/`lmdif`, `lmder1`/`lmder` and `lmstr1`/`lmstr` (least
-squares). Every argument after the callable is identical to the C function — you
-just drop the `(fcn, p)` pair and pass your callable first:
+equations), and `lmdif1`/`lmdif`, `lmder1`/`lmder`, `lmstr1`/`lmstr`, and the
+bounded `lmdif1_bc`/`lmdif_bc` and `lmder1_bc`/`lmder_bc` (least squares).
+Every argument after the callable is identical to the C function — you just
+drop the `(fcn, p)` pair and pass your callable first:
 
 ```cpp
 #include <cminpackcpp.hpp>
