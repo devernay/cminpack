@@ -8,6 +8,15 @@
 # reference. Instead this checks that the driver runs the whole problem set to
 # completion, exits successfully, and produces no NaN -- catching crashes,
 # hangs (via the ctest timeout) and NaN propagation regressions portably.
+#
+# Optional variables:
+#   EXPECTED_STATUS  exit status the driver must return (default 0). When it is
+#                    not 0 (e.g. 1 for a bad input), only the status is checked.
+#   TIMEOUT          seconds after which the driver itself is killed (and the
+#                    test fails). Unset by default: the full problem sets are
+#                    slow under emulators and in Debug builds, so they rely on
+#                    the ctest timeout. Set it for short tests, because ctest
+#                    kills this script on timeout but not the driver under it.
 
 # Handle multi-config generators (e.g. Visual Studio): replace the INTDIR
 # placeholder in the test path with the actual configuration, as runtest.cmake
@@ -16,21 +25,30 @@ if(NOT "${INTDIR}" STREQUAL ".")
   string(REPLACE "${INTDIR}" "$ENV{CMAKE_CONFIG_TYPE}" TEST "${TEST}")
 endif()
 
-if(INPUT AND NOT "${INPUT}" STREQUAL "")
-  execute_process(COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} ${TEST}
-    INPUT_FILE ${INPUT}
-    OUTPUT_FILE ${OUTPUT}
-    ERROR_FILE ${OUTPUT}.err
-    RESULT_VARIABLE RET)
-else()
-  execute_process(COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} ${TEST}
-    OUTPUT_FILE ${OUTPUT}
-    ERROR_FILE ${OUTPUT}.err
-    RESULT_VARIABLE RET)
+if("${EXPECTED_STATUS}" STREQUAL "")
+  set(EXPECTED_STATUS 0)
 endif()
 
-if(NOT "${RET}" STREQUAL "0")
-  message(FATAL_ERROR "Driver ${TEST} exited with status ${RET}")
+set(_args)
+if(INPUT AND NOT "${INPUT}" STREQUAL "")
+  list(APPEND _args INPUT_FILE ${INPUT})
+endif()
+if(TIMEOUT)
+  list(APPEND _args TIMEOUT ${TIMEOUT})
+endif()
+execute_process(COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} ${TEST}
+  ${_args}
+  OUTPUT_FILE ${OUTPUT}
+  ERROR_FILE ${OUTPUT}.err
+  RESULT_VARIABLE RET)
+
+if(NOT "${RET}" STREQUAL "${EXPECTED_STATUS}")
+  message(FATAL_ERROR
+    "Driver ${TEST} exited with status ${RET}, expected ${EXPECTED_STATUS}")
+endif()
+if(NOT "${EXPECTED_STATUS}" STREQUAL "0")
+  message("Driver ${TEST} exited with status ${RET} as expected")
+  return()
 endif()
 
 file(READ "${OUTPUT}" _out)

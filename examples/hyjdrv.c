@@ -104,7 +104,11 @@ int main(int argc, char **argv)
     ic = 0;
 
     for (;;) {
-        scanf("%5d%5d%5d\n", &hybrjtest.nprob, &n, &ntries);
+        if (scanf("%5d%5d%5d\n", &hybrjtest.nprob, &n, &ntries) != 3) {
+            fprintf(stderr, "error: bad or missing input line"
+                    " (the problem list ends with a line of zeros)\n");
+            exit(1);
+        }
         if (hybrjtest.nprob <= 0.)
             break;
 
