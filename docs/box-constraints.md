@@ -29,7 +29,7 @@ cminpack has bounded versions of the three solvers, `lmdif_bc`, `lmder_bc` and `
 1. **Steps stay in the box.** Variables stuck on a bound are frozen, steps are shortened to stay inside the box and snapped onto the bounds, and finite differences are taken towards the inside. This is the method of cmpfit [[Mar09]](#ref-Mar09), a C port of MINPACK with bounds.
 2. **The predicted reduction is computed exactly** for the step actually taken. cmpfit gets it wrong for shortened steps ([section 3.1](#31-cmpfits-method)).
 3. **A safeguard gives the method a convergence theory.** The step must reduce the model at least a fixed fraction as much as a projected-gradient step (the generalized Cauchy step), and must keep the bounds that step makes active; otherwise the Cauchy step is taken. This is the standard device of bound-constrained trust-region methods [[CGT88a]](#ref-CGT88a) [[BMT90]](#ref-BMT90).
-4. **The trust-region radius rules are adjusted**, so that shortened steps do not make the radius collapse, and the **scaling** does not grow while a variable is on a bound.
+4. **The trust-region radius rules are adjusted**, so that shortened steps do not make the radius collapse, and the **scaling** does not grow while a variable is on a bound (and is 1 at the first iteration for a variable that starts on one).
 
 With these rules, the method meets the hypotheses of published convergence theorems one by one, with stated departures ([section 6](#6-convergence)): every limit point is stationary, and the active bounds are identified after finitely many iterations at a non-degenerate solution. The known limitations, including a case where progress is very slow, are in [section 6.5](#65-known-limitations).
 
@@ -285,11 +285,13 @@ The theory requires $`\Delta^+ \ge \Delta`$ after a good step ([[Mor88]](#ref-Mo
 
 ### 5.7 The scaling
 
-With `mode` 1, MINPACK's $`d_j`$ is the largest column norm seen so far, and never decreases. Bounded iterates can be exactly on a bound, where the Jacobian can be huge (e.g. $`d\sqrt{x}/dx`$ at $`x = 0`$), and one such norm would make $`x_j`$'s scale huge for the rest of the run, freezing it in practice. So **$`d_j`$ is not updated while $`x_j`$ is on a bound**. The rule does not apply on the first iteration: there, $`d_j`$ is the column norm as in MINPACK, even if $`x_j`$ starts on a bound, or 1 if the column is zero (for example for a variable frozen at the start). So a huge derivative on the face at the starting point still sets a huge scale: HATFLDB started from $`x_3 = 0`$, with the derivative capped at $`10^{-30}`$ or $`\varepsilon^2`$, stops at a wrong point. Setting $`d_j = 1`$ on the first iteration for a variable on a bound, as MINPACK does for a zero column, is planned but not done ([section 14](#14-open-questions-and-future-work)).
+With `mode` 1, MINPACK's $`d_j`$ is the largest column norm seen so far, and never decreases. Bounded iterates can be exactly on a bound, where the Jacobian can be huge (e.g. $`d\sqrt{x}/dx`$ at $`x = 0`$), and one such norm would make $`x_j`$'s scale huge for the rest of the run, freezing it in practice. So:
+- **$`d_j`$ is not updated while $`x_j`$ is on a bound;**
+- **at the first iteration, $`d_j = 1`$ for a variable that starts on a bound**, as MINPACK does for a zero column (a variable frozen at the start already has a zero column). This value is provisional: once $`x_j`$ leaves the bound, MINPACK's update makes $`d_j`$ the column norm if that is larger. Replacing it by the column norm even when that is smaller is left for later ([section 14](#14-open-questions-and-future-work)).
 
-On HATFLDB with the derivative of $`\sqrt{x}`$ capped at $`x = c`$ (`lmder1_bc`, double precision), the number of calls before and after this rule:
+On HATFLDB from the standard start, with the derivative of $`\sqrt{x}`$ capped at $`x = c`$ (`lmder1_bc`, double precision), the number of calls before and after the first rule. Calls are calls to the user function, counted in the callback: function and Jacobian evaluations, each counted once.
 
-| $`c`$ | before | after |
+| $`c`$ | calls before | calls after |
 |---|---|---|
 | $`\sqrt{\varepsilon}`$ | 48 | 36 |
 | $`\varepsilon`$ | 83 | 55 |
@@ -298,7 +300,18 @@ On HATFLDB with the derivative of $`\sqrt{x}`$ capped at $`x = c`$ (`lmder1_bc`,
 
 On the MGH problems with inactive or halfway bounds, no run changes between pass and fail; the evaluation totals change by $`-0.1\%`$ to $`+7\%`$, almost all on MGH 14 from $`100\,x_0`$, which is not stationary either way.
 
-With `mode` 2, $`D`$ is the user's and is not changed. This is the remedy for Jacobians that are huge on a face: on HATFLDB with $`D = I`$, `lmder_bc` converged in all the cases tried (13 to 26 evaluations). `lmstr_bc` from $`x_2 = 0`$ with the derivative capped at $`10^{-30}`$ or $`\varepsilon^2`$ still stops at a wrong point, because `rwupdt` applies unpivoted Givens rotations to columns of norm about $`10^{15}`$; `lmstr_bc` is the less robust choice for such problems.
+Without the second rule, a huge derivative on the face at the starting point still set a huge scale. On HATFLDB started from $`x_3 = 0`$, the calls before and after the second rule (double precision; same counting):
+
+| $`c`$ | `lmder1_bc` calls before | `lmder1_bc` calls after | `lmstr1_bc` calls before | `lmstr1_bc` calls after |
+|---|---|---|---|---|
+| $`\sqrt{\varepsilon}`$ | 968 | 38 | 2411 | 92 |
+| $`\varepsilon`$ | wrong point (`info` 1) | 58 | wrong point (`info` 1) | 142 |
+| $`10^{-30}`$ | wrong point (`info` 2) | 102 | wrong point (`info` 2) | 252 |
+| $`\varepsilon^2`$ | wrong point (`info` 2) | 106 | wrong point (`info` 2) | 262 |
+
+`lmdif1_bc`, whose differences do not see the cap, goes from 151 to 92 calls. In `tlmbcc`, the only other run that changes is combustion, where every variable starts on its lower bound: 184 to 162 calls with `lmder1_bc`, 523 to 477 with `lmdif1_bc` and 520 to 462 with `lmstr1_bc`, with the same solution. From $`x_2 = 0`$, `lmstr1_bc` with $`c = \sqrt{\varepsilon}`$ or $`\varepsilon`$ reached the solution before (117 and 212 calls), and no longer does (`maxfev`, and `info` 1 at a wrong point after 167 calls); `lmder1_bc` and `lmdif1_bc` failed from there before and after. These runs end in the slow progress of [6.5](#65-known-limitations).
+
+With `mode` 2, $`D`$ is the user's and is not changed. This is the remedy for Jacobians that are huge on a face: on HATFLDB with $`D = I`$, `lmder_bc` converged from the standard start and from $`x_3 = 0`$ with every cap tried (22 to 46 calls), and from $`x_2 = 0`$ except with the cap $`\varepsilon`$, where it stops at a wrong point. `lmstr_bc` from $`x_2 = 0`$ with the derivative capped at $`10^{-30}`$ or $`\varepsilon^2`$ still stops at a wrong point, because `rwupdt` applies unpivoted Givens rotations to columns of norm about $`10^{15}`$; `lmstr_bc` is the less robust choice for such problems.
 
 ### 5.8 Finite differences (`lmdif_bc`)
 
@@ -378,7 +391,7 @@ The bounds on $`\|Dp\|`$ used below hold only for the normal exit (and for $`\la
 - It is bounded above if $`J`$ is bounded on the level set ([[CGT88a]](#ref-CGT88a), AS.5; [[BMT90]](#ref-BMT90), pp. 316-317), for example if the level set is compact.
 - With `mode` 2, $`D`$ is constant, and H5 holds if $`J`$ is bounded on the level set.
 
-One caveat: for a variable on a bound that is not frozen, the column norm is not taken into account while it stays on the bound, so $`d_j \ge \|Je_j\|`$ can fail for that column during those iterations. The model Hessian is still bounded if $`J`$ is bounded on the level set.
+One caveat: for a variable on a bound that is not frozen, the column norm is not taken into account while it stays on the bound (including at the first iteration, where $`d_j = 1`$), so $`d_j \ge \|Je_j\|`$ can fail for that column during those iterations. The model Hessian is still bounded if $`J`$ is bounded on the level set.
 
 **H6, keeping the Cauchy point's active bounds.** The safeguard enforces it, except when there is no Cauchy point (see H2).
 
@@ -399,7 +412,7 @@ What this does not give:
 
 ### 6.5 Known limitations
 
-**A variable a hair inside a bound.** When a variable is very close to a bound but neither on it (so not snapped) nor frozen, the LM step can point outward in that variable, and the rule of [5.3](#53-shortening-and-snapping) scales the *whole* step by a tiny $`\alpha`$. The safeguard then takes the Cauchy step every time. On HATFLDB, with $`x_2 = 0.8 - 3.6 \cdot 10^{-10}`$, $`\alpha \approx 10^{-8}`$, and the iteration zigzags (for example $`x_1`$ by $`\pm 8.8 \cdot 10^{-5}`$) with $`\rho = 1`$ and a radius that never binds ($`\Delta \approx 1160`$), the sum of squares dropping by about $`3.5 \cdot 10^{-9}`$ per iteration, until `maxfev`, or a false `info` 1 at a point that is not stationary. This was seen on HATFLDB from starting points other than the standard one ($`x_2 = 0`$, or $`x_3 = x_4 = 0`$, or $`x_3 = 0`$): from $`x_3 = 0`$, with the derivative capped at $`\sqrt{\varepsilon}`$, `lmder1_bc` takes 968 calls and `lmstr1_bc` 2411.
+**A variable a hair inside a bound.** When a variable is very close to a bound but neither on it (so not snapped) nor frozen, the LM step can point outward in that variable, and the rule of [5.3](#53-shortening-and-snapping) scales the *whole* step by a tiny $`\alpha`$. The safeguard then takes the Cauchy step every time. On HATFLDB, with $`x_2 = 0.8 - 3.6 \cdot 10^{-10}`$, $`\alpha \approx 10^{-8}`$, and the iteration zigzags (for example $`x_1`$ by $`\pm 8.8 \cdot 10^{-5}`$) with $`\rho = 1`$ and a radius that never binds ($`\Delta \approx 1160`$), the sum of squares dropping by about $`3.5 \cdot 10^{-9}`$ per iteration, until `maxfev`, or a false `info` 1 at a point that is not stationary. This was seen on HATFLDB from starting points other than the standard one. From $`x_2 = 0`$, with the derivative capped at $`\sqrt{\varepsilon}`$, the three solvers reach `maxfev` far from the solution (`lmder1_bc` 999 calls, `lmdif1_bc` 1001, `lmstr1_bc` 2496); `tlmbcc` prints these runs, without gating them, as a baseline for a fix. From $`x_3 = 0`$ and from $`x_3 = x_4 = 0`$, the first-iteration scaling of [5.7](#57-the-scaling) removed most of it (from $`x_3 = x_4 = 0`$, `lmder1_bc` 542 calls before and 67 after, `lmstr1_bc` 1676 and 103), but from $`x_3 = x_4 = 0`$ with larger caps, `lmder1_bc` (and `lmstr1_bc` with the cap $`\varepsilon^2`$) still stops at a wrong point.
 
 The cause is the rule of scaling the whole step by $`\alpha`$, inherited from cmpfit. The Cauchy safeguard keeps the convergence theory of [section 6.2](#62-the-theory-for-bounds), but it does not bound the rate: progress can be arbitrarily slow. Possible fixes are in [section 14](#14-open-questions-and-future-work).
 
@@ -464,7 +477,7 @@ Here `real` stands for the precision's type, and the actual declarations use the
 
 The other cases where `info` is 0 are those of the unbounded functions: $`n \le 0`$, $`m < n`$, a negative tolerance, and so on, and, for the short forms, `lwa` too small.
 
-**The Jacobian on the faces of the box.** The function is never evaluated outside the box, but the iterates can be exactly on a bound, so the Jacobian must be finite there, and moderate. For $`\sqrt{x_j}`$ with $`\ell_j = 0`$, return a large finite derivative at 0. With `mode` 1, the scaling of $`x_j`$ does not grow while $`x_j`$ is on a bound ([5.7](#57-the-scaling)), but a Jacobian that is very large near a face can still slow the solver; then use `mode` 2 (which worked on HATFLDB, [5.7](#57-the-scaling)), or move the bound off the singularity. NaN or infinite values are not detected (issue #215, [section 14](#14-open-questions-and-future-work)).
+**The Jacobian on the faces of the box.** The function is never evaluated outside the box, but the iterates can be exactly on a bound, so the Jacobian must be finite there, and moderate. For $`\sqrt{x_j}`$ with $`\ell_j = 0`$, return a large finite derivative at 0. With `mode` 1, the scaling of $`x_j`$ does not grow while $`x_j`$ is on a bound, and is 1 at the first iteration if $`x_j`$ starts on a bound ([5.7](#57-the-scaling)), but a Jacobian that is very large near a face can still slow the solver; then use `mode` 2 (which worked on HATFLDB, [5.7](#57-the-scaling)), or move the bound off the singularity. NaN or infinite values are not detected (issue #215, [section 14](#14-open-questions-and-future-work)).
 
 **Covariance.** `covar` and `covar1` work on the returned `fjac` and `ipvt`.
 - A frozen (or fixed) variable has a zero column, which `covar` treats as singular ([`src/covar.c` L79-85](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c#L79-L85)), so its variance is reported as 0. A zero variance is not an uncertainty estimate.
@@ -559,19 +572,20 @@ The C++ API mirrors the C one, with raw pointers. The C++ Core Guidelines would 
 
 ### 10.1 `tlmbcc`
 
-`examples/tlmbcc.c` is a self-checking test, run in every precision (`stlmbcc`, `tlmbcc`, `ldtlmbcc`) by CTest and by the Makefile's `ctest` target. It prints one line per run and fails if any check fails. No run is skipped. It has four parts.
+`examples/tlmbcc.c` is a self-checking test, run in every precision (`stlmbcc`, `tlmbcc`, `ldtlmbcc`) by CTest and by the Makefile's `ctest` target. It prints one line per run and fails if any check fails. It has four parts.
 
 **Part 1: API tests.**
 - **No finite bound:** on Rosenbrock and HATFLDC, with `NULL` bounds and with infinite bounds, `lmder1_bc`, `lmdif1_bc`, `lmstr1_bc`, `lmder_bc`, `lmdif_bc` and `lmstr_bc` give bit-identical `x`, `fvec` and `info` (and `nfev`, `njev` for the long forms) to the unbounded functions.
 - **Invalid input:** $`\ell_j > u_j`$, NaN in `lb`, `ub` or `x`, $`x`$ outside the box (also with one bound array `NULL`), and, for the long forms, a `NULL` `wab` with a finite bound: `info` is 0 and the function is not called. One-sided bounds (one array `NULL`) work.
 - **Fixed variable:** `lmdif_bc` on HATFLDC with $`x_3`$ fixed keeps $`x_3 = 1`$, converges, and `nfev` equals the number of calls.
 
-**Part 2: bound-constrained problems.** Each problem runs with `lmder1_bc` (analytic Jacobian), `lmdif1_bc` (finite differences) and `lmstr1_bc` (analytic Jacobian, one row at a time). A run passes if:
+**Part 2: bound-constrained problems.** Each problem runs with `lmder1_bc` (analytic Jacobian), `lmdif1_bc` (finite differences) and `lmstr1_bc` (analytic Jacobian, one row at a time); HATFLDB also runs with the long forms and `mode` 2 ($`D = I`$). A run passes if:
 - `info` is between 1 and 4;
 - $`x`$ is in the box, exactly;
 - $`x`$ is stationary: $`\|P(x - g) - x\|_\infty \le \varepsilon^{1/4}\,(1 + \|g\|_\infty)`$. The `ftol` test, with a tolerance of about $`\sqrt{\varepsilon}`$, stops nonzero-residual problems with a gradient of order $`\varepsilon^{1/4}`$, hence that tolerance;
 - $`x`$ matches the published solution, where there is one: $`|x_j - x^*_j| \le 10\sqrt{\varepsilon}\,(1 + |x^*_j|)`$, or $`10^{-5}`$ for HATFLDB and $`10^{-4}`$ for combustion, whose solutions are published to 6 and 4 digits;
-- the function is never called with an $`x`$ outside the box (the callback records it).
+- the function is never called with an $`x`$ outside the box (the callback records it);
+- for `lmstr1_bc`, $`\|f\|`$ is within a relative $`10^{-6}`$ of the $`\|f\|`$ reached by `lmder1_bc` on the same problem.
 
 The analytic Jacobians are also checked against central differences, to catch errors in the test itself. Most problems come from levmar's demo program [[levmar]](#ref-levmar) (`lmdemo.c`, given as file and line, since levmar is distributed as a tarball) or from SciPy's tests [[SciPy-tests]](#ref-SciPy-tests), so the same cases can be run with those solvers.
 
@@ -580,7 +594,7 @@ The analytic Jacobians are also checked against central differences, to catch er
 | 1 | **HS1**: Rosenbrock with one bound ([[HS81]](#ref-HS81) problem 1; `lmdemo.c` lines 377 and 1029) | 2, 2 | $`x_2 \ge -1.5`$ | $`(-2, 1)`$ | $`(1, 1)`$, bound inactive |
 | 2 | **Rosenbrock** with the bounds of SciPy's [`test_rosenbrock_bounds`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/tests/test_least_squares.py#L506-L528), five runs | 2, 2 | $`x_2 \ge 1.5`$; $`x_1 \le 1`$ and $`x_2 \ge 1.5`$; $`[1, 3] \times [1.5, 3]`$; $`[-50, 0.5] \times [0, 100]`$ | $`(2, 2)`$ and $`(-2, 2)`$; $`(0, 2)`$; $`(2, 2)`$; $`(-1.2, 1)`$ | $`(1, 1.5)`$ and $`(0.5, 0.25)`$ checked |
 | 3 | **Modified HS21** ([[HS81]](#ref-HS81) problem 21, without its linear constraint, which is inactive; `lmdemo.c` lines 400 and 1045) | 2, 2 | $`2 \le x_1 \le 50`$, $`-50 \le x_2 \le 50`$ | $`(3, -1)`$ | $`(2, 0)`$, on a bound |
-| 4 | **HATFLDB** ([[GOT15]](#ref-GOT15); `lmdemo.c` lines 424 and 1061): $`f_1 = x_1 - 1`$, $`f_i = x_{i-1} - \sqrt{x_i}`$; also with a derivative of $`1/(2\varepsilon)`$ at 0 | 4, 4 | $`x \ge 0`$, $`x_2 \le 0.8`$ | $`x_i = 0.1`$ | $`(0.947214, 0.8, 0.64, 0.4096)`$ |
+| 4 | **HATFLDB** ([[GOT15]](#ref-GOT15); `lmdemo.c` lines 424 and 1061): $`f_1 = x_1 - 1`$, $`f_i = x_{i-1} - \sqrt{x_i}`$; also with a derivative of $`1/(2\varepsilon)`$ at 0 | 4, 4 | $`x \ge 0`$, $`x_2 \le 0.8`$ | $`x_i = 0.1`$; also with $`x_3 = 0`$, and with $`x_2 = 0`$ (printed only) | $`(0.947214, 0.8, 0.64, 0.4096)`$ |
 | 5 | **HATFLDC** ([[GOT15]](#ref-GOT15); `lmdemo.c` lines 463 and 1079) | 4, 4 | $`0 \le x \le 10`$ | $`x_i = 0.9`$ | $`(1, 1, 1, 1)`$, interior |
 | 6 | **Equilibrium combustion** ([[FP99]](#ref-FP99) problem 14.1.2; `lmdemo.c` lines 672 and 1096; [[KYF04]](#ref-KYF04), Table 1) | 5, 5 | $`10^{-4} \le x \le 100`$ | every $`x_i`$ on its lower bound | $`(0.0034, 31.3265, 0.0684, 0.8595, 0.0370)`$, zero residual |
 | 7 | **Bounded Broyden tridiagonal** ([[MGH81]](#ref-MGH81) problem 30, as in `vecfcn.c`; bounds as in SciPy's [`BroydenTridiagonal`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/tests/test_least_squares.py#L93-L107)) | 100, 100 | $`\ell`$ from $`-2`$ to $`-1.5`$, $`u`$ from $`-0.8`$ to $`0`$, perturbed with a fixed seed | $`x_i = -1`$, perturbed, strictly feasible | many active bounds |
@@ -594,7 +608,7 @@ What each problem stresses:
 1. The curved valley: steps may hit the bound and be shortened, but the solver must leave it, since it is inactive at the solution.
 2. Solutions on a bound with a nonzero residual, approached from either side of the valley.
 3. Linear residuals, so the model is exact and few iterations should be needed.
-4. The $`\sqrt{x_i}`$ terms are undefined (NaN) below 0 and have an infinite derivative at 0. So no trial point or difference step may leave the box, and $`J`$ is unbounded near the lower bounds. The solution is on the bound $`x_2 \le 0.8`$. The analytic Jacobian uses the derivative at $`\sqrt{\varepsilon}`$ below $`\sqrt{\varepsilon}`$ (the forward difference at 0 is of the same order), and the second variant, with a derivative of $`1/(2\varepsilon)`$ on the face, tests the scaling rule of [5.7](#57-the-scaling).
+4. The $`\sqrt{x_i}`$ terms are undefined (NaN) below 0 and have an infinite derivative at 0. So no trial point or difference step may leave the box, and $`J`$ is unbounded near the lower bounds. The solution is on the bound $`x_2 \le 0.8`$. The analytic Jacobian uses the derivative at $`\sqrt{\varepsilon}`$ below $`\sqrt{\varepsilon}`$ (the forward difference at 0 is of the same order), and the second variant, with a derivative of $`1/(2\varepsilon)`$ on the face, tests the scaling rules of [5.7](#57-the-scaling) (the start $`x_3 = 0`$ tests the first iteration). `lmdif1_bc` does not call the Jacobian, so it runs only the first variant. The runs from $`x_2 = 0`$ hit the known limitation of [6.5](#65-known-limitations): they are printed, and only the guarantees of part 4 are checked.
 5. Inactive bounds, again with $`\sqrt{x_i}`$: the result must match the unbounded solution.
 6. Starting in a corner, with every variable on a bound at the first iteration, and variables over four orders of magnitude, which tests the scaling. [[KYF04]](#ref-KYF04) report 10 iterations and 11 evaluations.
 7. Many bounds becoming active together. cmpfit's shortening adds at most one active bound per step; the Cauchy step can add many. (SciPy's `BroydenTridiagonal` uses a different coefficient in the same family; this test uses the MGH function of `vecfcn.c`.)
@@ -603,13 +617,13 @@ What each problem stresses:
 10. A box narrower than the finite-difference step, and a fixed variable.
 11. The first step lands on the bound and leaves the other variables within rounding of $`c`$: a regression test for the difference retry of [5.8](#58-finite-differences-lmdif_bc).
 
-**Part 3: the difference retry.** `lmdif_bc` on the linear function with $`x_1 \ge 0`$ must reach the solution to $`10\sqrt{\varepsilon}`$, with `nfev` equal to the number of calls. `lmdif1_bc` on the helical valley (MGH 5 in `ssqfcn.c`) with $`x_1 \le 0`$, from $`(-1, 0, 0)`$, must reach the $`\|f\|`$ of `lmder1_bc` within a relative $`10\sqrt{\varepsilon}`$: this is the case where $`f_3 = x_3`$ is itself tiny ([5.8](#58-finite-differences-lmdif_bc)).
+**Part 3: the difference retry.** `lmdif_bc` on the linear function with $`x_1 \ge 0`$ must reach the solution to $`10\sqrt{\varepsilon}`$, with `nfev` equal to the number of calls. `lmdif1_bc` on the helical valley (MGH 5, written in the test's precision, since `ssqfcn.c` computes in double in the long double builds) with $`x_1 \le 0`$, from $`(-1, 0, 0)`$, must reach the $`\|f\|`$ of `lmder1_bc` within a relative $`10\sqrt{\varepsilon}`$: this is the case where $`f_3 = x_3`$ is itself tiny ([5.8](#58-finite-differences-lmdif_bc)).
 
-**Part 4: the MGH problems with a bound.** Every problem of cminpack's `examples/testdata/ssq.data` ([[MGH81]](#ref-MGH81), in the spirit of [[CGT88b]](#ref-CGT88b)), from its standard starting point, gets a bound on $`x_1`$ halfway between the start and the unbounded solution found by `lmder1` (problems where $`x_1`$ does not move are skipped), and runs with the three solvers: 24 problems, 72 runs. These are hard problems with an active bound: bad scaling (Powell and Brown badly scaled, Meyer), flat valleys (Box 3D, Biggs), and large residuals (Freudenstein-Roth). Some of these bounded problems have no minimizer (Osborne 1), are not smooth on the bound (helical valley at $`x_1 = 0`$), or stop on `ftol` far from stationarity (large residuals), so only the guarantees are checked: no call outside the box, $`x`$ in the box, and a positive `info`. Stationarity is printed: 67 of the 72 runs are stationary to $`10^{-3}`$ in double precision, and 53 of 69 in single precision. The 5 runs that are not stationary in double precision are MGH 2 (linear function, rank 1, with $`m = 10`$ and $`m = 50`$) with `lmdif1_bc` and MGH 17 (Osborne 1, 3 runs); the helical valley is stationary since a60e60d.
+**Part 4: the MGH problems with a bound.** Every problem of cminpack's `examples/testdata/ssq.data` ([[MGH81]](#ref-MGH81), in the spirit of [[CGT88b]](#ref-CGT88b)), from its standard starting point, gets a bound on $`x_1`$ halfway between the start and the unbounded solution found by `lmder1` (the 3 problems where $`x_1`$ does not move, MGH 3 with $`m = 10`$ and $`m = 50`$ and MGH 11 with $`n = 12`$, are skipped, with a line saying so), and runs with the three solvers: 24 problems, 72 runs. These are hard problems with an active bound: bad scaling (Powell and Brown badly scaled, Meyer), flat valleys (Box 3D, Biggs), and large residuals (Freudenstein-Roth). The guarantees are checked in every precision: no call outside the box, $`x`$ in the box, and a positive `info`. Stationarity is printed: 67 of the 72 runs are stationary to $`10^{-3}`$ in double precision, and 53 of 69 in single precision, where the `ftol` test stops large-residual problems such as Freudenstein-Roth earlier. In double precision, stationarity $`\le 10^{-3}`$ is also checked, except for the 5 other runs, listed in the test with their reasons: MGH 2 (linear function, rank 1, with $`m = 10`$ and $`m = 50`$) with `lmdif1_bc`, where the stationarity measure of the forward-difference result is ill-conditioned, and MGH 17 (Osborne 1, 3 runs), which has no minimizer in the box. The helical valley is stationary since a60e60d.
 
-**Long double.** `examples/ssqfcn.c` computes in double even in the long double builds (it does not include `minpackP.h`). With a quad-precision long double (aarch64 Linux), the difference step of `lmdif1_bc` is below double rounding and its Jacobian is noise, so the part 4 results of `lmdif1_bc` are not meaningful there.
+**Long double.** `examples/ssqfcn.c` computes in double even in the long double builds (it does not include `minpackP.h`). With a quad-precision long double (aarch64 Linux), the difference step of `lmdif1_bc` is below double rounding and its Jacobian is noise, so the part 4 results of `lmdif1_bc` are not meaningful there: they are only reported (stationarity is not checked in long double). Making `ssqfcn.c` precision-correct changes the outputs of the long double drivers, and is left for later.
 
-**Single precision.** The tolerances are relative to $`\varepsilon`$ (solution to $`10\sqrt{\varepsilon}`$, stationarity to $`\varepsilon^{1/4}`$, the bounds of problems 9 to 11), so they mean the same in every precision. The runs of part 2 use a `tol` of $`10^{-6}`$ instead of $`\sqrt{\varepsilon} \approx 3.5 \cdot 10^{-4}`$, which stops HATFLDB, moving slowly along its bound $`x_2 \le 0.8`$, far from the solution. No run is skipped in any precision.
+**Single precision.** The tolerances are relative to $`\varepsilon`$ (solution to $`10\sqrt{\varepsilon}`$, stationarity to $`\varepsilon^{1/4}`$, the bounds of problems 9 to 11), so they mean the same in every precision. The runs of part 2 use a `tol` of $`10^{-6}`$ instead of $`\sqrt{\varepsilon} \approx 3.5 \cdot 10^{-4}`$, which stops HATFLDB, moving slowly along its bound $`x_2 \le 0.8`$, far from the solution. The same runs are made in every precision.
 
 ### 10.2 `tcppwrap`
 
@@ -627,9 +641,11 @@ This comparison was run once, during the review of #216; it is not part of the t
 
 **Problems.** The 15 problems of `tlmbcc` part 2, and the 24 MGH problems of part 4. Two have no minimizer in the box (Bard with $`x_1`$ bounded at the midpoint from below, and Osborne 1), which leaves 37.
 
-**Success** means: $`x`$ in the box, $`\|f\|`$ within a relative $`10^{-6}`$ of the best $`\|f\|`$ any solver reached, and stationarity at most $`10^{-3}`$. **Cost** is $`n_f + n\,n_J`$ for analytic Jacobians ($`n_f`$ function and $`n_J`$ Jacobian evaluations), and all function calls for finite differences.
+**Success** means: $`x`$ in the box, $`\|f\|`$ within a relative $`10^{-6}`$ of the best $`\|f\|`$ any solver reached, and stationarity at most $`10^{-3}`$. **Cost** is a number of function evaluations: $`n_f + n\,n_J`$ for analytic Jacobians ($`n_f`$ function and $`n_J`$ Jacobian evaluations, a Jacobian counting as $`n`$ evaluations), and $`n_f`$, all function calls, for finite differences. This differs from the call counts of [5.7](#57-the-scaling) and of `tlmbcc`, where a Jacobian evaluation counts once.
 
-| Solver | Solved (of 37) | Stationarity $`\le 10^{-6}`$ | Runs calling outside the box | Cost on the 17 problems all solve |
+In the table, "solved" and "stationarity" are numbers of problems (of 37), "runs calling outside the box" is a number of runs (with the number of such calls in parentheses), and the last column is the cost summed over the 17 problems that every solver solves.
+
+| Solver | Solved (problems, of 37) | Stationarity $`\le 10^{-6}`$ (problems) | Runs calling outside the box (calls) | Cost on the 17 problems all solve (evaluations) |
 |---|---|---|---|---|
 | `lmder_bc` | **36** | 29 | 0 | 2237 |
 | `lmstr_bc` | **36** | 29 | 0 | 2239 |
@@ -645,7 +661,9 @@ This comparison was run once, during the review of #216; it is not part of the t
 
 SciPy rejects $`\ell_j = u_j`$, so it fails the problem with a fixed variable. levmar hits its iteration limit on 10 problems.
 
-**Performance profiles.** $`\rho(\tau)`$ is the fraction of problems a solver solves within $`\tau`$ times the cost of the cheapest solver on that problem [[DM02]](#ref-DM02), as in [[TGT07]](#ref-TGT07).
+**Performance profiles.** $`\rho(\tau)`$ is the fraction of the 37 problems that a solver solves at a cost at most $`\tau`$ times the cost of the cheapest solver on that problem [[DM02]](#ref-DM02), as in [[TGT07]](#ref-TGT07); it is dimensionless, and higher is better. $`\rho(1)`$ is the fraction of problems on which the solver is the cheapest (ties count for each), $`\rho(\tau)`$ for larger $`\tau`$ the fraction it solves within a factor $`\tau`$ of the cheapest, and the value at the largest $`\tau`$ approaches the fraction of problems it solves at all.
+
+The profiles for the solvers with an analytic Jacobian ($`\rho(\tau)`$, fraction of the 37 problems, higher is better):
 
 | Analytic Jacobian | $`\tau = 1`$ | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|---|
@@ -656,6 +674,8 @@ SciPy rejects $`\ell_j = u_j`$, so it fails the problem with a fixed variable. l
 | SciPy `trf` | 0.16 | 0.57 | 0.84 | 0.86 | 0.95 |
 | SciPy `dogbox` | **0.43** | 0.81 | 0.89 | 0.92 | 0.92 |
 
+The same profiles for the finite-difference solvers ($`\rho(\tau)`$, fraction of the 37 problems, higher is better):
+
 | Finite differences | $`\tau = 1`$ | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|---|
 | `lmdif_bc` (before a60e60d) | 0.38 | 0.76 | 0.84 | 0.86 | 0.86 |
@@ -664,7 +684,7 @@ SciPy rejects $`\ell_j = u_j`$, so it fails the problem with a fixed variable. l
 | SciPy `trf` | 0.19 | 0.68 | 0.86 | 0.86 | **0.95** |
 | SciPy `dogbox` | **0.41** | **0.84** | **0.89** | **0.92** | 0.92 |
 
-**The `lmdif_bc` numbers predate a60e60d**, which fixed its difference retry ([5.8](#58-finite-differences-lmdif_bc)). Before, on the helical valley with $`x_1 \le 0`$, it stopped at $`\|f\| = 25`$ instead of 2.488, because the retry compared each change with that residual's own size, and $`f_3 = x_3`$ was itself tiny. With the fix, the helical valley and the bounded Watson problems with $`n = 6`$ and $`n = 9`$ reach the best $`\|f\|`$, which gives 35 solved problems. No other run changes, except combustion: 523 calls instead of 534, with the same solution. The other `lmdif_bc` figures were not measured again.
+**The `lmdif_bc` numbers predate a60e60d**, which fixed its difference retry ([5.8](#58-finite-differences-lmdif_bc)). Before, on the helical valley with $`x_1 \le 0`$, it stopped at $`\|f\| = 25`$ instead of 2.488, because the retry compared each change with that residual's own size, and $`f_3 = x_3`$ was itself tiny. With the fix, the helical valley and the bounded Watson problems with $`n = 6`$ and $`n = 9`$ reach the best $`\|f\|`$, which gives 35 solved problems. No other run changes, except combustion: 523 calls instead of 534, with the same solution. The other `lmdif_bc` figures were not measured again. The comparison also predates the first-iteration scaling of [5.7](#57-the-scaling); among its problems, that changes only combustion, where every variable starts on a bound (fewer calls, the same solution), which was not measured again here.
 
 **Notable cases.**
 - **Where cminpack is worse:**
@@ -705,7 +725,7 @@ SciPy rejects $`\ell_j = u_j`$, so it fails the problem with a fixed variable. l
 - **NaN and infinite values** (issue #215). The solvers do not detect a NaN or infinite function or Jacobian value: they keep iterating on NaN, and return after `maxfev` evaluations or with an `info` that looks like convergence. With bounds, this is more likely, since an iterate can be exactly on a bound where a derivative such as $`d\sqrt{x}/dx`$ is infinite. Detecting it needs a new `info` value, an API decision that concerns the unbounded solvers too.
 - **Blocked steps** ([6.5](#65-known-limitations)): when $`\alpha`$ is limited by a variable close to its bound, put that variable on the bound, drop its component and recompute $`\alpha`$; or project $`x + p`$ onto the box instead of scaling the step.
 - **The exact first minimizer of the model along the projected path** for the Cauchy point, instead of backtracking. It is cheap for bounds ([[CGT00]](#ref-CGT00), section 17.3), and is what LANCELOT does.
-- **Scaling refinements:** $`d_j = 1`$ on the first iteration for a variable that starts on a bound (planned, [5.7](#57-the-scaling)), and more generally ignoring the columns of variables on a bound when computing the scaling. The dropped Cauchy-start experiment ([section 13](#13-tried-and-dropped)) points in that direction.
+- **Scaling refinements:** a stateful scaling, which replaces the provisional $`d_j = 1`$ of [5.7](#57-the-scaling) by the column norm when $`x_j`$ leaves its bound (also for the variables frozen at the first iteration), and more generally ignoring the columns of variables on a bound when computing the scaling. The dropped Cauchy-start experiment ([section 13](#13-tried-and-dropped)) points in that direction.
 - **A written convergence proof** for this exact variant, covering the departures of [section 6.4](#64-what-this-gives-and-the-gaps), including the constants of [[Mor88]](#ref-Mor88) for the boundary start of the Cauchy search.
 - **Where cminpack is slower** than SciPy's `dogbox` ([section 11](#11-a-one-time-comparison-with-other-solvers)), for example on combustion and Meyer.
 

@@ -77,10 +77,10 @@
     snapped onto the bounds; the predicted reduction is computed for the step
     actually taken; the step is replaced by the generalized Cauchy step (the
     projected scaled gradient, with backtracking) when it decreases the model
-    much less, or drops a bound active at the Cauchy point; and a shortened step
-    does not shrink the trust-region radius. <b>lmdif_bc</b> takes each
-    forward-difference step towards the inside of the box, and spends no
-    function evaluation on a fixed variable.</p>
+    much less, or drops a bound active at the Cauchy point; and a successful
+    shortened step does not shrink the trust-region radius. <b>lmdif_bc</b>
+    takes each forward-difference step towards the inside of the box, and spends
+    no function evaluation on a fixed variable.</p>
 </section>
 <section class="Sh">
 <h2 class="Sh" id="ARGUMENTS"><a class="permalink" href="#ARGUMENTS">ARGUMENTS</a></h2>
@@ -118,8 +118,13 @@
   <li>The iterates can be exactly on a bound, so the Jacobian must be finite
       there (for sqrt(x[j]) with lb[j] = 0, return a large finite derivative at
       0). With mode = 1, the scaling of x[j] does not grow while x[j] is on a
-      bound, but a Jacobian that is very large near a face can still slow the
-      solver; use mode = 2, or move the bound off the singularity.</li>
+      bound, and is 1 at the first iteration if x[j] starts on a bound, but a
+      Jacobian that is very large near a face can still slow the solver; use
+      mode = 2, or move the bound off the singularity.</li>
+  <li>Known limitation: when a variable is very close to a bound but not on it,
+      the step is scaled as a whole to stay in the box, and progress can be very
+      slow; the solver may then stop on <i>maxfev</i> or with <i>info</i> = 1 at
+      a point that is not stationary (HATFLDB from x2 = 0, for example).</li>
   <li>If no bound is finite, the results are exactly those of the unbounded
       function.</li>
   <li><b>covar</b> and <b>covar1</b> work on the returned <i>fjac</i> and

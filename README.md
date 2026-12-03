@@ -236,6 +236,19 @@ applied only when those options are on.
 History
 ------
 
+* version 1.3.17 (unreleased):
+  - Add `lmder_bc`, `lmdif_bc`, `lmstr_bc` and their short forms `lmder1_bc`,
+    `lmdif1_bc` and `lmstr1_bc`, which minimize the sum of squares with bounds
+    `lb <= x <= ub` on the variables; without a finite bound, the results are
+    those of the unbounded functions
+    [#204](https://github.com/devernay/cminpack/issues/204)
+    [#211](https://github.com/devernay/cminpack/pull/211)
+    [#216](https://github.com/devernay/cminpack/pull/216)
+  - C++ wrapper: add the six bounded functions
+  - Document them in the `lmder_bc(3)` man page, and the method, its
+    convergence, the tests and a comparison with other solvers in
+    `docs/box-constraints.md`
+
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
     `dpmpar(1)` returned 4.9e-324
