@@ -189,6 +189,54 @@ int main()
         check("lmstr1 (lambda)", info >= 1 && info <= 4, max_abs_diff(x1, truec, n));
     }
 
+    /* the bounded solvers (issue #204) with capturing lambdas, and bounds
+       that hold at the solution: -3 <= c1 <= 0, and c2 fixed to 2 */
+    {
+        const real lb[3] = { -10., -3., 2. }, ub[3] = { 10., 0., 2. };
+        auto fcn = [&](int m_, int, const real *x, real *fvec, real *fjac,
+                       int ldfjac, int iflag) -> int {
+            if (iflag == 1) {
+                fit_fvec(m_, x, fvec);
+            } else if (iflag == 2) {
+                for (int i = 0; i < m_; ++i) {
+                    fjac[i + 0 * ldfjac] = 1.;
+                    fjac[i + 1 * ldfjac] = (real)i;
+                    fjac[i + 2 * ldfjac] = (real)i * i;
+                }
+            }
+            return 0;
+        };
+        auto fcndif = [&](int m_, int, const real *x, real *fvec,
+                          int) -> int {
+            fit_fvec(m_, x, fvec);
+            return 0;
+        };
+        real x[n], fvec[m], fjac[m * n], diag[n], qtf[n];
+        real wa[m * n + 8 * n + m], w1[n], w2[n], w3[n], w4[m], wab[3 * n];
+        int ipvt[n], nfev, njev, info;
+
+        x[0] = 0.; x[1] = -1.; x[2] = 2.;
+        info = cminpack::lmder1_bc(fcn, m, n, x, lb, ub, fvec, fjac, m,
+                                   SOLVE_TOL, ipvt, wa, 8 * n + m);
+        check("lmder1_bc (lambda)", info >= 1 && info <= 4, max_abs_diff(x, truec, n));
+        x[0] = 0.; x[1] = -1.; x[2] = 2.;
+        info = cminpack::lmdif1_bc(fcndif, m, n, x, lb, ub, fvec, SOLVE_TOL,
+                                   ipvt, wa, m * n + 8 * n + m);
+        check("lmdif1_bc (lambda)", info >= 1 && info <= 4, max_abs_diff(x, truec, n));
+        x[0] = 0.; x[1] = -1.; x[2] = 2.;
+        info = cminpack::lmder_bc(fcn, m, n, x, lb, ub, fvec, fjac, m,
+                                  SOLVE_TOL, SOLVE_TOL, 0., 400, diag, 1, 100.,
+                                  0, &nfev, &njev, ipvt, qtf, w1, w2, w3, w4,
+                                  wab);
+        check("lmder_bc (lambda)", info >= 1 && info <= 4, max_abs_diff(x, truec, n));
+        x[0] = 0.; x[1] = -1.; x[2] = 2.;
+        info = cminpack::lmdif_bc(fcndif, m, n, x, lb, ub, fvec, SOLVE_TOL,
+                                  SOLVE_TOL, 0., 800, 0., diag, 1, 100., 0,
+                                  &nfev, fjac, m, ipvt, qtf, w1, w2, w3, w4,
+                                  wab);
+        check("lmdif_bc (lambda)", info >= 1 && info <= 4, max_abs_diff(x, truec, n));
+    }
+
     /* ---------- nonlinear equations, root at (2, 3, 2) ---------- */
     const double rootc[3] = { 2., 3., 2. };
 

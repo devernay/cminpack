@@ -287,6 +287,63 @@ int CMINPACK_EXPORT __cminpack_func__(lmder)( __cminpack_decl_fcnder_mn__
 	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
 	      __cminpack_real__ *wa4 );
 
+/* the same four functions with bounds lb <= x <= ub on the variables:
+   lb, ub: arrays of n bounds, or NULL for no bound on that side. An element
+     may be -HUGE_VAL/HUGE_VAL (or -INFINITY/INFINITY) for no bound on one
+     variable, and lb[j] == ub[j] keeps x[j] fixed. If no bound is finite,
+     the result is that of lmdif/lmder.
+   x: on input, a starting point in the box.
+   wab: work array of length 3*n (unused if no bound is finite).
+   lwa >= m*n + 8*n + m for lmdif1_bc, lwa >= 8*n + m for lmder1_bc.
+   The function is never evaluated outside the box, and the iterates may be
+   exactly on a bound, so the Jacobian must be finite and moderate on the
+   faces of the box: with mode = 1, a function like sqrt(x[j]) or
+   log(x[j]) with a bound at its singularity (lb[j] = 0) can stall, because
+   the scaling of x[j] never decreases; use mode = 2, or move the bound off
+   the singularity. The other arguments and the return value are those of
+   lmdif1, lmdif, lmder1 and lmder; the return value is also 0 if some x[j]
+   is not in [lb[j], ub[j]] (this rejects lb[j] > ub[j] and NaN bounds), or
+   if wab is NULL and some bound is finite, and then the function is not
+   called. covar and covar1 work on the returned fjac and ipvt, but they
+   report a zero variance for a variable frozen on a bound (or fixed),
+   which is not an uncertainty estimate. */
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmdif1_bc)( __cminpack_decl_fcn_mn__
+	       void *p, int m, int n, __cminpack_real__ *x,
+	       const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	       __cminpack_real__ *fvec, __cminpack_real__ tol,
+	       int *iwa, __cminpack_real__ *wa, int lwa );
+
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmdif_bc)( __cminpack_decl_fcn_mn__
+	      void *p, int m, int n, __cminpack_real__ *x,
+	      const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	      __cminpack_real__ *fvec, __cminpack_real__ ftol,
+	      __cminpack_real__ xtol, __cminpack_real__ gtol, int maxfev, __cminpack_real__ epsfcn,
+	      __cminpack_real__ *diag, int mode, __cminpack_real__ factor, int nprint,
+	      int *nfev, __cminpack_real__ *fjac, int ldfjac, int *ipvt,
+	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
+	      __cminpack_real__ *wa4, __cminpack_real__ *wab );
+
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmder1_bc)( __cminpack_decl_fcnder_mn__
+	       void *p, int m, int n, __cminpack_real__ *x,
+	       const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	       __cminpack_real__ *fvec, __cminpack_real__ *fjac,
+	       int ldfjac, __cminpack_real__ tol, int *ipvt,
+	       __cminpack_real__ *wa, int lwa );
+
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmder_bc)( __cminpack_decl_fcnder_mn__
+	      void *p, int m, int n, __cminpack_real__ *x,
+	      const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	      __cminpack_real__ *fvec, __cminpack_real__ *fjac,
+	      int ldfjac, __cminpack_real__ ftol, __cminpack_real__ xtol, __cminpack_real__ gtol,
+	      int maxfev, __cminpack_real__ *diag, int mode, __cminpack_real__ factor,
+	      int nprint, int *nfev, int *njev, int *ipvt,
+	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
+	      __cminpack_real__ *wa4, __cminpack_real__ *wab );
+
 /* minimize the sum of the squares of nonlinear functions in N
    variables by a modification of the Levenberg-Marquardt algorithm
    (user-supplied Jacobian, minimal storage) */

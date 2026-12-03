@@ -166,3 +166,27 @@ int __cminpack_func__(lmder1)(__cminpack_decl_fcnder_mn__ void *p, int m, int n,
 
 } /* lmder1_ */
 
+/* lmder1_bc: lmder1 with bounds lb <= x <= ub (see cminpack.h).
+   lwa >= 8*n + m. */
+
+__cminpack_attr__
+int __cminpack_func__(lmder1_bc)(__cminpack_decl_fcnder_mn__ void *p, int m,
+	int n, real *x, const real *lb, const real *ub, real *fvec,
+	real *fjac, int ldfjac, real tol, int *ipvt, real *wa, int lwa)
+{
+    const real factor = 100.;
+    int nfev, njev, info;
+
+    if (n <= 0 || m < n || ldfjac < m || tol < 0. || lwa < 0 ||
+        (unsigned long long)lwa < 8ULL * n + m) {
+        return 0;
+    }
+    info = __cminpack_func__(lmder_bc)(__cminpack_param_fcnder_mn__ p, m, n,
+            x, lb, ub, fvec, fjac, ldfjac, tol, tol, 0., (n + 1) * 100, wa, 1,
+            factor, 0, &nfev, &njev, ipvt, &wa[n], &wa[n * 2], &wa[n * 3],
+            &wa[n * 4], &wa[n * 5], &wa[n * 5 + m]);
+    if (info == 8) {
+        info = 4;
+    }
+    return info;
+} /* lmder1_bc */

@@ -216,11 +216,13 @@ testchkdrv: $(LIBSUFFIX)chkdrv_ | cmpfiles
 	@echo "*** Running CHK tests (calling MINPACK from C using $(MINPACK))"
 	for x in $^; do echo $$x; $(VALGRIND) ./$$x < testdata/chkder.data > $$x.out; $(DIFF) ref/`echo $$x |sed -e s/_/c/`.ref $$x.out ; done
 
-ctest: $(MINPACK) $(CPGM) $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tcppwrap | cmpfiles
+ctest: $(MINPACK) $(CPGM) $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tlmbcc $(LIBSUFFIX)tcppwrap | cmpfiles
 	@echo "*** Running standard tests (calling CMINPACK from C using $(MINPACK))"
 	@fail=0; for x in $(CPGM); do echo $$x; $(VALGRIND) ./$$x > $$x.out; $(DIFF) ref/$$x.ref $$x.out || fail=1 ; done; exit $$fail
 	@echo "*** Running issue #76 regression test (self-checking)"
 	$(VALGRIND) ./$(LIBSUFFIX)tissue76
+	@echo "*** Running bounded solvers test (self-checking)"
+	$(VALGRIND) ./$(LIBSUFFIX)tlmbcc
 	@echo "*** Running C++ wrapper test (self-checking)"
 	$(VALGRIND) ./$(LIBSUFFIX)tcppwrap
 
@@ -373,7 +375,7 @@ checkfail: ../fortran/libminpack.a check
 	$(MAKE) -C ../fortran
 
 clean:
-	-rm -f $(PGM) $(FDRVPGM) $(DRVPGM) $(CPGM) $(CDRVPGM) $(FPGM) cmpfiles $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tcppwrap $(LIBSUFFIX)*.o
+	-rm -f $(PGM) $(FDRVPGM) $(DRVPGM) $(CPGM) $(CDRVPGM) $(FPGM) cmpfiles $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tlmbcc $(LIBSUFFIX)tcppwrap $(LIBSUFFIX)*.o
 
 veryclean: clean
 	-rm -f *.o *.gcno *.gcda *.out *~ #*#
@@ -419,11 +421,12 @@ $(LIBSUFFIX)hyjdrvc:  $(LIBSUFFIX)hyjdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)ve
 $(LIBSUFFIX)hybdrvc:  $(LIBSUFFIX)hybdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)vecfcn.o
 $(LIBSUFFIX)chkdrvc:  $(LIBSUFFIX)chkdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)errjac.o
 $(LIBSUFFIX)ibmdpdrc: $(LIBSUFFIX)ibmdpdr.o  $(LIBSUFFIX)machar.o
+$(LIBSUFFIX)tlmbcc:   $(LIBSUFFIX)tlmbcc.o   $(LIBSUFFIX)ssqfcn.o $(LIBSUFFIX)ssqjac.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)vecjac.o
 
 $(LIBSUFFIX)lmddrv_ $(LIBSUFFIX)lmfdrv_ $(LIBSUFFIX)lmsdrv_  $(LIBSUFFIX)hyjdrv_ \
 $(LIBSUFFIX)hybdrv_ $(LIBSUFFIX)chkdrv_ $(LIBSUFFIX)ibmdpdr_ $(LIBSUFFIX)lmddrvc \
 $(LIBSUFFIX)lmfdrvc $(LIBSUFFIX)lmsdrvc $(LIBSUFFIX)hyjdrvc  $(LIBSUFFIX)hybdrvc \
-$(LIBSUFFIX)chkdrvc $(LIBSUFFIX)ibmdpdrc: $(MINPACK)
+$(LIBSUFFIX)chkdrvc $(LIBSUFFIX)ibmdpdrc $(LIBSUFFIX)tlmbcc: $(MINPACK)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ $(MINPACK) $(LDADD) -lm
 
 $(LIBSUFFIX)lmddrv:  lmddrv.f  ssqipt.f ssqfcn.f ssqjac.f

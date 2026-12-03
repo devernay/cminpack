@@ -283,6 +283,71 @@ inline int lmder(F &&fcn, int m, int n, real *x, real *fvec, real *fjac,
         factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4));
 }
 
+/* --- least squares with bounds lb <= x <= ub: lmdif_bc, lmder_bc and
+   their short forms (see cminpack.h) --- */
+
+template <typename F>
+inline int lmdif1_bc(F &&fcn, int m, int n, real *x, const real *lb,
+                     const real *ub, real *fvec, real tol, int *iwa,
+                     real *wa, int lwa)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmdif1_bc)(
+        &detail::fcn_mn<Fn>, &ctx,
+        m, n, x, lb, ub, fvec, tol, iwa, wa, lwa));
+}
+
+template <typename F>
+inline int lmdif_bc(F &&fcn, int m, int n, real *x, const real *lb,
+                    const real *ub, real *fvec, real ftol, real xtol,
+                    real gtol, int maxfev, real epsfcn, real *diag, int mode,
+                    real factor, int nprint, int *nfev, real *fjac,
+                    int ldfjac, int *ipvt, real *qtf,
+                    real *wa1, real *wa2, real *wa3, real *wa4, real *wab)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmdif_bc)(
+        &detail::fcn_mn<Fn>, &ctx,
+        m, n, x, lb, ub, fvec, ftol, xtol, gtol, maxfev, epsfcn, diag, mode,
+        factor, nprint, nfev, fjac, ldfjac, ipvt, qtf, wa1, wa2, wa3, wa4,
+        wab));
+}
+
+template <typename F>
+inline int lmder1_bc(F &&fcn, int m, int n, real *x, const real *lb,
+                     const real *ub, real *fvec, real *fjac, int ldfjac,
+                     real tol, int *ipvt, real *wa, int lwa)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmder1_bc)(
+        &detail::fcnder_mn<Fn>, &ctx,
+        m, n, x, lb, ub, fvec, fjac, ldfjac, tol, ipvt, wa, lwa));
+}
+
+template <typename F>
+inline int lmder_bc(F &&fcn, int m, int n, real *x, const real *lb,
+                    const real *ub, real *fvec, real *fjac, int ldfjac,
+                    real ftol, real xtol, real gtol, int maxfev, real *diag,
+                    int mode, real factor, int nprint, int *nfev, int *njev,
+                    int *ipvt, real *qtf,
+                    real *wa1, real *wa2, real *wa3, real *wa4, real *wab)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmder_bc)(
+        &detail::fcnder_mn<Fn>, &ctx,
+        m, n, x, lb, ub, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag,
+        mode, factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4,
+        wab));
+}
+
 /* --- least squares, row-wise analytic Jacobian: lmstr / lmstr1 --- */
 
 template <typename F>
