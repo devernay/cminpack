@@ -125,9 +125,11 @@
   <li><b>covar</b> and <b>covar1</b> work on the returned <i>fjac</i> and
       <i>ipvt</i>, but they report a zero variance for a variable frozen on a
       bound (or fixed), which is not an uncertainty estimate.</li>
-  <li>The method and its convergence properties are described in
-      <b>docs/box-constraints-convergence.md</b> and in
-      https://github.com/devernay/cminpack/issues/204.</li>
+  <li>The method, its convergence properties, the tests and a comparison with
+      other solvers are described in <b>docs/box-constraints.md</b>
+      (https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md).
+      The design history is in
+    https://github.com/devernay/cminpack/issues/204.</li>
 </ul>
 </section>
 <section class="Sh">

@@ -7,7 +7,7 @@
    declared in cminpackP.h. lb (ub) NULL means no lower (upper) bound, and an
    element may be -HUGE_VAL (HUGE_VAL) for no bound on one variable. g is the
    gradient J'f of the half sum of squares, d the scaling diag. The method
-   is described in https://github.com/devernay/cminpack/issues/204. */
+   is described in docs/box-constraints.md. */
 
 /* lmbc_check: check the bounds and the starting point of lmder_bc,
    lmdif_bc and lmstr_bc. Returns -1 if some x[j] is
