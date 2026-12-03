@@ -1,0 +1,172 @@
+.\"                                      Hey, EMACS: -*- nroff -*-
+.TH LMDER_BC 3 "December 3, 2026" Minpack
+.SH NAME
+lmder_bc, lmder1_bc, lmdif_bc, lmdif1_bc, lmstr_bc, lmstr1_bc \- minimize the sum of squares of m nonlinear functions, with bounds on the variables
+.SH SYNOPSIS
+.nf
+.B #include <cminpack.h>
+.PP
+.BI "int lmder1_bc(cminpack_funcder_mn " fcn ", void *" p ", int " m ", int " n ,
+.BI "              double *" x ", const double *" lb ", const double *" ub ,
+.BI "              double *" fvec ", double *" fjac ", int " ldfjac ,
+.BI "              double " tol ", int *" ipvt ", double *" wa ", int " lwa );
+.PP
+.BI "int lmder_bc(cminpack_funcder_mn " fcn ", void *" p ", int " m ", int " n ,
+.BI "             double *" x ", const double *" lb ", const double *" ub ,
+.BI "             double *" fvec ", double *" fjac ", int " ldfjac ,
+.BI "             double " ftol ", double " xtol ", double " gtol ", int " maxfev ,
+.BI "             double *" diag ", int " mode ", double " factor ", int " nprint ,
+.BI "             int *" nfev ", int *" njev ", int *" ipvt ", double *" qtf ,
+.BI "             double *" wa1 ", double *" wa2 ", double *" wa3 ", double *" wa4 ,
+.BI "             double *" wab );
+.PP
+.BI "int lmdif1_bc(cminpack_func_mn " fcn ", void *" p ", int " m ", int " n ,
+.BI "              double *" x ", const double *" lb ", const double *" ub ,
+.BI "              double *" fvec ", double " tol ", int *" iwa ,
+.BI "              double *" wa ", int " lwa );
+.PP
+.BI "int lmdif_bc(cminpack_func_mn " fcn ", void *" p ", int " m ", int " n ,
+.BI "             double *" x ", const double *" lb ", const double *" ub ,
+.BI "             double *" fvec ", double " ftol ", double " xtol ", double " gtol ,
+.BI "             int " maxfev ", double " epsfcn ", double *" diag ", int " mode ,
+.BI "             double " factor ", int " nprint ", int *" nfev ,
+.BI "             double *" fjac ", int " ldfjac ", int *" ipvt ", double *" qtf ,
+.BI "             double *" wa1 ", double *" wa2 ", double *" wa3 ", double *" wa4 ,
+.BI "             double *" wab );
+.PP
+.BI "int lmstr1_bc(cminpack_funcderstr_mn " fcn ", void *" p ", int " m ", int " n ,
+.BI "              double *" x ", const double *" lb ", const double *" ub ,
+.BI "              double *" fvec ", double *" fjac ", int " ldfjac ,
+.BI "              double " tol ", int *" ipvt ", double *" wa ", int " lwa );
+.PP
+.BI "int lmstr_bc(cminpack_funcderstr_mn " fcn ", void *" p ", int " m ", int " n ,
+.BI "             double *" x ", const double *" lb ", const double *" ub ,
+.BI "             double *" fvec ", double *" fjac ", int " ldfjac ,
+.BI "             double " ftol ", double " xtol ", double " gtol ", int " maxfev ,
+.BI "             double *" diag ", int " mode ", double " factor ", int " nprint ,
+.BI "             int *" nfev ", int *" njev ", int *" ipvt ", double *" qtf ,
+.BI "             double *" wa1 ", double *" wa2 ", double *" wa3 ", double *" wa4 ,
+.BI "             double *" wab );
+.fi
+.PP
+The same functions exist in single precision (prefix
+.BR s ,
+e.g.
+.BR slmder_bc )
+and long double precision (prefix
+.BR ld ),
+with
+.B float
+or
+.B long double
+in place of
+.BR double ,
+and in the C++ header
+.B cminpackcpp.hpp
+(namespace
+.BR cminpack ),
+where any callable replaces
+.IR fcn " and " p .
+.SH DESCRIPTION
+These functions minimize the sum of the squares of
+.I m
+nonlinear functions in
+.I n
+variables, subject to the bounds
+.IR lb [ j "] <= " x [ j "] <= " ub [ j ].
+They take the arguments of
+.BR lmder ", " lmder1 ", " lmdif ", " lmdif1 ", " lmstr " and " lmstr1
+(see
+.BR lmder_ (3),
+.BR lmdif_ (3)
+and
+.BR lmstr_ (3)
+for those arguments and for the user function), with the bounds right after
+.IR x ,
+and, for the long forms, the work array
+.I wab
+at the end.
+.PP
+The iteration is MINPACK's Levenberg-Marquardt iteration, changed only when
+some bound is finite: the variables on a bound that the gradient pushes
+outward are frozen; the step is shortened to stay in the box and snapped onto
+the bounds; the predicted reduction is computed for the step actually taken;
+the step is replaced by the generalized Cauchy step (the projected scaled
+gradient, with backtracking) when it decreases the model much less, or drops
+a bound active at the Cauchy point; and a shortened step does not shrink the
+trust-region radius.
+.B lmdif_bc
+takes each forward-difference step towards the inside of the box, and spends
+no function evaluation on a fixed variable.
+.SH ARGUMENTS
+.TP
+.IR lb ", " ub
+Arrays of
+.I n
+lower and upper bounds, or NULL for no bound on that side. An element may be
+.BR -HUGE_VAL " or " HUGE_VAL
+(or
+.BR \-INFINITY " or " INFINITY )
+for no bound on one variable, and
+.IR lb [ j "] == " ub [ j ]
+keeps
+.IR x [ j ]
+fixed.
+.TP
+.I x
+On input, a starting point in the box. On output, the final estimate, in the
+box. A variable is on a bound exactly when
+.IR x [ j "] == " lb [ j ]
+or
+.IR x [ j "] == " ub [ j ].
+.TP
+.I wab
+Work array of length 3*n. It may be NULL if no bound is finite.
+.TP
+.I lwa
+At least 8*n+m for
+.BR lmder1_bc " and " lmstr1_bc ,
+and m*n+8*n+m for
+.BR lmdif1_bc .
+.SH RETURN VALUE
+The value
+.I info
+of the unbounded function. It is also 0 if some
+.IR x [ j ]
+is not in
+.RI [ lb [ j "], " ub [ j ]]
+(this rejects
+.IR lb [ j "] > " ub [ j ]
+and NaN bounds), or if
+.I wab
+is NULL and some bound is finite; then the function is not called.
+.SH NOTES
+.IP \(bu 2
+The function is never evaluated outside the box.
+.IP \(bu 2
+The iterates can be exactly on a bound, so the Jacobian must be finite there
+(for sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0).
+With mode = 1, the scaling of x[j] does not grow while x[j] is on a bound,
+but a Jacobian that is very large near a face can still slow the solver; use
+mode = 2, or move the bound off the singularity.
+.IP \(bu 2
+If no bound is finite, the results are exactly those of the unbounded
+function.
+.IP \(bu 2
+.BR covar " and " covar1
+work on the returned
+.IR fjac " and " ipvt ,
+but they report a zero variance for a variable frozen on a bound (or fixed),
+which is not an uncertainty estimate.
+.IP \(bu 2
+The method and its convergence properties are described in
+.B docs/box-constraints-convergence.md
+and in https://github.com/devernay/cminpack/issues/204.
+.SH SEE ALSO
+.BR lmder_ (3),
+.BR lmdif_ (3),
+.BR lmstr_ (3)
+.SH AUTHORS
+The bounded versions were added to cminpack in 2026. MINPACK is by Jorge
+J. More', Burton S. Garbow and Kenneth E. Hillstrom (Argonne National
+Laboratory, 1980).
