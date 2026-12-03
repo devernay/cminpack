@@ -327,7 +327,12 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
             if (mode != 2) {
                 for (j = 0; j < n; ++j) {
                     diag[j] = wa2[j];
-                    if (wa2[j] == 0.) {
+                    /* with bounds, the Jacobian may be very large on a */
+                    /* face, and diag never decreases: a variable that */
+                    /* starts on a bound gets 1, as for a zero column */
+                    if (wa2[j] == 0. ||
+                        (bounded && ((lb != NULL && x[j] == lb[j]) ||
+                                     (ub != NULL && x[j] == ub[j])))) {
                         diag[j] = 1.;
                     }
                 }

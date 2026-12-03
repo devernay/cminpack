@@ -298,14 +298,15 @@ int CMINPACK_EXPORT __cminpack_func__(lmder)( __cminpack_decl_fcnder_mn__
    lwa >= m*n + 8*n + m for lmdif1_bc, lwa >= 8*n + m for lmder1_bc.
    The function is never evaluated outside the box, and the iterates may be
    exactly on a bound, so the Jacobian must be finite there (e.g. for
-   sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0). The
-   scaling of x[j] (mode = 1) does not grow while x[j] is on a bound, but a
-   Jacobian that is very large near a face can still slow the solver; use
-   mode = 2, or move the bound off the singularity. The other arguments and the return value are those of
-   lmdif1, lmdif, lmder1 and lmder; the return value is also 0 if some x[j]
-   is not in [lb[j], ub[j]] (this rejects lb[j] > ub[j] and NaN bounds), or
-   if wab is NULL and some bound is finite, and then the function is not
-   called. covar and covar1 work on the returned fjac and ipvt, but they
+   sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0). With
+   mode = 1, the scaling of x[j] does not grow while x[j] is on a bound, and
+   is 1 at the first iteration if x[j] starts on a bound, but a Jacobian
+   that is very large near a face can still slow the solver; use mode = 2,
+   or move the bound off the singularity. The other arguments and the
+   return value are those of lmdif1, lmdif, lmder1 and lmder; the return
+   value is also 0 if some x[j] is not in [lb[j], ub[j]] (this rejects
+   lb[j] > ub[j] and NaN bounds), or if wab is NULL and some bound is
+   finite, and then the function is not called. covar and covar1 work on the returned fjac and ipvt, but they
    report a zero variance for a variable frozen on a bound (or fixed),
    which is not an uncertainty estimate. */
 __cminpack_attr__
