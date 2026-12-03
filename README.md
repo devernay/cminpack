@@ -20,6 +20,16 @@ build options (precision variants, BLAS/LAPACK, shared libraries). A plain
 and `make install` to install in /usr/local, or modify the Makefile to suit
 your needs.
 
+On Intel CPUs derived from Skylake (Core 6th to 10th generation, Xeon
+Scalable 1st and 2nd generation), the speed of tight loops such as the one in
+`enorm` depends on where the compiler happens to place them: a jump that
+crosses a 32-byte boundary is penalized (the "JCC erratum"), and the same code
+can run up to 1.8 times slower after an unrelated change elsewhere in the
+library. To avoid this when building for such a CPU, add
+`-Wa,-mbranches-within-32B-boundaries` (gcc with binutils 2.34 or later),
+`-mbranches-within-32B-boundaries` (clang) or `/QIntel-jcc-erratum` (MSVC) to
+the compiler flags, e.g. `cmake -B build -DCMAKE_C_FLAGS=-Wa,-mbranches-within-32B-boundaries`.
+
 Manolis Lourakis -- lourakis at ics forth gr, July 2002
 	Institute of Computer Science,
 	Foundation for Research and Technology - Hellas
