@@ -115,6 +115,7 @@ veryclean: clean
 	$(MAKE) -C examples veryclean LIBSUFFIX=s
 	$(MAKE) -C examples veryclean LIBSUFFIX=h
 	$(MAKE) -C examples veryclean LIBSUFFIX=l
+	$(MAKE) -C examples veryclean LIBSUFFIX=ld
 	$(MAKE) -C fortran veryclean
 
 .PHONY: dist all double lapack longdouble float half fortran cuda check checkhalf checkfail clean veryclean

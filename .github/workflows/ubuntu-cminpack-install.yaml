@@ -61,6 +61,20 @@ jobs:
       
       - name: Check that make clean removes the object files
         run: make -C cminpack/examples ssqfcn.o && make -C cminpack/examples clean && ! ls cminpack/examples/*.o
+
+      - name: Check that make veryclean removes everything the Makefile builds
+        if: ${{ matrix.CMAKE_UNITY_BUILD == 'ON' }}
+        run: |
+          cd cminpack
+          make longdouble
+          # Only the built files matter here, not the test results; but if
+          # the build fails, the check below would pass without testing them.
+          make -C examples ctest LIBSUFFIX=ld CFLAGS="-g -Wall -D__cminpack_long_double__" || true
+          test -x examples/ldtcppwrap && test -x examples/cmpfiles
+          make -C examples tchkder.f
+          make veryclean
+          git status --short --ignored
+          test -z "$(git status --short --ignored)"
       
       - name: Test cminpack
         run: ctest --test-dir ${{ env.CMINPACK_BUILD_DIR }} --build-config ${{ matrix.CMAKE_BUILD_TYPE }} --no-tests=error --output-on-failure
