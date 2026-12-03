@@ -107,6 +107,14 @@ int main(int argc, char **argv)
         }
         if (hybrdtest.nprob <= 0.)
             break;
+        /* the arrays above, and the problems of vecfcn.c (1 to 14), accept at
+           most these inputs (#213) */
+        if (hybrdtest.nprob > 14 || n < 1 || n > 40 || ntries < 0 ||
+            ic + ntries > 60) {
+            fprintf(stderr, "error: problem out of range"
+                    " (nprob <= 14, 1 <= n <= 40, at most 60 runs)\n");
+            exit(1);
+        }
 
         factor = 1.;
 

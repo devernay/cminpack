@@ -117,6 +117,14 @@ int main(int argc, char **argv)
 */
         if (lmstrtest.nprob <= 0.)
             break;
+        /* the arrays above, and the problems of ssqfcn.c (1 to 18, n <= m),
+           accept at most these inputs (#213) */
+        if (lmstrtest.nprob > 18 || n < 1 || n > 40 || m < n || m > 65 ||
+            ntries < 0 || ic + ntries > 60) {
+            fprintf(stderr, "error: problem out of range"
+                    " (nprob <= 18, 1 <= n <= 40, n <= m <= 65, at most 60 runs)\n");
+            exit(1);
+        }
         factor = 1.;
 
         for (k = 0; k < ntries; ++k, ++ic) {

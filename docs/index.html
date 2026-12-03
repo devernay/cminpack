@@ -396,6 +396,7 @@ when those options are on.</p>
     <li>C++ wrapper: add the six bounded functions</li>
     <li>Document them in the <a href="lmder_bc.html"><code>lmder_bc(3)</code></a> man page, and the method, its convergence, the tests and a comparison with other solvers in <a href="https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md"><code>docs/box-constraints.md</code></a></li>
     <li>Fix undefined behaviour in the f2c <code>chkder_</code> when the arrays its mode does not use are NULL <a href="https://github.com/devernay/cminpack/issues/212">#212</a>; add an ASan+UBSan CI job</li>
+    <li>Fix bugs in the test drivers: they stop at a bad or missing input line <a href="https://github.com/devernay/cminpack/issues/208">#208</a>, and reject problems larger than their arrays <a href="https://github.com/devernay/cminpack/issues/213">#213</a></li>
   </ul></li>
   <li>1.3.16 (27/11/2026):
   <ul>
