@@ -3,24 +3,27 @@
 
    1. API tests: without finite bounds the results (and nfev, njev) are
       bit-identical to lmder1/lmdif1/lmstr1 and lmder/lmdif/lmstr; invalid
-      bounds or a
-      starting point outside the box give info = 0 without calling the
-      function; a fixed variable costs no function evaluation in lmdif_bc,
-      and nfev counts every call.
+      bounds or a starting point outside the box give info = 0 without
+      calling the function; a fixed variable costs no function evaluation in
+      lmdif_bc, and nfev counts every call.
    2. Bound-constrained test problems, solved with lmder1_bc (analytic
       Jacobian), lmdif1_bc (finite differences) and lmstr1_bc (analytic
-      Jacobian, one row at a time). A run passes if info is
-      between 1 and 4, x is in the box, x is stationary
-      (|P(x - g) - x|_inf <= eps^(1/4) (1 + |g|_inf), with g the gradient and
-      P the projection on the box; see run() for that tolerance), x matches
-      the published solution where there is one, and the function was never
-      called outside the box.
-   3. A regression test for lmdif_bc: the forward differences must still
+      Jacobian, one row at a time), and a few with the long forms and
+      mode = 2. A run passes if info is between 1 and 4, x is in the box, x
+      is stationary (|P(x - g) - x|_inf <= eps^(1/4) (1 + |g|_inf), with g
+      the gradient and P the projection on the box; see run() for that
+      tolerance), x matches the published solution where there is one, and
+      the function was never called outside the box. lmstr1_bc must also
+      reach the |f| of lmder1_bc. A few runs from a known failure are
+      printed but only the guarantees (see 4.) are checked.
+   3. Regression tests for lmdif_bc: the forward differences must still
       give the Jacobian after a step onto a bound leaves variables within
-      rounding of 0 (linear MGH problem 1, also in part 2).
+      rounding of 0 (linear MGH problem 1, also in part 2, and the helical
+      valley).
    4. The MGH least-squares problems (ssqfcn.c) with a bound halfway to
-      their unbounded solution: only no call outside the box, x in the box,
-      and info > 0 are checked (see main()).
+      their unbounded solution: no call outside the box, x in the box, and
+      info > 0 (the guarantees) are checked, and in double precision
+      stationarity <= 1e-3, except for the runs listed in main().
    The program prints one line per run and exits with a nonzero status if a
    check fails. */
 
@@ -36,14 +39,17 @@
 #if defined(__cminpack_long_double__)
 #define SQRT sqrtl
 #define FABS fabsl
+#define ATAN atanl
 #define EPS LDBL_EPSILON
 #elif defined(__cminpack_float__)
 #define SQRT sqrtf
 #define FABS fabsf
+#define ATAN atanf
 #define EPS FLT_EPSILON
 #else
 #define SQRT sqrt
 #define FABS fabs
+#define ATAN atan
 #define EPS DBL_EPSILON
 #endif
 #define INF ((real)HUGE_VAL)
@@ -238,6 +244,42 @@ static void lin_j(int n, const real *x, real *fj, int ld)
     ssqjac(LIN_M, n, x, fj, ld, 1);
 }
 
+/* MGH least-squares problem 5, helical valley, in the precision of real
+   (ssqfcn.c computes in double in long double builds, which makes the
+   forward differences of lmdif_bc noise when long double is quad):
+   f = (10 (x3 - 10 theta), 10 (r - 1), x3), r = |(x1, x2)|,
+   2 pi theta = atan(x2/x1) (+ pi if x1 < 0) */
+static void helical_f(int n, const real *x, real *f)
+{
+    const real tpi = 8 * ATAN((real)1);
+    real theta = x[1] < 0 ? (real)-.25 : (real).25;
+    (void)n;
+    if (x[0] > 0) {
+        theta = ATAN(x[1] / x[0]) / tpi;
+    }
+    if (x[0] < 0) {
+        theta = ATAN(x[1] / x[0]) / tpi + (real).5;
+    }
+    f[0] = 10 * (x[2] - 10 * theta);
+    f[1] = 10 * (SQRT(x[0] * x[0] + x[1] * x[1]) - 1);
+    f[2] = x[2];
+}
+static void helical_j(int n, const real *x, real *fj, int ld)
+{
+    const real tpi = 8 * ATAN((real)1);
+    const real r2 = x[0] * x[0] + x[1] * x[1];
+    (void)n;
+    fj[0] = 100 * x[1] / (tpi * r2);
+    fj[ld] = -100 * x[0] / (tpi * r2);
+    fj[2 * ld] = 10;
+    fj[1] = 10 * x[0] / SQRT(r2);
+    fj[1 + ld] = 10 * x[1] / SQRT(r2);
+    fj[1 + 2 * ld] = 0;
+    fj[2] = 0;
+    fj[2 + ld] = 0;
+    fj[2 + 2 * ld] = 1;
+}
+
 /* the MGH least-squares problems of ssqfcn.c, for part 4 */
 static int mgh_nprob, mgh_m;
 static void mgh_f(int n, const real *x, real *f)
@@ -259,6 +301,8 @@ static const problem COMB = { "combustion", 5, 5, comb_f, comb_j };
 static const problem BROYDEN = { "Broyden tridiagonal", NMAX, NMAX,
                                  broyden_f, broyden_j };
 static const problem LIN = { "MGH 1 (linear)", LIN_M, 5, lin_f, lin_j };
+static const problem HELICAL = { "MGH 5 (helical valley)", 3, 3, helical_f,
+                                 helical_j };
 
 /* the user function: counts the calls and checks that x is in the box */
 typedef struct {
@@ -328,11 +372,26 @@ static int fcnstr(void *p, int m, int n, const real *x, real *fvec,
 
 static const char *const solver_name[3] = { "lmder1_bc", "lmdif1_bc",
                                              "lmstr1_bc" };
+static const char *const solver_name_long[3] = { "lmder_bc", "lmdif_bc",
+                                                  "lmstr_bc" };
 
 static int nfail = 0;
-/* 0 for the MGH problems of part 4, where stationarity is only reported
-   (and the Jacobian is not checked) */
-static int check_stationarity = 1;
+/* the checks of run(): all of them (1), or only the guarantees (0): no call
+   outside the box, x in the box, info > 0; then the analytic Jacobian is
+   not checked, and the error to the solution is only printed */
+static int check_all = 1;
+/* with check_all = 0, the stationarity tolerance, or 0 for none */
+static real stat_gate = 0;
+/* 0: run() does not check the analytic Jacobian at x0 (where central
+   differences would leave the domain of sqrt) */
+static int check_jac = 1;
+/* run() with the long forms and mode = 2 (diag = 1) */
+static int use_mode2 = 0;
+/* the |f| reached by lmder1_bc on each problem of part 2, for the parity
+   check of lmstr1_bc (indexed by run_index) */
+#define NRUNS 64
+static real fnorm_der[NRUNS];
+static int run_index = -1;
 static real fjac[NMAX * NMAX], wa[NMAX * NMAX + 8 * NMAX + NMAX];
 static real fvec[NMAX], fvec2[NMAX];
 static int ipvt[NMAX];
@@ -408,6 +467,68 @@ static void check_jacobian(const problem *pb, const real *x0)
     }
 }
 
+/* lmder1_bc (solver 0), lmdif1_bc (1) or lmstr1_bc (2) */
+static int solve_short(int solver, cbdata *d, int m, int n, real *x,
+                       const real *lb, const real *ub, real tol)
+{
+    int info;
+    switch (solver) {
+    case 0:
+        info = __cminpack_func__(lmder1_bc)(fcnder, d, m, n, x, lb, ub,
+                                            fvec, fjac, m, tol, ipvt, wa,
+                                            8 * n + m);
+        break;
+    case 1:
+        info = __cminpack_func__(lmdif1_bc)(fcndif, d, m, n, x, lb, ub,
+                                            fvec, tol, ipvt, wa,
+                                            m * n + 8 * n + m);
+        break;
+    default:
+        info = __cminpack_func__(lmstr1_bc)(fcnstr, d, m, n, x, lb, ub,
+                                            fvec, fjac, n, tol, ipvt, wa,
+                                            8 * n + m);
+        break;
+    }
+    return info;
+}
+
+/* lmder_bc, lmdif_bc or lmstr_bc with MINPACK's defaults, except mode = 2
+   (diag = 1) */
+static int solve_mode2(int solver, cbdata *d, int m, int n, real *x,
+                       const real *lb, const real *ub, real tol)
+{
+    static real diag[NMAX], qtf[NMAX], w1[NMAX], w2[NMAX], w3[NMAX],
+        w4[NMAX], wab[3 * NMAX];
+    int j, info, nfev, njev;
+    for (j = 0; j < n; ++j) {
+        diag[j] = 1;
+    }
+    switch (solver) {
+    case 0:
+        info = __cminpack_func__(lmder_bc)(fcnder, d, m, n, x, lb, ub,
+                                           fvec, fjac, m, tol, tol, 0.,
+                                           100 * (n + 1), diag, 2, 100.,
+                                           0, &nfev, &njev, ipvt, qtf,
+                                           w1, w2, w3, w4, wab);
+        break;
+    case 1:
+        info = __cminpack_func__(lmdif_bc)(fcndif, d, m, n, x, lb, ub,
+                                           fvec, tol, tol, 0.,
+                                           200 * (n + 1), 0., diag, 2,
+                                           100., 0, &nfev, fjac, m, ipvt,
+                                           qtf, w1, w2, w3, w4, wab);
+        break;
+    default:
+        info = __cminpack_func__(lmstr_bc)(fcnstr, d, m, n, x, lb, ub,
+                                           fvec, fjac, n, tol, tol, 0.,
+                                           100 * (n + 1), diag, 2, 100.,
+                                           0, &nfev, &njev, ipvt, qtf,
+                                           w1, w2, w3, w4, wab);
+        break;
+    }
+    return info;
+}
+
 /* solve one problem with lmder1_bc (solver 0), lmdif1_bc (1) or lmstr1_bc
    (2), and check */
 static void run(const char *label, const problem *pb, int solver,
@@ -427,33 +548,22 @@ static void run(const char *label, const problem *pb, int solver,
     /* the ftol test (tol about sqrt(eps)) stops nonzero-residual problems
        with a gradient of order sqrt(tol), so the stationarity tolerance is
        eps^(1/4), not eps */
-    const real stattol = SQRT(SQRT(EPS));
+    const real stattol = check_all ? SQRT(SQRT(EPS)) : stat_gate;
+    const char *const sname = use_mode2 ? solver_name_long[solver]
+                                        : solver_name[solver];
+    real fnorm;
     cbdata d;
     char what[200];
 
-    if (check_stationarity) {
+    if (check_all && check_jac) {
         /* the Jacobians of ssqjac.c are checked by the driver tests */
         check_jacobian(pb, x0);
     }
     memcpy(x, x0, n * sizeof(real));
     d.pb = pb; d.lb = lb; d.ub = ub; d.ncalls = 0; d.outside = 0;
-    switch (solver) {
-    case 0:
-        info = __cminpack_func__(lmder1_bc)(fcnder, &d, m, n, x, lb, ub,
-                                            fvec, fjac, m, tol, ipvt, wa,
-                                            8 * n + m);
-        break;
-    case 1:
-        info = __cminpack_func__(lmdif1_bc)(fcndif, &d, m, n, x, lb, ub,
-                                            fvec, tol, ipvt, wa,
-                                            m * n + 8 * n + m);
-        break;
-    default:
-        info = __cminpack_func__(lmstr1_bc)(fcnstr, &d, m, n, x, lb, ub,
-                                            fvec, fjac, n, tol, ipvt, wa,
-                                            8 * n + m);
-        break;
-    }
+    info = use_mode2 ? solve_mode2(solver, &d, m, n, x, lb, ub, tol)
+                     : solve_short(solver, &d, m, n, x, lb, ub, tol);
+    fnorm = __cminpack_func__(enorm)(m, fvec);
     crit = stationarity(pb, n, x, lb, ub);
     if (xsol != NULL) {
         for (j = 0; j < n; ++j) {
@@ -464,15 +574,13 @@ static void run(const char *label, const problem *pb, int solver,
         }
     }
     printf("%-22s %-24s %s info %d calls %4d stationarity %.1e",
-           pb->name, label, solver_name[solver], info, d.ncalls,
-           (double)crit);
+           pb->name, label, sname, info, d.ncalls, (double)crit);
     if (xsol != NULL) {
         printf(" error %.1e", (double)err);
     }
     printf("\n");
-    snprintf(what, sizeof what, "%s %s %s", pb->name, label,
-             solver_name[solver]);
-    if (check_stationarity ? (info < 1 || info > 4) : info < 1) {
+    snprintf(what, sizeof what, "%s %s %s", pb->name, label, sname);
+    if (check_all ? (info < 1 || info > 4) : info < 1) {
         fail(what);
         printf("      info = %d\n", info);
     }
@@ -487,13 +595,26 @@ static void run(const char *label, const problem *pb, int solver,
         fail(what);
         printf("      the function was called outside the box\n");
     }
-    if (check_stationarity && !(crit <= stattol)) {
+    if ((check_all || stat_gate > 0) && !(crit <= stattol)) {
         fail(what);
         printf("      not stationary\n");
     }
-    if (xsol != NULL && !(err <= soltol)) {
+    if (check_all && xsol != NULL && !(err <= soltol)) {
         fail(what);
         printf("      x is not the solution\n");
+    }
+    if (run_index >= 0 && run_index < NRUNS) {
+        if (solver == 0) {
+            fnorm_der[run_index] = fnorm;
+        } else if (solver == 2 && check_all &&
+                   !(FABS(fnorm - fnorm_der[run_index]) <=
+                     (real)1e-6 * fnorm_der[run_index] + 10 * EPS)) {
+            fail(what);
+            printf("      |f| %g, but %s reached %g\n", (double)fnorm,
+                   use_mode2 ? solver_name_long[0] : solver_name[0],
+                   (double)fnorm_der[run_index]);
+        }
+        ++run_index;
     }
 }
 
@@ -767,18 +888,14 @@ static void vanishing_column(void)
        with the largest residual, not with |f3| */
     {
         real xd[3], xf[3], ub[3], fd, ff;
-        problem pb;
         int infod, infof;
-        mgh_nprob = 5;
-        mgh_m = 3;
-        pb.name = "MGH 5"; pb.m = 3; pb.n = 3; pb.f = mgh_f; pb.j = mgh_j;
         for (j = 0; j < 3; ++j) {
             xd[j] = xf[j] = 0;
             ub[j] = INF;
         }
         xd[0] = xf[0] = -1;
         ub[0] = 0;
-        d.pb = &pb; d.lb = NULL; d.ub = ub; d.ncalls = 0; d.outside = 0;
+        d.pb = &HELICAL; d.lb = NULL; d.ub = ub; d.ncalls = 0; d.outside = 0;
         infod = __cminpack_func__(lmder1_bc)(fcnder, &d, 3, 3, xd, NULL, ub,
                                              fvec, fjac, 3, tol, ipvt, wa,
                                              8 * 3 + 3);
@@ -793,6 +910,53 @@ static void vanishing_column(void)
             !(ff <= fd * (1 + 10 * SQRT(EPS)))) {
             fail("lmdif1_bc on MGH 5 with x1 <= 0");
         }
+    }
+}
+
+/* HATFLDB, x >= 0, x2 <= 0.8, from x0 and with a variable starting on its
+   bound, with mode = 1 and mode = 2. HATFLDB_HUGE has the same function,
+   and lmdif1_bc never calls the Jacobian, so it is run only with lmder1_bc
+   and lmstr1_bc. */
+static void hatfldb_runs(int solver, const real *x0, const real *lb,
+                         const real *ub, const real *xsol, real soltol)
+{
+    real xs[4];
+    int k;
+
+    for (k = 0; k < 2; ++k) {
+        const problem *pb = k == 0 ? &HATFLDB : &HATFLDB_HUGE;
+        if (k == 1 && solver == 1) {
+            continue;
+        }
+        for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
+            run(use_mode2 ? "x >= 0, x2 <= .8, mode 2" : "x >= 0, x2 <= 0.8",
+                pb, solver, x0, lb, ub, xsol, soltol);
+            /* x3 starts on its bound: with mode = 1, the scaling of x3 is 1
+               at the first iteration (before, the huge column norm froze
+               x3) */
+            memcpy(xs, x0, 4 * sizeof(real));
+            xs[2] = 0;
+            check_jac = 0;
+            run(use_mode2 ? "x3 = 0 at x0, mode 2" : "x3 = 0 at x0", pb,
+                solver, xs, lb, ub, xsol, soltol);
+            check_jac = 1;
+        }
+        use_mode2 = 0;
+
+        /* a known limitation (docs/box-constraints.md, 6.5): from x2 = 0,
+           the iterates reach a variable a hair inside a bound, the whole
+           step is scaled by a tiny alpha, and the solvers stop far from
+           the solution or reach maxfev. Printed, and only the guarantees
+           are checked, as a baseline for a fix of the step rule. */
+        memcpy(xs, x0, 4 * sizeof(real));
+        xs[1] = 0;
+        check_all = 0;
+        run("x2 = 0 at x0, known", pb, solver, xs, lb, ub, xsol, soltol);
+        use_mode2 = 1;
+        run("x2 = 0, mode 2, known", pb, solver, xs, lb, ub, xsol,
+            soltol);
+        use_mode2 = 0;
+        check_all = 1;
     }
 }
 
@@ -815,37 +979,39 @@ int main(void)
     vanishing_column();
 
     for (k = 0; k < 3; ++k) {
-        const int der = k;   /* the solver: see run() */
+        const int solver = k;   /* see run() */
+
+        run_index = 0;
 
         /* 1. HS1: Rosenbrock with x2 >= -1.5, inactive at (1, 1) */
         x0[0] = -2; x0[1] = 1;
         lb[0] = -INF; lb[1] = (real)-1.5;
         xsol[0] = 1; xsol[1] = 1;
-        run("HS1, x2 >= -1.5", &ROSEN, der, x0, lb, NULL, xsol, soltol);
+        run("HS1, x2 >= -1.5", &ROSEN, solver, x0, lb, NULL, xsol, soltol);
 
         /* 2. Rosenbrock with the bounds of SciPy's test_rosenbrock_bounds */
         x0[0] = 2; x0[1] = 2;
         lb[0] = -INF; lb[1] = (real)1.5;
-        run("x2 >= 1.5 from (2,2)", &ROSEN, der, x0, lb, NULL, NULL, 0);
+        run("x2 >= 1.5 from (2,2)", &ROSEN, solver, x0, lb, NULL, NULL, 0);
         x0[0] = -2; x0[1] = 2;
-        run("x2 >= 1.5 from (-2,2)", &ROSEN, der, x0, lb, NULL, NULL, 0);
+        run("x2 >= 1.5 from (-2,2)", &ROSEN, solver, x0, lb, NULL, NULL, 0);
         x0[0] = 0; x0[1] = 2;
         ub[0] = 1; ub[1] = INF;
         xsol[0] = 1; xsol[1] = (real)1.5;
-        run("x1 <= 1, x2 >= 1.5", &ROSEN, der, x0, lb, ub, xsol, soltol);
+        run("x1 <= 1, x2 >= 1.5", &ROSEN, solver, x0, lb, ub, xsol, soltol);
         x0[0] = 2; x0[1] = 2;
         lb[0] = 1; lb[1] = (real)1.5; ub[0] = 3; ub[1] = 3;
-        run("[1,3] x [1.5,3]", &ROSEN, der, x0, lb, ub, NULL, 0);
+        run("[1,3] x [1.5,3]", &ROSEN, solver, x0, lb, ub, NULL, 0);
         x0[0] = (real)-1.2; x0[1] = 1;
         lb[0] = -50; lb[1] = 0; ub[0] = (real).5; ub[1] = 100;
         xsol[0] = (real).5; xsol[1] = (real).25;
-        run("[-50,.5] x [0,100]", &ROSEN, der, x0, lb, ub, xsol, soltol);
+        run("[-50,.5] x [0,100]", &ROSEN, solver, x0, lb, ub, xsol, soltol);
 
         /* 3. modified HS21: linear, solution (2, 0) on a bound */
         x0[0] = 3; x0[1] = -1;
         lb[0] = 2; lb[1] = -50; ub[0] = 50; ub[1] = 50;
         xsol[0] = 2; xsol[1] = 0;
-        run("[2,50] x [-50,50]", &HS21, der, x0, lb, ub, xsol, soltol);
+        run("[2,50] x [-50,50]", &HS21, solver, x0, lb, ub, xsol, soltol);
 
         /* 4. HATFLDB: x >= 0, x2 <= 0.8 */
         for (i = 0; i < 4; ++i) {
@@ -856,10 +1022,8 @@ int main(void)
         ub[1] = (real).8;
         xsol[0] = (real).947214; xsol[1] = (real).8; xsol[2] = (real).64;
         xsol[3] = (real).4096;
-        run("x >= 0, x2 <= 0.8", &HATFLDB, der, x0, lb, ub, xsol,
-            (real)1e-5 > soltol ? (real)1e-5 : soltol);
-        run("x >= 0, x2 <= 0.8", &HATFLDB_HUGE, der, x0, lb, ub, xsol,
-            (real)1e-5 > soltol ? (real)1e-5 : soltol);
+        hatfldb_runs(solver, x0, lb, ub, xsol,
+                     (real)1e-5 > soltol ? (real)1e-5 : soltol);
 
         /* 5. HATFLDC: 0 <= x <= 10, inactive */
         for (i = 0; i < 4; ++i) {
@@ -868,7 +1032,7 @@ int main(void)
             ub[i] = 10;
             xsol[i] = 1;
         }
-        run("0 <= x <= 10", &HATFLDC, der, x0, lb, ub, xsol, soltol);
+        run("0 <= x <= 10", &HATFLDC, solver, x0, lb, ub, xsol, soltol);
 
         /* 6. combustion: 1e-4 <= x <= 100, from the lower corner */
         for (i = 0; i < 5; ++i) {
@@ -878,7 +1042,7 @@ int main(void)
         }
         xsol[0] = (real).0034; xsol[1] = (real)31.3265; xsol[2] = (real).0684;
         xsol[3] = (real).8595; xsol[4] = (real).0370;
-        run("1e-4 <= x <= 100", &COMB, der, x0, lb, ub, xsol,
+        run("1e-4 <= x <= 100", &COMB, solver, x0, lb, ub, xsol,
             (real)1e-4 > soltol ? (real)1e-4 : soltol);
 
         /* 7. bounded Broyden tridiagonal (as SciPy's BroydenTridiagonal,
@@ -898,18 +1062,18 @@ int main(void)
                 x0[i] = (lb[i] + ub[i]) / 2;
             }
         }
-        run("perturbed box", &BROYDEN, der, x0, lb, ub, NULL, 0);
+        run("perturbed box", &BROYDEN, solver, x0, lb, ub, NULL, 0);
 
         /* 8. Rosenbrock with x1 <= 1: degenerate, g1 = 0 at (1, 1) */
         x0[0] = (real)-1.2; x0[1] = 1;
         ub[0] = 1; ub[1] = INF;
         xsol[0] = 1; xsol[1] = 1;
-        run("x1 <= 1 (degenerate)", &ROSEN, der, x0, NULL, ub, xsol, soltol);
+        run("x1 <= 1 (degenerate)", &ROSEN, solver, x0, NULL, ub, xsol, soltol);
 
         /* 9. Rosenbrock with a bound right next to the start, closer than
            the forward-difference step */
         ub[0] = x0[0] + 100 * EPS * FABS(x0[0]);
-        run("x1 <= -1.2 + 100 eps", &ROSEN, der, x0, NULL, ub, NULL, 0);
+        run("x1 <= -1.2 + 100 eps", &ROSEN, solver, x0, NULL, ub, NULL, 0);
 
         /* 10. HATFLDC with a narrow box and a fixed variable */
         for (i = 0; i < 4; ++i) {
@@ -921,7 +1085,7 @@ int main(void)
         /* a box narrower than the forward-difference step */
         lb[0] = 1 - SQRT(EPS) / 10; ub[0] = 1 + SQRT(EPS) / 10; x0[0] = lb[0];
         lb[2] = ub[2] = x0[2] = 1;
-        run("narrow box, x3 fixed", &HATFLDC, der, x0, lb, ub, xsol, soltol);
+        run("narrow box, x3 fixed", &HATFLDC, solver, x0, lb, ub, xsol, soltol);
 
         /* 11. MGH problem 1 with x1 >= c: the solution is (c, -1, ..., -1).
            After the first step, the other variables are within rounding of
@@ -939,17 +1103,20 @@ int main(void)
             xsol[0] = c;
             snprintf(label, sizeof label, "x1 >= %s", i == 0 ? "0" :
                      (i == 1 ? "2 sqrt(eps)" : "-2 sqrt(eps)"));
-            run(label, &LIN, der, x0, lb, NULL, xsol, soltol);
+            run(label, &LIN, solver, x0, lb, NULL, xsol, soltol);
         }
     }
 
     /* 4. the MGH least-squares problems of ssq.data, from their standard
        starting point, with a bound on x1 halfway to the unbounded solution
-       found by lmder1 (#204, problem 11). Some of these bounded problems
-       have no minimizer (Osborne 1), are not smooth on the bound (helical
-       valley, at x1 = 0), or stop on ftol far from stationarity (large
-       residuals), so only the guarantees are checked: no call outside the
-       box, x in the box, info > 0. Stationarity is printed. */
+       found by lmder1 (#204, problem 11). The guarantees are checked: no
+       call outside the box, x in the box, info > 0. Stationarity is
+       printed, and gated (<= 1e-3) in double precision only, except for
+       the runs of mgh_nogate: the ftol test stops large-residual problems
+       before stationarity (Freudenstein-Roth in float, for example). In
+       long double builds, ssqfcn.c computes in double, so the forward
+       differences of lmdif1_bc are noise when long double is quad, and its
+       results are only reported. */
     {
         static const int mgh[][3] = {   /* nprob, n, m */
             {1, 5, 10}, {1, 5, 50}, {2, 5, 10}, {2, 5, 50}, {3, 5, 10},
@@ -958,8 +1125,19 @@ int main(void)
             {11, 12, 31}, {12, 3, 10}, {13, 2, 10}, {14, 4, 20}, {15, 8, 8},
             {15, 9, 9}, {15, 10, 10}, {16, 10, 10}, {16, 30, 30},
             {16, 40, 40}, {17, 5, 33}, {18, 11, 65} };
+        /* nprob, m, solver (-1: all) of the runs not gated in double:
+           - MGH 2 (linear, rank 1) with lmdif1_bc: the minimizers form an
+             affine set, the gradient is J'f with J of rank 1, and the
+             stationarity measure of the forward-difference result is
+             ill-conditioned (about 1e-2);
+           - MGH 17 (Osborne 1): with x1 >= mid, there is no minimizer in
+             the box, and all three solvers reach maxfev (info 5). */
+        static const int mgh_nogate[][3] = { {2, 10, 1}, {2, 50, 1},
+                                             {17, 33, -1} };
         const int nmgh = (int)(sizeof mgh / sizeof mgh[0]);
-        check_stationarity = 0;
+        const int nnogate = (int)(sizeof mgh_nogate / sizeof mgh_nogate[0]);
+        run_index = -1;
+        check_all = 0;
         for (i = 0; i < nmgh; ++i) {
             problem pb;
             real xs[NMAX];
@@ -977,7 +1155,10 @@ int main(void)
                                       mgh_m, SQRT(EPS), ipvt, wa,
                                       5 * n + mgh_m);
             if (!(FABS(xs[0] - x0[0]) > SQRT(EPS) * (1 + FABS(x0[0])))) {
-                continue;   /* x1 does not move: no bound to place */
+                /* no bound to place */
+                printf("%-22s %2d n=%2d m=%2d, skipped: x1 does not move\n",
+                       pb.name, mgh_nprob, n, mgh_m);
+                continue;
             }
             for (j = 0; j < n; ++j) {
                 lb[j] = -INF;
@@ -991,10 +1172,25 @@ int main(void)
             snprintf(label, sizeof label, "%2d n=%2d m=%2d, x1 %s", mgh_nprob,
                      n, mgh_m, x0[0] < xs[0] ? "<= mid" : ">= mid");
             for (k = 0; k < 3; ++k) {
+                int t, gate = 1;
+                for (t = 0; t < nnogate; ++t) {
+                    if (mgh_nogate[t][0] == mgh_nprob &&
+                        mgh_nogate[t][1] == mgh_m &&
+                        (mgh_nogate[t][2] < 0 || mgh_nogate[t][2] == k)) {
+                        gate = 0;
+                    }
+                }
+#ifdef __cminpack_double__
+                stat_gate = gate ? (real)1e-3 : 0;
+#else
+                (void)gate;
+                stat_gate = 0;
+#endif
                 run(label, &pb, k, x0, lb, ub, NULL, 0);
             }
         }
-        check_stationarity = 1;
+        stat_gate = 0;
+        check_all = 1;
     }
 
     if (nfail != 0) {
