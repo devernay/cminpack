@@ -43,7 +43,7 @@ set (cminpack_srcs
   include/cminpack.h src/cminpackP.h
   src/chkder.c  src/enorm.c   src/hybrd1.c  src/hybrj.c   src/lmdif1.c  src/lmstr1.c  src/qrfac.c   src/r1updt.c
   src/dogleg.c  src/fdjac1.c  src/hybrd.c   src/lmder1.c  src/lmdif.c   src/lmstr.c   src/qrsolv.c  src/rwupdt.c
-  src/dpmpar.c  src/fdjac2.c  src/hybrj1.c  src/lmder.c   src/lmpar.c   src/qform.c   src/r1mpyq.c  src/covar.c src/covar1.c
+  src/dpmpar.c  src/fdjac2.c  src/hybrj1.c  src/lmder.c   src/lmpar.c   src/qform.c   src/r1mpyq.c  src/covar.c src/covar1.c src/lmbc.c
   include/minpack.h src/minpackP.h
   src/f2c/chkder_.c src/f2c/enorm_.c  src/f2c/hybrd1_.c src/f2c/hybrj_.c  src/f2c/lmdif1_.c src/f2c/lmstr1_.c src/f2c/qrfac_.c  src/f2c/r1updt_.c
   src/f2c/dogleg_.c src/f2c/fdjac1_.c src/f2c/hybrd_.c  src/f2c/lmder1_.c src/f2c/lmdif_.c  src/f2c/lmstr_.c  src/f2c/qrsolv_.c src/f2c/rwupdt_.c

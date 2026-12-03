@@ -59,7 +59,8 @@ is not called again, and the exception is rethrown after the solver returns.
 
 The wrapped entry points are `hybrd1`/`hybrd` and `hybrj1` (nonlinear
 equations), and `lmdif1`/`lmdif`, `lmder1`/`lmder`, `lmstr1`/`lmstr`, and the
-bounded `lmdif1_bc`/`lmdif_bc` and `lmder1_bc`/`lmder_bc` (least squares).
+bounded `lmdif1_bc`/`lmdif_bc`, `lmder1_bc`/`lmder_bc` and `lmstr1_bc`/`lmstr_bc`
+(least squares).
 Every argument after the callable is identical to the C function — you just
 drop the `(fcn, p)` pair and pass your callable first:
 
@@ -234,6 +235,19 @@ applied only when those options are on.
 
 History
 ------
+
+* version 1.3.17 (unreleased):
+  - Add `lmder_bc`, `lmdif_bc`, `lmstr_bc` and their short forms `lmder1_bc`,
+    `lmdif1_bc` and `lmstr1_bc`, which minimize the sum of squares with bounds
+    `lb <= x <= ub` on the variables; without a finite bound, the results are
+    those of the unbounded functions
+    [#204](https://github.com/devernay/cminpack/issues/204)
+    [#211](https://github.com/devernay/cminpack/pull/211)
+    [#216](https://github.com/devernay/cminpack/pull/216)
+  - C++ wrapper: add the six bounded functions
+  - Document them in the `lmder_bc(3)` man page, and the method, its
+    convergence, the tests and a comparison with other solvers in
+    `docs/box-constraints.md`
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

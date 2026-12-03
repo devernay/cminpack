@@ -285,7 +285,8 @@ static real lmdif_bc_point(real xj, real h, real lb, real ub)
    without evaluating fcn_mn. Column j divides by the actual step
    xj - x[j], which may differ from h (rounding, or a step clamped to the
    box). If |x[j]| < 1 and the step h = eps |x[j]| changed no f_i by more
-   than 10 rounding errors (10 epsmch |f_i|), the column is mostly rounding
+   than 10 rounding errors of the largest residual (10 epsmch max |f_i|),
+   the column is mostly rounding
    noise, or zero: this happens when a step onto a bound leaves x[j] tiny,
    and would stop lmcore at a wrong point. The column is then computed again
    once, with h = eps. Every evaluation is added to *d->nfev. */
@@ -299,11 +300,14 @@ static int lmdif_bc_jac(void *data, int m, int n, real *x, real *fvec,
 #ifndef __CUDACC__
     cminpack_func_mn fcn_mn = d->d.fcn_mn;
 #endif
-    real h, eps, temp, xj, xprev, lbj, ubj, epsmch;
+    real h, eps, temp, xj, xprev, lbj, ubj, epsmch, fvmax = 0.;
     int i, j, iflag, retry, lost;
 
     epsmch = __cminpack_func__(dpmpar)(1);
     eps = sqrt((max(d->d.epsfcn,epsmch)));
+    for (i = 0; i < m; ++i) {
+        fvmax = max(fvmax, fabs(fvec[i]));
+    }
     for (j = 0; j < n; ++j) {
         temp = x[j];
         lbj = lb != NULL ? lb[j] : lbinf;
@@ -333,7 +337,9 @@ static int lmdif_bc_jac(void *data, int m, int n, real *x, real *fvec,
             }
             lost = !retry && fabs(temp) < 1.;
             for (i = 0; lost && i < m; ++i) {
-                lost = fabs(wa[i] - fvec[i]) <= 10 * epsmch * fabs(fvec[i]);
+                /* relative to the largest residual: a residual that is
+                   itself tiny (f_i = x_j) must not count as a change */
+                lost = fabs(wa[i] - fvec[i]) <= 10 * epsmch * fvmax;
             }
             xprev = xj;
             if (lost) {

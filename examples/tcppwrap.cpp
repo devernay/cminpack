@@ -235,6 +235,30 @@ int main()
                                   &nfev, fjac, m, ipvt, qtf, w1, w2, w3, w4,
                                   wab);
         check("lmdif_bc (lambda)", info >= 1 && info <= 4, max_abs_diff(x, truec, n));
+
+        /* lmstr asks for row iflag-2 of the Jacobian */
+        auto fcnstr = [&](int m_, int, const real *x_, real *fv, real *fjrow,
+                          int iflag) -> int {
+            if (iflag == 1) {
+                fit_fvec(m_, x_, fv);
+            } else if (iflag >= 2) {
+                const int i = iflag - 2;
+                fjrow[0] = 1.;
+                fjrow[1] = (real)i;
+                fjrow[2] = (real)i * i;
+            }
+            return 0;
+        };
+        x[0] = 0.; x[1] = -1.; x[2] = 2.;
+        info = cminpack::lmstr1_bc(fcnstr, m, n, x, lb, ub, fvec, fjac, n,
+                                   SOLVE_TOL, ipvt, wa, 8 * n + m);
+        check("lmstr1_bc (lambda)", info >= 1 && info <= 4, max_abs_diff(x, truec, n));
+        x[0] = 0.; x[1] = -1.; x[2] = 2.;
+        info = cminpack::lmstr_bc(fcnstr, m, n, x, lb, ub, fvec, fjac, n,
+                                  SOLVE_TOL, SOLVE_TOL, 0., 400, diag, 1, 100.,
+                                  0, &nfev, &njev, ipvt, qtf, w1, w2, w3, w4,
+                                  wab);
+        check("lmstr_bc (lambda)", info >= 1 && info <= 4, max_abs_diff(x, truec, n));
     }
 
     /* ---------- nonlinear equations, root at (2, 3, 2) ---------- */

@@ -1,0 +1,163 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Man page of LMDER_BC</title>
+</head>
+<body>
+<div class="head" role="doc-pageheader" aria-label="Manual header
+  line"><span class="head-ltitle">LMDER_BC(3)</span>
+  <span class="head-vol">Library Functions Manual</span>
+  <span class="head-rtitle">LMDER_BC(3)</span></div>
+<main class="manual-text">
+<section class="Sh">
+<h2 class="Sh" id="NAME"><a class="permalink" href="#NAME">NAME</a></h2>
+<p class="Pp">lmder_bc, lmder1_bc, lmdif_bc, lmdif1_bc, lmstr_bc, lmstr1_bc -
+    minimize the sum of squares of m nonlinear functions, with bounds on the
+    variables</p>
+</section>
+<section class="Sh">
+<h2 class="Sh" id="SYNOPSIS"><a class="permalink" href="#SYNOPSIS">SYNOPSIS</a></h2>
+<pre><b>#include &lt;cminpack.h&gt;</b></pre>
+<pre><b>int lmder1_bc(cminpack_funcder_mn </b><i>fcn</i><b>, void *</b><i>p</i><b>, int </b><i>m</i><b>, int </b><i>n</i><b>,</b>
+<b>              double *</b><i>x</i><b>, const double *</b><i>lb</i><b>, const double *</b><i>ub</i><b>,</b>
+<b>              double *</b><i>fvec</i><b>, double *</b><i>fjac</i><b>, int </b><i>ldfjac</i><b>,</b>
+<b>              double </b><i>tol</i><b>, int *</b><i>ipvt</i><b>, double *</b><i>wa</i><b>, int </b><i>lwa</i><b>);</b></pre>
+<pre><b>int lmder_bc(cminpack_funcder_mn </b><i>fcn</i><b>, void *</b><i>p</i><b>, int </b><i>m</i><b>, int </b><i>n</i><b>,</b>
+<b>             double *</b><i>x</i><b>, const double *</b><i>lb</i><b>, const double *</b><i>ub</i><b>,</b>
+<b>             double *</b><i>fvec</i><b>, double *</b><i>fjac</i><b>, int </b><i>ldfjac</i><b>,</b>
+<b>             double </b><i>ftol</i><b>, double </b><i>xtol</i><b>, double </b><i>gtol</i><b>, int </b><i>maxfev</i><b>,</b>
+<b>             double *</b><i>diag</i><b>, int </b><i>mode</i><b>, double </b><i>factor</i><b>, int </b><i>nprint</i><b>,</b>
+<b>             int *</b><i>nfev</i><b>, int *</b><i>njev</i><b>, int *</b><i>ipvt</i><b>, double *</b><i>qtf</i><b>,</b>
+<b>             double *</b><i>wa1</i><b>, double *</b><i>wa2</i><b>, double *</b><i>wa3</i><b>, double *</b><i>wa4</i><b>,</b>
+<b>             double *</b><i>wab</i><b>);</b></pre>
+<pre><b>int lmdif1_bc(cminpack_func_mn </b><i>fcn</i><b>, void *</b><i>p</i><b>, int </b><i>m</i><b>, int </b><i>n</i><b>,</b>
+<b>              double *</b><i>x</i><b>, const double *</b><i>lb</i><b>, const double *</b><i>ub</i><b>,</b>
+<b>              double *</b><i>fvec</i><b>, double </b><i>tol</i><b>, int *</b><i>iwa</i><b>,</b>
+<b>              double *</b><i>wa</i><b>, int </b><i>lwa</i><b>);</b></pre>
+<pre><b>int lmdif_bc(cminpack_func_mn </b><i>fcn</i><b>, void *</b><i>p</i><b>, int </b><i>m</i><b>, int </b><i>n</i><b>,</b>
+<b>             double *</b><i>x</i><b>, const double *</b><i>lb</i><b>, const double *</b><i>ub</i><b>,</b>
+<b>             double *</b><i>fvec</i><b>, double </b><i>ftol</i><b>, double </b><i>xtol</i><b>, double </b><i>gtol</i><b>,</b>
+<b>             int </b><i>maxfev</i><b>, double </b><i>epsfcn</i><b>, double *</b><i>diag</i><b>, int </b><i>mode</i><b>,</b>
+<b>             double </b><i>factor</i><b>, int </b><i>nprint</i><b>, int *</b><i>nfev</i><b>,</b>
+<b>             double *</b><i>fjac</i><b>, int </b><i>ldfjac</i><b>, int *</b><i>ipvt</i><b>, double *</b><i>qtf</i><b>,</b>
+<b>             double *</b><i>wa1</i><b>, double *</b><i>wa2</i><b>, double *</b><i>wa3</i><b>, double *</b><i>wa4</i><b>,</b>
+<b>             double *</b><i>wab</i><b>);</b></pre>
+<pre><b>int lmstr1_bc(cminpack_funcderstr_mn </b><i>fcn</i><b>, void *</b><i>p</i><b>, int </b><i>m</i><b>, int </b><i>n</i><b>,</b>
+<b>              double *</b><i>x</i><b>, const double *</b><i>lb</i><b>, const double *</b><i>ub</i><b>,</b>
+<b>              double *</b><i>fvec</i><b>, double *</b><i>fjac</i><b>, int </b><i>ldfjac</i><b>,</b>
+<b>              double </b><i>tol</i><b>, int *</b><i>ipvt</i><b>, double *</b><i>wa</i><b>, int </b><i>lwa</i><b>);</b></pre>
+<pre><b>int lmstr_bc(cminpack_funcderstr_mn </b><i>fcn</i><b>, void *</b><i>p</i><b>, int </b><i>m</i><b>, int </b><i>n</i><b>,</b>
+<b>             double *</b><i>x</i><b>, const double *</b><i>lb</i><b>, const double *</b><i>ub</i><b>,</b>
+<b>             double *</b><i>fvec</i><b>, double *</b><i>fjac</i><b>, int </b><i>ldfjac</i><b>,</b>
+<b>             double </b><i>ftol</i><b>, double </b><i>xtol</i><b>, double </b><i>gtol</i><b>, int </b><i>maxfev</i><b>,</b>
+<b>             double *</b><i>diag</i><b>, int </b><i>mode</i><b>, double </b><i>factor</i><b>, int </b><i>nprint</i><b>,</b>
+<b>             int *</b><i>nfev</i><b>, int *</b><i>njev</i><b>, int *</b><i>ipvt</i><b>, double *</b><i>qtf</i><b>,</b>
+<b>             double *</b><i>wa1</i><b>, double *</b><i>wa2</i><b>, double *</b><i>wa3</i><b>, double *</b><i>wa4</i><b>,</b>
+<b>             double *</b><i>wab</i><b>);</b></pre>
+<p class="Pp">The same functions exist in single precision (prefix <b>s</b>,
+    e.g. <b>slmder_bc</b>) and long double precision (prefix <b>ld</b>), with
+    <b>float</b> or <b>long double</b> in place of <b>double</b>, and in the C++
+    header <b>cminpackcpp.hpp</b> (namespace <b>cminpack</b>), where any
+    callable replaces <i>fcn</i> and <i>p</i>.</p>
+</section>
+<section class="Sh">
+<h2 class="Sh" id="DESCRIPTION"><a class="permalink" href="#DESCRIPTION">DESCRIPTION</a></h2>
+<p class="Pp">These functions minimize the sum of the squares of <i>m</i>
+    nonlinear functions in <i>n</i> variables, subject to the bounds
+    <i>lb</i>[<i>j</i>] &lt;= <i>x</i>[<i>j</i>] &lt;= <i>ub</i>[<i>j</i>]. They
+    take the arguments of <b>lmder</b>, <b>lmder1</b>, <b>lmdif</b>,
+    <b>lmdif1</b>, <b>lmstr</b> and <b>lmstr1</b> (see <b>lmder_</b>(3),
+    <b>lmdif_</b>(3) and <b>lmstr_</b>(3) for those arguments and for the user
+    function), with the bounds right after <i>x</i>, and, for the long forms,
+    the work array <i>wab</i> at the end.</p>
+<p class="Pp">The iteration is MINPACK's Levenberg-Marquardt iteration, changed
+    only when some bound is finite: the variables on a bound that the gradient
+    pushes outward are frozen; the step is shortened to stay in the box and
+    snapped onto the bounds; the predicted reduction is computed for the step
+    actually taken; the step is replaced by the Cauchy step (a projected
+    scaled-gradient step, found by backtracking) when it decreases the model
+    much less, or drops a bound active at the Cauchy point; and a successful
+    shortened step does not shrink the trust-region radius. <b>lmdif_bc</b>
+    takes each forward-difference step towards the inside of the box, and spends
+    no function evaluation on a fixed variable.</p>
+</section>
+<section class="Sh">
+<h2 class="Sh" id="ARGUMENTS"><a class="permalink" href="#ARGUMENTS">ARGUMENTS</a></h2>
+<dl class="Bl-tag">
+  <dt id="lb"><a class="permalink" href="#lb"><i>lb</i>, <i>ub</i></a></dt>
+  <dd>Arrays of <i>n</i> lower and upper bounds, or NULL for no bound on that
+      side. An element may be <b>-HUGE_VAL</b> or <b>HUGE_VAL</b> (or
+      <b>-INFINITY</b> or <b>INFINITY</b>) for no bound on one variable, and
+      <i>lb</i>[<i>j</i>] == <i>ub</i>[<i>j</i>] keeps <i>x</i>[<i>j</i>]
+    fixed.</dd>
+  <dt id="x"><a class="permalink" href="#x"><i>x</i></a></dt>
+  <dd>On input, a starting point in the box. On output, the final estimate, in
+      the box. A variable is on a bound exactly when <i>x</i>[<i>j</i>] ==
+      <i>lb</i>[<i>j</i>] or <i>x</i>[<i>j</i>] == <i>ub</i>[<i>j</i>].</dd>
+  <dt id="wab"><a class="permalink" href="#wab"><i>wab</i></a></dt>
+  <dd>Work array of length 3*n. It may be NULL if no bound is finite.</dd>
+  <dt id="lwa"><a class="permalink" href="#lwa"><i>lwa</i></a></dt>
+  <dd>At least 8*n+m for <b>lmder1_bc</b> and <b>lmstr1_bc</b>, and m*n+8*n+m
+      for <b>lmdif1_bc</b>.</dd>
+</dl>
+</section>
+<section class="Sh">
+<h2 class="Sh" id="RETURN_VALUE"><a class="permalink" href="#RETURN_VALUE">RETURN
+  VALUE</a></h2>
+<p class="Pp">The value <i>info</i> of the unbounded function. It is also 0 if
+    some <i>x</i>[<i>j</i>] is not in [<i>lb</i>[<i>j</i>], <i>ub</i>[<i>j</i>]]
+    (this rejects <i>lb</i>[<i>j</i>] &gt; <i>ub</i>[<i>j</i>] and NaN bounds),
+    or if <i>wab</i> is NULL and some bound is finite; then the function is not
+    called.</p>
+</section>
+<section class="Sh">
+<h2 class="Sh" id="NOTES"><a class="permalink" href="#NOTES">NOTES</a></h2>
+<ul class="Bl-bullet">
+  <li>The function is never evaluated outside the box.</li>
+  <li>The iterates can be exactly on a bound, so the Jacobian must be finite
+      there (for sqrt(x[j]) with lb[j] = 0, return a large finite derivative at
+      0). With mode = 1, the scaling of x[j] does not grow while x[j] is on a
+      bound, and is 1 at the first iteration if x[j] starts on a bound, but a
+      Jacobian that is very large near a face can still slow the solver, or stop
+      it at a wrong point. mode = 2 can help, though not in every case;
+      otherwise, move the bound off the singularity.</li>
+  <li>Known limitation: when a variable is very close to a bound but not on it,
+      the step is scaled as a whole to stay in the box, and progress can be very
+      slow; the solver may then stop on <i>maxfev</i> or with <i>info</i> = 1 at
+      a point that is not stationary (HATFLDB from x2 = 0, for example).</li>
+  <li>Known limitation: with a Jacobian that is huge on a face, the solver can
+      stop at once at a wrong point, with <i>info</i> = 2, with mode = 1 or 2
+      (HATFLDB from x3 = x4 = 0 with a derivative of about 1e15 at 0, for
+      example).</li>
+  <li>If no bound is finite, the results are exactly those of the unbounded
+      function.</li>
+  <li><b>covar</b> and <b>covar1</b> work on the returned <i>fjac</i> and
+      <i>ipvt</i>, but they report a zero variance for a variable frozen on a
+      bound (or fixed), which is not an uncertainty estimate.</li>
+  <li>The method, its convergence properties, the tests and a comparison with
+      other solvers are described in <b>docs/box-constraints.md</b>
+      (https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md).
+      The design history is in
+    https://github.com/devernay/cminpack/issues/204.</li>
+</ul>
+</section>
+<section class="Sh">
+<h2 class="Sh" id="SEE_ALSO"><a class="permalink" href="#SEE_ALSO">SEE
+  ALSO</a></h2>
+<p class="Pp"><b>lmder_</b>(3), <b>lmdif_</b>(3), <b>lmstr_</b>(3)</p>
+</section>
+<section class="Sh">
+<h2 class="Sh" id="AUTHORS"><a class="permalink" href="#AUTHORS">AUTHORS</a></h2>
+<p class="Pp">The bounded versions were added to cminpack in 2026. MINPACK is by
+    Jorge J. More', Burton S. Garbow and Kenneth E. Hillstrom (Argonne National
+    Laboratory, 1980).</p>
+</section>
+</main>
+<div class="foot" role="doc-pagefooter" aria-label="Manual footer
+  line"><span class="foot-left">Minpack</span> <span class="foot-date">December
+  3, 2026</span> <span class="foot-right">LMDER_BC(3)</span></div>
+<hr>
+<p><a href="man.html">Back to the man pages</a></p>
+</body>
+</html>

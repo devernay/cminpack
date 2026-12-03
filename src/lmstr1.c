@@ -166,3 +166,27 @@ int __cminpack_func__(lmstr1)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int
 
 } /* lmstr1_ */
 
+/* lmstr1_bc: lmstr1 with bounds lb <= x <= ub (see cminpack.h).
+   lwa >= 8*n + m. */
+
+__cminpack_attr__
+int __cminpack_func__(lmstr1_bc)(__cminpack_decl_fcnderstr_mn__ void *p, int m,
+	int n, real *x, const real *lb, const real *ub, real *fvec,
+	real *fjac, int ldfjac, real tol, int *ipvt, real *wa, int lwa)
+{
+    const real factor = 100.;
+    int nfev, njev, info;
+
+    if (n <= 0 || m < n || ldfjac < n || tol < 0. || lwa < 0 ||
+        (unsigned long long)lwa < 8ULL * n + m) {
+        return 0;
+    }
+    info = __cminpack_func__(lmstr_bc)(__cminpack_param_fcnderstr_mn__ p, m,
+            n, x, lb, ub, fvec, fjac, ldfjac, tol, tol, 0., (n + 1) * 100, wa,
+            1, factor, 0, &nfev, &njev, ipvt, &wa[n], &wa[n * 2], &wa[n * 3],
+            &wa[n * 4], &wa[n * 5], &wa[n * 5 + m]);
+    if (info == 8) {
+        info = 4;
+    }
+    return info;
+} /* lmstr1_bc */

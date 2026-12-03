@@ -85,6 +85,19 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
 __cminpack_attr__
 int __cminpack_func__(lmbc_check)(int n, const __cminpack_real__ *x,
   const __cminpack_real__ *lb, const __cminpack_real__ *ub);
+__cminpack_attr__
+int __cminpack_func__(lmbc_frozen)(int j, const __cminpack_real__ *x,
+  const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+  const __cminpack_real__ *g);
+__cminpack_attr__
+__cminpack_real__ __cminpack_func__(lmbc_step)(int n,
+  const __cminpack_real__ *x, const __cminpack_real__ *lb,
+  const __cminpack_real__ *ub, const __cminpack_real__ *diag,
+  __cminpack_real__ delta, const __cminpack_real__ *fjac, int ldfjac,
+  const int *ipvt, __cminpack_real__ fnorm, __cminpack_real__ epsmch,
+  __cminpack_real__ *s, __cminpack_real__ *xs, __cminpack_real__ *prered,
+  __cminpack_real__ *dirder, int *shortened, __cminpack_real__ *wab,
+  __cminpack_real__ *wa);
 
 typedef int (*cminpack_hybcore_fcn)(void *data, int n,
   const __cminpack_real__ *x, __cminpack_real__ *fvec, int iflag);

@@ -287,7 +287,8 @@ int CMINPACK_EXPORT __cminpack_func__(lmder)( __cminpack_decl_fcnder_mn__
 	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
 	      __cminpack_real__ *wa4 );
 
-/* the same four functions with bounds lb <= x <= ub on the variables:
+/* the same four functions with bounds lb <= x <= ub on the variables (and
+   lmstr1_bc and lmstr_bc below):
    lb, ub: arrays of n bounds, or NULL for no bound on that side. An element
      may be -HUGE_VAL/HUGE_VAL (or -INFINITY/INFINITY) for no bound on one
      variable, and lb[j] == ub[j] keeps x[j] fixed. If no bound is finite,
@@ -296,15 +297,17 @@ int CMINPACK_EXPORT __cminpack_func__(lmder)( __cminpack_decl_fcnder_mn__
    wab: work array of length 3*n (unused if no bound is finite).
    lwa >= m*n + 8*n + m for lmdif1_bc, lwa >= 8*n + m for lmder1_bc.
    The function is never evaluated outside the box, and the iterates may be
-   exactly on a bound, so the Jacobian must be finite and moderate on the
-   faces of the box: with mode = 1, a function like sqrt(x[j]) or
-   log(x[j]) with a bound at its singularity (lb[j] = 0) can stall, because
-   the scaling of x[j] never decreases; use mode = 2, or move the bound off
-   the singularity. The other arguments and the return value are those of
-   lmdif1, lmdif, lmder1 and lmder; the return value is also 0 if some x[j]
-   is not in [lb[j], ub[j]] (this rejects lb[j] > ub[j] and NaN bounds), or
-   if wab is NULL and some bound is finite, and then the function is not
-   called. covar and covar1 work on the returned fjac and ipvt, but they
+   exactly on a bound, so the Jacobian must be finite there (e.g. for
+   sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0). With
+   mode = 1, the scaling of x[j] does not grow while x[j] is on a bound, and
+   is 1 at the first iteration if x[j] starts on a bound, but a Jacobian
+   that is very large near a face can still slow the solver, or stop it at
+   a wrong point; mode = 2 can help, though not in every case, or move the
+   bound off the singularity. The other arguments and the
+   return value are those of lmdif1, lmdif, lmder1 and lmder; the return
+   value is also 0 if some x[j] is not in [lb[j], ub[j]] (this rejects
+   lb[j] > ub[j] and NaN bounds), or if wab is NULL and some bound is
+   finite, and then the function is not called. covar and covar1 work on the returned fjac and ipvt, but they
    report a zero variance for a variable frozen on a bound (or fixed),
    which is not an uncertainty estimate. */
 __cminpack_attr__
@@ -363,7 +366,27 @@ int CMINPACK_EXPORT __cminpack_func__(lmstr)(  __cminpack_decl_fcnderstr_mn__ vo
 	      int nprint, int *nfev, int *njev, int *ipvt,
 	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
 	      __cminpack_real__ *wa4 );
- 
+
+/* lmstr1 and lmstr with bounds lb <= x <= ub, as lmder1_bc and lmder_bc
+   above: lwa >= 8*n + m for lmstr1_bc. */
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmstr1_bc)( __cminpack_decl_fcnderstr_mn__ void *p,
+	       int m, int n, __cminpack_real__ *x,
+	       const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	       __cminpack_real__ *fvec, __cminpack_real__ *fjac, int ldfjac,
+	       __cminpack_real__ tol, int *ipvt, __cminpack_real__ *wa, int lwa );
+
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmstr_bc)( __cminpack_decl_fcnderstr_mn__ void *p,
+	      int m, int n, __cminpack_real__ *x,
+	      const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	      __cminpack_real__ *fvec, __cminpack_real__ *fjac,
+	      int ldfjac, __cminpack_real__ ftol, __cminpack_real__ xtol, __cminpack_real__ gtol,
+	      int maxfev, __cminpack_real__ *diag, int mode, __cminpack_real__ factor,
+	      int nprint, int *nfev, int *njev, int *ipvt,
+	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
+	      __cminpack_real__ *wa4, __cminpack_real__ *wab );
+
 __cminpack_attr__
 void CMINPACK_EXPORT __cminpack_func__(chkder)( int m, int n, const __cminpack_real__ *x, __cminpack_real__ *fvec, __cminpack_real__ *fjac,
 	       int ldfjac, __cminpack_real__ *xp, __cminpack_real__ *fvecp, int mode,
