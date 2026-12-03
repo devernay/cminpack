@@ -59,7 +59,8 @@ is not called again, and the exception is rethrown after the solver returns.
 
 The wrapped entry points are `hybrd1`/`hybrd` and `hybrj1` (nonlinear
 equations), and `lmdif1`/`lmdif`, `lmder1`/`lmder`, `lmstr1`/`lmstr`, and the
-bounded `lmdif1_bc`/`lmdif_bc` and `lmder1_bc`/`lmder_bc` (least squares).
+bounded `lmdif1_bc`/`lmdif_bc`, `lmder1_bc`/`lmder_bc` and `lmstr1_bc`/`lmstr_bc`
+(least squares).
 Every argument after the callable is identical to the C function — you just
 drop the `(fcn, p)` pair and pass your callable first:
 

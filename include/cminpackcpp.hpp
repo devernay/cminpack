@@ -378,6 +378,37 @@ inline int lmstr(F &&fcn, int m, int n, real *x, real *fvec, real *fjac,
         factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4));
 }
 
+template <typename F>
+inline int lmstr1_bc(F &&fcn, int m, int n, real *x, const real *lb,
+                     const real *ub, real *fvec, real *fjac, int ldfjac,
+                     real tol, int *ipvt, real *wa, int lwa)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmstr1_bc)(
+        &detail::fcnderstr_mn<Fn>, &ctx,
+        m, n, x, lb, ub, fvec, fjac, ldfjac, tol, ipvt, wa, lwa));
+}
+
+template <typename F>
+inline int lmstr_bc(F &&fcn, int m, int n, real *x, const real *lb,
+                    const real *ub, real *fvec, real *fjac, int ldfjac,
+                    real ftol, real xtol, real gtol, int maxfev, real *diag,
+                    int mode, real factor, int nprint, int *nfev, int *njev,
+                    int *ipvt, real *qtf,
+                    real *wa1, real *wa2, real *wa3, real *wa4, real *wab)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmstr_bc)(
+        &detail::fcnderstr_mn<Fn>, &ctx,
+        m, n, x, lb, ub, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag,
+        mode, factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4,
+        wab));
+}
+
 } /* namespace cminpack */
 
 #undef CMINPACKCPP_EXCEPTIONS

@@ -2,13 +2,19 @@
 #include <math.h>
 #include "cminpackP.h"
 
+/* lmstrcore is the iteration of lmstr and lmstr_bc. lb, ub and wab are
+   NULL for lmstr; for lmstr_bc, lb and ub are the bounds (one may be NULL),
+   x is in the box, and wab is a work array of length 3*n. The bounded steps
+   are in lmbc.c. The documentation below is that of lmstr. */
+
 __cminpack_attr__
-int __cminpack_func__(lmstr)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real *x, 
+static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real *x, 
 	real *fvec, real *fjac, int ldfjac, real ftol,
 	real xtol, real gtol, int maxfev, real *
 	diag, int mode, real factor, int nprint,
 	int *nfev, int *njev, int *ipvt, real *qtf, 
-	real *wa1, real *wa2, real *wa3, real *wa4)
+	real *wa1, real *wa2, real *wa3, real *wa4, const real *lb,
+	const real *ub, real *wab)
 {
     /* Initialized data */
 
@@ -33,6 +39,9 @@ int __cminpack_func__(lmstr)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int 
     real fnorm, gnorm, pnorm, xnorm = 0., fnorm1, actred, dirder, 
 	    epsmch, prered;
     int info;
+    const int bounded = (lb != NULL || ub != NULL);
+    real prered_bc = 0., dirder_bc = 0.;
+    int shortened = 0;
 
 /*     ********** */
 
@@ -288,6 +297,28 @@ int __cminpack_func__(lmstr)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int 
         }
         ++(*njev);
 
+/*        with bounds, compute the gradient J'f = R'(Q'f) and freeze the */
+/*        variables that it pushes against their bound (lmbc_frozen). */
+/*        zeroing column j of J only zeroes column j of R, so R stays */
+/*        triangular, and the rank-deficient case below pivots it. */
+
+        if (bounded) {
+            for (j = 0; j < n; ++j) {
+                sum = 0.;
+                for (i = 0; i <= j; ++i) {
+                    sum += fjac[i + j * ldfjac] * qtf[i];
+                }
+                wab[j] = sum;
+            }
+            for (j = 0; j < n; ++j) {
+                if (__cminpack_func__(lmbc_frozen)(j, x, lb, ub, wab)) {
+                    for (i = 0; i <= j; ++i) {
+                        fjac[i + j * ldfjac] = 0.;
+                    }
+                }
+            }
+        }
+
 /*        if the jacobian is rank deficient, call qrfac to */
 /*        reorder its columns and update the components of qtf. */
 
@@ -404,6 +435,15 @@ int __cminpack_func__(lmstr)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int 
                 delta = min(delta,pnorm);
             }
 
+/*           with bounds, take a step that stays in the box (lmbc_step). */
+
+            if (bounded) {
+                pnorm = __cminpack_func__(lmbc_step)(n, x, lb, ub, diag, delta,
+                                  fjac, ldfjac, ipvt, fnorm, epsmch, wa1, wa2,
+                                  &prered_bc, &dirder_bc, &shortened, wab,
+                                  wa3);
+            }
+
 /*           evaluate the function at x + p and calculate its norm. */
 
             iflag = fcnderstr_mn(p, m, n, wa2, wa4, wa3, 1);
@@ -438,6 +478,13 @@ int __cminpack_func__(lmstr)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int 
             prered = temp1 * temp1 + temp2 * temp2 / p5;
             dirder = -(temp1 * temp1 + temp2 * temp2);
 
+/*           with bounds, use those of the step taken (lmbc_step). */
+
+            if (bounded) {
+                prered = prered_bc;
+                dirder = dirder_bc;
+            }
+
 /*           compute the ratio of the actual to the predicted */
 /*           reduction. */
 
@@ -463,7 +510,11 @@ int __cminpack_func__(lmstr)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int 
                 par /= temp;
             } else {
                 if (par == 0. || ratio >= p75) {
-                    delta = pnorm / p5;
+                    /* with bounds, a step shortened by lmbc_step must */
+                    /* not shrink delta */
+                    if (!(bounded && shortened) || pnorm / p5 > delta) {
+                        delta = pnorm / p5;
+                    }
                     par = p5 * par;
                 }
             }
@@ -540,5 +591,42 @@ TERMINATE:
 
 /*     last card of subroutine lmstr. */
 
+} /* lmstrcore */
+
+__cminpack_attr__
+int __cminpack_func__(lmstr)(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real *x,
+	real *fvec, real *fjac, int ldfjac, real ftol,
+	real xtol, real gtol, int maxfev, real *
+	diag, int mode, real factor, int nprint,
+	int *nfev, int *njev, int *ipvt, real *qtf,
+	real *wa1, real *wa2, real *wa3, real *wa4)
+{
+    return lmstrcore(__cminpack_param_fcnderstr_mn__ p, m, n, x, fvec, fjac,
+	ldfjac, ftol, xtol, gtol, maxfev, diag, mode, factor, nprint, nfev,
+	njev, ipvt, qtf, wa1, wa2, wa3, wa4, NULL, NULL, NULL);
 } /* lmstr_ */
+
+/* lmstr_bc: lmstr with bounds lb <= x <= ub (see cminpack.h). */
+
+__cminpack_attr__
+int __cminpack_func__(lmstr_bc)(__cminpack_decl_fcnderstr_mn__ void *p, int m,
+	int n, real *x, const real *lb, const real *ub, real *fvec,
+	real *fjac, int ldfjac, real ftol, real xtol, real gtol, int maxfev,
+	real *diag, int mode, real factor, int nprint, int *nfev, int *njev,
+	int *ipvt, real *qtf, real *wa1, real *wa2, real *wa3, real *wa4,
+	real *wab)
+{
+    int finite;
+
+    *nfev = 0;
+    *njev = 0;
+    finite = __cminpack_func__(lmbc_check)(n, x, lb, ub);
+    if (finite < 0 || (finite && wab == NULL)) {
+        return 0;
+    }
+    return lmstrcore(__cminpack_param_fcnderstr_mn__ p, m, n, x, fvec, fjac,
+	ldfjac, ftol, xtol, gtol, maxfev, diag, mode, factor, nprint, nfev,
+	njev, ipvt, qtf, wa1, wa2, wa3, wa4,
+	finite ? lb : NULL, finite ? ub : NULL, finite ? wab : NULL);
+} /* lmstr_bc */
 

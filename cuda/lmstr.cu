@@ -6,6 +6,7 @@
 #include "lmpar.cu"
 #include "qrfac.cu"
 #include "rwupdt.cu"
+#include "lmbc.cu"
 #include <lmstr.c>
 
 #endif

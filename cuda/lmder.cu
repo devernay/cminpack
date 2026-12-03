@@ -5,6 +5,7 @@
 #include "enorm.cu"
 #include "lmpar.cu"
 #include "qrfac.cu"
+#include "lmbc.cu"
 #include <lmder.c>
 
 #endif

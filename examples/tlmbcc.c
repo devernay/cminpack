@@ -1,13 +1,15 @@
-/* Self-checking test of the bounded solvers lmder_bc, lmdif_bc, lmder1_bc
-   and lmdif1_bc (issue #204), in every precision.
+/* Self-checking test of the bounded solvers lmder_bc, lmdif_bc, lmstr_bc,
+   lmder1_bc, lmdif1_bc and lmstr1_bc (issue #204), in every precision.
 
    1. API tests: without finite bounds the results (and nfev, njev) are
-      bit-identical to lmder1/lmdif1 and lmder/lmdif; invalid bounds or a
+      bit-identical to lmder1/lmdif1/lmstr1 and lmder/lmdif/lmstr; invalid
+      bounds or a
       starting point outside the box give info = 0 without calling the
       function; a fixed variable costs no function evaluation in lmdif_bc,
       and nfev counts every call.
    2. Bound-constrained test problems, solved with lmder1_bc (analytic
-      Jacobian) and lmdif1_bc (finite differences). A run passes if info is
+      Jacobian), lmdif1_bc (finite differences) and lmstr1_bc (analytic
+      Jacobian, one row at a time). A run passes if info is
       between 1 and 4, x is in the box, x is stationary
       (|P(x - g) - x|_inf <= eps^(1/4) (1 + |g|_inf), with g the gradient and
       P the projection on the box; see run() for that tolerance), x matches
@@ -274,6 +276,30 @@ static int fcndif(void *p, int m, int n, const real *x, real *fvec,
     return 0;
 }
 
+/* for lmstr: row iflag - 2 of the Jacobian, all computed at the first row */
+static real fjrows[NMAX * NMAX];
+static int fcnstr(void *p, int m, int n, const real *x, real *fvec,
+                  real *fjrow, int iflag)
+{
+    cbdata *d = (cbdata *)p;
+    int j;
+    count_call(d, n, x);
+    if (iflag == 1) {
+        d->pb->f(n, x, fvec);
+    } else if (iflag >= 2) {
+        if (iflag == 2) {
+            d->pb->j(n, x, fjrows, m);
+        }
+        for (j = 0; j < n; ++j) {
+            fjrow[j] = fjrows[(iflag - 2) + j * m];
+        }
+    }
+    return 0;
+}
+
+static const char *const solver_name[3] = { "lmder1_bc", "lmdif1_bc",
+                                             "lmstr1_bc" };
+
 static int nfail = 0;
 static real fjac[NMAX * NMAX], wa[NMAX * NMAX + 8 * NMAX + NMAX];
 static real fvec[NMAX], fvec2[NMAX];
@@ -350,8 +376,10 @@ static void check_jacobian(const problem *pb, const real *x0)
     }
 }
 
-/* solve one problem with lmder1_bc (der != 0) or lmdif1_bc, and check */
-static void run(const char *label, const problem *pb, int der, const real *x0,
+/* solve one problem with lmder1_bc (solver 0), lmdif1_bc (1) or lmstr1_bc
+   (2), and check */
+static void run(const char *label, const problem *pb, int solver,
+                const real *x0,
                 const real *lb, const real *ub, const real *xsol,
                 real soltol)
 {
@@ -374,14 +402,22 @@ static void run(const char *label, const problem *pb, int der, const real *x0,
     check_jacobian(pb, x0);
     memcpy(x, x0, n * sizeof(real));
     d.pb = pb; d.lb = lb; d.ub = ub; d.ncalls = 0; d.outside = 0;
-    if (der) {
+    switch (solver) {
+    case 0:
         info = __cminpack_func__(lmder1_bc)(fcnder, &d, m, n, x, lb, ub,
                                             fvec, fjac, m, tol, ipvt, wa,
                                             8 * n + m);
-    } else {
+        break;
+    case 1:
         info = __cminpack_func__(lmdif1_bc)(fcndif, &d, m, n, x, lb, ub,
                                             fvec, tol, ipvt, wa,
                                             m * n + 8 * n + m);
+        break;
+    default:
+        info = __cminpack_func__(lmstr1_bc)(fcnstr, &d, m, n, x, lb, ub,
+                                            fvec, fjac, n, tol, ipvt, wa,
+                                            8 * n + m);
+        break;
     }
     crit = stationarity(pb, n, x, lb, ub);
     if (xsol != NULL) {
@@ -393,14 +429,14 @@ static void run(const char *label, const problem *pb, int der, const real *x0,
         }
     }
     printf("%-22s %-24s %s info %d calls %4d stationarity %.1e",
-           pb->name, label, der ? "lmder1_bc" : "lmdif1_bc", info, d.ncalls,
+           pb->name, label, solver_name[solver], info, d.ncalls,
            (double)crit);
     if (xsol != NULL) {
         printf(" error %.1e", (double)err);
     }
     printf("\n");
     snprintf(what, sizeof what, "%s %s %s", pb->name, label,
-             der ? "lmder1_bc" : "lmdif1_bc");
+             solver_name[solver]);
     if (info < 1 || info > 4) {
         fail(what);
         printf("      info = %d\n", info);
@@ -505,8 +541,43 @@ static void same_as_unbounded(const problem *pb, const real *x0)
             fail(what);
         }
     }
-    printf("%-22s no finite bound: same results as lmder1, lmdif1, lmder "
-           "and lmdif\n", pb->name);
+    /* lmstr1_bc and lmstr_bc, with NULL (k = 0) and infinite bounds */
+    for (k = 0; k < 2; ++k) {
+        const real *l = k == 0 ? NULL : lb, *u = k == 0 ? NULL : ub;
+        memcpy(x, x0, n * sizeof(real));
+        memcpy(x2, x0, n * sizeof(real));
+        info = __cminpack_func__(lmstr1)(fcnstr, &d, m, n, x, fvec, fjac, n,
+                                         tol, ipvt, wa, 5 * n + m);
+        info2 = __cminpack_func__(lmstr1_bc)(fcnstr, &d, m, n, x2, l, u,
+                                             fvec2, fjac, n, tol, ipvt, wa,
+                                             8 * n + m);
+        snprintf(what, sizeof what, "%s: lmstr1_bc with %s bounds is not "
+                 "lmstr1", pb->name, k == 0 ? "NULL" : "infinite");
+        if (info != info2 || memcmp(x, x2, n * sizeof(real)) != 0 ||
+            memcmp(fvec, fvec2, m * sizeof(real)) != 0) {
+            fail(what);
+        }
+        memcpy(x, x0, n * sizeof(real));
+        memcpy(x2, x0, n * sizeof(real));
+        info = __cminpack_func__(lmstr)(fcnstr, &d, m, n, x, fvec, fjac, n,
+                                        tol, tol, 0., 100 * (n + 1), diag, 1,
+                                        100., 0, &nfev, &njev, ipvt, qtf, w1,
+                                        w2, w3, w4);
+        info2 = __cminpack_func__(lmstr_bc)(fcnstr, &d, m, n, x2, l, u, fvec2,
+                                            fjac, n, tol, tol, 0.,
+                                            100 * (n + 1), diag, 1, 100., 0,
+                                            &nfev2, &njev2, ipvt, qtf, w1, w2,
+                                            w3, w4, wab);
+        snprintf(what, sizeof what, "%s: lmstr_bc with %s bounds is not "
+                 "lmstr", pb->name, k == 0 ? "NULL" : "infinite");
+        if (info != info2 || nfev != nfev2 || njev != njev2 ||
+            memcmp(x, x2, n * sizeof(real)) != 0 ||
+            memcmp(fvec, fvec2, m * sizeof(real)) != 0) {
+            fail(what);
+        }
+    }
+    printf("%-22s no finite bound: same results as lmder1, lmdif1, lmstr1, "
+           "lmder, lmdif and lmstr\n", pb->name);
 }
 
 /* API test 2: invalid bounds or starting point: info = 0, no call; and
@@ -556,6 +627,15 @@ static void invalid_input(void)
         if (valid ? (info < 1 || info > 4) : (info != 0 || d.ncalls != 0)) {
             fail(what[k]);
         }
+        if (valid) {
+            x[0] = 0; x[1] = 0;
+        }
+        d.ncalls = 0;
+        info = __cminpack_func__(lmstr1_bc)(fcnstr, &d, 2, 2, x, l, u, fvec,
+                                            fjac, 2, SQRT(EPS), ipvt, wa, 18);
+        if (valid ? (info < 1 || info > 4) : (info != 0 || d.ncalls != 0)) {
+            fail(what[k]);
+        }
     }
 
     /* the long forms need wab with a finite bound */
@@ -574,6 +654,13 @@ static void invalid_input(void)
                                        qtf, w, w + 2, w + 4, w + 6, NULL);
     if (info != 0 || d.ncalls != 0 || nfev != 0) {
         fail("lmdif_bc with wab == NULL");
+    }
+    info = __cminpack_func__(lmstr_bc)(fcnstr, &d, 2, 2, x, lb, ub, fvec,
+                                       fjac, 2, SQRT(EPS), SQRT(EPS), 0., 300,
+                                       diag, 1, 100., 0, &nfev, &njev, ipvt,
+                                       qtf, w, w + 2, w + 4, w + 6, NULL);
+    if (info != 0 || d.ncalls != 0 || nfev != 0 || njev != 0) {
+        fail("lmstr_bc with wab == NULL");
     }
     printf("invalid input: info = 0, function not called; one-sided bounds "
            "work\n");
@@ -659,8 +746,8 @@ int main(void)
     fixed_variable();
     vanishing_column();
 
-    for (k = 0; k < 2; ++k) {
-        const int der = (k == 0);
+    for (k = 0; k < 3; ++k) {
+        const int der = k;   /* the solver: see run() */
 
         /* 1. HS1: Rosenbrock with x2 >= -1.5, inactive at (1, 1) */
         x0[0] = -2; x0[1] = 1;

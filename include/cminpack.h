@@ -287,7 +287,8 @@ int CMINPACK_EXPORT __cminpack_func__(lmder)( __cminpack_decl_fcnder_mn__
 	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
 	      __cminpack_real__ *wa4 );
 
-/* the same four functions with bounds lb <= x <= ub on the variables:
+/* the same four functions with bounds lb <= x <= ub on the variables (and
+   lmstr1_bc and lmstr_bc below):
    lb, ub: arrays of n bounds, or NULL for no bound on that side. An element
      may be -HUGE_VAL/HUGE_VAL (or -INFINITY/INFINITY) for no bound on one
      variable, and lb[j] == ub[j] keeps x[j] fixed. If no bound is finite,
@@ -363,7 +364,27 @@ int CMINPACK_EXPORT __cminpack_func__(lmstr)(  __cminpack_decl_fcnderstr_mn__ vo
 	      int nprint, int *nfev, int *njev, int *ipvt,
 	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
 	      __cminpack_real__ *wa4 );
- 
+
+/* lmstr1 and lmstr with bounds lb <= x <= ub, as lmder1_bc and lmder_bc
+   above: lwa >= 8*n + m for lmstr1_bc. */
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmstr1_bc)( __cminpack_decl_fcnderstr_mn__ void *p,
+	       int m, int n, __cminpack_real__ *x,
+	       const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	       __cminpack_real__ *fvec, __cminpack_real__ *fjac, int ldfjac,
+	       __cminpack_real__ tol, int *ipvt, __cminpack_real__ *wa, int lwa );
+
+__cminpack_attr__
+int CMINPACK_EXPORT __cminpack_func__(lmstr_bc)( __cminpack_decl_fcnderstr_mn__ void *p,
+	      int m, int n, __cminpack_real__ *x,
+	      const __cminpack_real__ *lb, const __cminpack_real__ *ub,
+	      __cminpack_real__ *fvec, __cminpack_real__ *fjac,
+	      int ldfjac, __cminpack_real__ ftol, __cminpack_real__ xtol, __cminpack_real__ gtol,
+	      int maxfev, __cminpack_real__ *diag, int mode, __cminpack_real__ factor,
+	      int nprint, int *nfev, int *njev, int *ipvt,
+	      __cminpack_real__ *qtf, __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
+	      __cminpack_real__ *wa4, __cminpack_real__ *wab );
+
 __cminpack_attr__
 void CMINPACK_EXPORT __cminpack_func__(chkder)( int m, int n, const __cminpack_real__ *x, __cminpack_real__ *fvec, __cminpack_real__ *fjac,
 	       int ldfjac, __cminpack_real__ *xp, __cminpack_real__ *fvecp, int mode,
