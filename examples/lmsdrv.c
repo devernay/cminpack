@@ -106,7 +106,11 @@ int main(int argc, char **argv)
     ic = 0;
 
     for (;;) {
-        scanf("%5d%5d%5d%5d\n", &lmstrtest.nprob, &n, &m, &ntries);
+        if (scanf("%5d%5d%5d%5d\n", &lmstrtest.nprob, &n, &m, &ntries) != 4) {
+            fprintf(stderr, "error: bad or missing input line"
+                    " (the problem list ends with a line of zeros)\n");
+            exit(1);
+        }
 /*
          read (nread,50) nprob,n,m,ntries
    50 format (4i5)

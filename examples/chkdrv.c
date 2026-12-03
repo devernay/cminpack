@@ -81,7 +81,11 @@ int main(int argc, char **argv)
     (void)argc; (void)argv;
 
     for (;;) {
-        scanf("%5d%5d\n", &nprob, &n);
+        if (scanf("%5d%5d\n", &nprob, &n) != 2) {
+            fprintf(stderr, "error: bad or missing input line"
+                    " (the problem list ends with a line of zeros)\n");
+            exit(1);
+        }
         if (nprob <= 0) {
             break;
         }

@@ -57,6 +57,22 @@ if (BUILD_EXAMPLES)
       -DINPUT=${CMINPACK_SOURCE_DIR}/examples/testdata/${inputfile}
       -DINTDIR=${CMAKE_CFG_INTDIR}
       -P "${CMINPACK_SOURCE_DIR}/examples/runsmoke.cmake")
+    add_minpack_driver_eoftest(${testname})
+  endmacro()
+
+  # With an empty input (no terminating line of zeros), the driver must exit
+  # with status 1 instead of looping forever. The driver is killed after 5 s.
+  macro(add_minpack_driver_eoftest testname)
+    add_test(NAME ${testname}_eof COMMAND "${CMAKE_COMMAND}"
+      -DCMAKE_CROSSCOMPILING_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}
+      -DTEST=$<TARGET_FILE:${testname}>
+      -DOUTPUT=${CMINPACK_BINARY_DIR}/examples/${testname}_eof.out
+      -DINPUT=${CMINPACK_SOURCE_DIR}/examples/testdata/empty.data
+      -DEXPECTED_STATUS=1
+      -DTIMEOUT=5
+      -DINTDIR=${CMAKE_CFG_INTDIR}
+      -P "${CMINPACK_SOURCE_DIR}/examples/runsmoke.cmake")
+    set_tests_properties(${testname}_eof PROPERTIES TIMEOUT 30)
   endmacro()
 
   # The C++ wrapper tests are only built if a C++ compiler is available,
@@ -315,6 +331,7 @@ if (BUILD_EXAMPLES)
     add_executable (chkdrv_ chkdrv_.c neqipt.c vecfcn.c errjac.c)
     foreach (drv lmddrv_ lmfdrv_ lmsdrv_ hyjdrv_ hybdrv_ chkdrv_)
       target_link_libraries (${drv} cminpack)
+      add_minpack_driver_eoftest (${drv})
     endforeach ()
 
     # Extra exclusions applied ONLY to BLAS/LAPACK builds. Those use a different
