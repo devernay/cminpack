@@ -2,8 +2,21 @@
 #include <math.h>
 #include "cminpackP.h"
 
+/* lmcore is the iteration of lmder and lmdif (internal, declared in
+   cminpackP.h). It is lmder's code, with the calls to the user function
+   replaced by two callbacks, so that lmdif can share it:
+   - fcn(data, m, n, x, fvec, iflag) evaluates the functions (iflag = 1) or
+     lets the user print the iterates (iflag = 0);
+   - jac(data, m, n, x, fvec, fjac, ldfjac, wa) computes the Jacobian at x,
+     where fvec (input) holds the function values at x, used by finite
+     differences, and wa (length m) is a work array.
+   njev counts the calls to jac. jac_nfev is the number of function
+   evaluations per call to jac, added to nfev (n for lmdif, 0 for lmder).
+   The documentation below is that of lmder (at the end of this file). */
+
 __cminpack_attr__
-int __cminpack_func__(lmder)(__cminpack_decl_fcnder_mn__ void *p, int m, int n, real *x, 
+int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
+	void *data, int jac_nfev, int m, int n, real *x,
 	real *fvec, real *fjac, int ldfjac, real ftol,
 	real xtol, real gtol, int maxfev, real *
 	diag, int mode, real factor, int nprint,
@@ -237,7 +250,7 @@ int __cminpack_func__(lmder)(__cminpack_decl_fcnder_mn__ void *p, int m, int n, 
 /*     evaluate the function at the starting point */
 /*     and calculate its norm. */
 
-    iflag = fcnder_mn(p, m, n, x, fvec, fjac, ldfjac, 1);
+    iflag = fcn(data, m, n, x, fvec, 1);
     *nfev = 1;
     if (iflag < 0) {
 	goto TERMINATE;
@@ -255,8 +268,9 @@ int __cminpack_func__(lmder)(__cminpack_decl_fcnder_mn__ void *p, int m, int n, 
 
 /*        calculate the jacobian matrix. */
 
-        iflag = fcnder_mn(p, m, n, x, fvec, fjac, ldfjac, 2);
+        iflag = jac(data, m, n, x, fvec, fjac, ldfjac, wa4);
         ++(*njev);
+        *nfev += jac_nfev;
         if (iflag < 0) {
             goto TERMINATE;
         }
@@ -266,7 +280,7 @@ int __cminpack_func__(lmder)(__cminpack_decl_fcnder_mn__ void *p, int m, int n, 
         if (nprint > 0) {
             iflag = 0;
             if ((iter - 1) % nprint == 0) {
-                iflag = fcnder_mn(p, m, n, x, fvec, fjac, ldfjac, 0);
+                iflag = fcn(data, m, n, x, fvec, 0);
             }
             if (iflag < 0) {
                 goto TERMINATE;
@@ -388,7 +402,7 @@ int __cminpack_func__(lmder)(__cminpack_decl_fcnder_mn__ void *p, int m, int n, 
 
 /*           evaluate the function at x + p and calculate its norm. */
 
-            iflag = fcnder_mn(p, m, n, wa2, wa4, fjac, ldfjac, 1);
+            iflag = fcn(data, m, n, wa2, wa4, 1);
             ++(*nfev);
             if (iflag < 0) {
                 goto TERMINATE;
@@ -516,11 +530,69 @@ TERMINATE:
 	info = iflag;
     }
     if (nprint > 0) {
-	fcnder_mn(p, m, n, x, fvec, fjac, ldfjac, 0);
+	fcn(data, m, n, x, fvec, 0);
     }
     return info;
 
 /*     last card of subroutine lmder. */
 
-} /* lmder_ */
+} /* lmcore_ */
 
+/* lmder: lmcore with the user function, which also computes the Jacobian. In
+   the CUDA port, the user function is the device function fcnder_mn, not an
+   argument. */
+
+typedef struct {
+#ifndef __CUDACC__
+    cminpack_funcder_mn fcnder_mn;
+#endif
+    void *p;
+    real *fjac;   /* fcnder_mn also receives fjac when iflag is 0 or 1 */
+    int ldfjac;
+} lmder_data;
+
+__cminpack_attr__
+static int lmder_fcn(void *data, int m, int n, const real *x, real *fvec,
+	int iflag)
+{
+    lmder_data *d = (lmder_data *)data;
+#ifndef __CUDACC__
+    cminpack_funcder_mn fcnder_mn = d->fcnder_mn;
+#endif
+
+    return fcnder_mn(d->p, m, n, x, fvec, d->fjac, d->ldfjac, iflag);
+}
+
+__cminpack_attr__
+static int lmder_jac(void *data, int m, int n, real *x, real *fvec,
+	real *fjac, int ldfjac, real *wa)
+{
+    lmder_data *d = (lmder_data *)data;
+#ifndef __CUDACC__
+    cminpack_funcder_mn fcnder_mn = d->fcnder_mn;
+#endif
+
+    (void)wa;
+    return fcnder_mn(d->p, m, n, x, fvec, fjac, ldfjac, 2);
+}
+
+__cminpack_attr__
+int __cminpack_func__(lmder)(__cminpack_decl_fcnder_mn__ void *p, int m, int n, real *x,
+	real *fvec, real *fjac, int ldfjac, real ftol,
+	real xtol, real gtol, int maxfev, real *
+	diag, int mode, real factor, int nprint,
+	int *nfev, int *njev, int *ipvt, real *qtf,
+	real *wa1, real *wa2, real *wa3, real *wa4)
+{
+    lmder_data data;
+
+#ifndef __CUDACC__
+    data.fcnder_mn = fcnder_mn;
+#endif
+    data.p = p;
+    data.fjac = fjac;
+    data.ldfjac = ldfjac;
+    return __cminpack_func__(lmcore)(lmder_fcn, lmder_jac, &data, 0, m, n,
+	x, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag, mode, factor,
+	nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4);
+} /* lmder_ */

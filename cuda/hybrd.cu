@@ -9,6 +9,7 @@
 #include "qrfac.cu"
 #include "r1mpyq.cu"
 #include "r1updt.cu"
+#include "hybrj.cu"   /* hybcore */
 #include <hybrd.c>
 
 #endif
