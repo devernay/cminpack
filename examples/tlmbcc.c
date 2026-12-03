@@ -761,6 +761,39 @@ static void vanishing_column(void)
         !(err <= 10 * SQRT(EPS))) {
         fail("lmdif_bc on MGH 1 with x1 >= 0");
     }
+
+    /* MGH 5 (helical valley) with x1 <= 0: the step onto the bound leaves
+       x3 tiny, and f3 = x3 is tiny too, so the change in f must be compared
+       with the largest residual, not with |f3| */
+    {
+        real xd[3], xf[3], ub[3], fd, ff;
+        problem pb;
+        int infod, infof;
+        mgh_nprob = 5;
+        mgh_m = 3;
+        pb.name = "MGH 5"; pb.m = 3; pb.n = 3; pb.f = mgh_f; pb.j = mgh_j;
+        for (j = 0; j < 3; ++j) {
+            xd[j] = xf[j] = 0;
+            ub[j] = INF;
+        }
+        xd[0] = xf[0] = -1;
+        ub[0] = 0;
+        d.pb = &pb; d.lb = NULL; d.ub = ub; d.ncalls = 0; d.outside = 0;
+        infod = __cminpack_func__(lmder1_bc)(fcnder, &d, 3, 3, xd, NULL, ub,
+                                             fvec, fjac, 3, tol, ipvt, wa,
+                                             8 * 3 + 3);
+        fd = __cminpack_func__(enorm)(3, fvec);
+        infof = __cminpack_func__(lmdif1_bc)(fcndif, &d, 3, 3, xf, NULL, ub,
+                                             fvec, tol, ipvt, wa,
+                                             3 * 3 + 8 * 3 + 3);
+        ff = __cminpack_func__(enorm)(3, fvec);
+        printf("MGH 5, x1 <= 0: |f| lmder1_bc %.6g (info %d), lmdif1_bc "
+               "%.6g (info %d)\n", (double)fd, infod, (double)ff, infof);
+        if (infof < 1 || infof > 4 || d.outside ||
+            !(ff <= fd * (1 + 10 * SQRT(EPS)))) {
+            fail("lmdif1_bc on MGH 5 with x1 <= 0");
+        }
+    }
 }
 
 int main(void)
