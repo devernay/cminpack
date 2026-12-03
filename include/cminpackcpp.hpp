@@ -283,8 +283,8 @@ inline int lmder(F &&fcn, int m, int n, real *x, real *fvec, real *fjac,
         factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4));
 }
 
-/* --- least squares with bounds lb <= x <= ub: lmdif_bc, lmder_bc and
-   their short forms (see cminpack.h) --- */
+/* --- least squares with bounds lb <= x <= ub: lmdif_bc, lmder_bc,
+   lmstr_bc and their short forms (see cminpack.h) --- */
 
 template <typename F>
 inline int lmdif1_bc(F &&fcn, int m, int n, real *x, const real *lb,
@@ -348,36 +348,6 @@ inline int lmder_bc(F &&fcn, int m, int n, real *x, const real *lb,
         wab));
 }
 
-/* --- least squares, row-wise analytic Jacobian: lmstr / lmstr1 --- */
-
-template <typename F>
-inline int lmstr1(F &&fcn, int m, int n, real *x, real *fvec, real *fjac,
-                  int ldfjac, real tol, int *ipvt, real *wa, int lwa)
-{
-    detail::callable<F> c(fcn);
-    typedef typename detail::callable<F>::type Fn;
-    detail::context ctx(c.get());
-    return ctx.rethrow(::__cminpack_func__(lmstr1)(
-        &detail::fcnderstr_mn<Fn>, &ctx,
-        m, n, x, fvec, fjac, ldfjac, tol, ipvt, wa, lwa));
-}
-
-template <typename F>
-inline int lmstr(F &&fcn, int m, int n, real *x, real *fvec, real *fjac,
-                 int ldfjac, real ftol, real xtol, real gtol, int maxfev,
-                 real *diag, int mode, real factor, int nprint, int *nfev,
-                 int *njev, int *ipvt, real *qtf,
-                 real *wa1, real *wa2, real *wa3, real *wa4)
-{
-    detail::callable<F> c(fcn);
-    typedef typename detail::callable<F>::type Fn;
-    detail::context ctx(c.get());
-    return ctx.rethrow(::__cminpack_func__(lmstr)(
-        &detail::fcnderstr_mn<Fn>, &ctx,
-        m, n, x, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag, mode,
-        factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4));
-}
-
 template <typename F>
 inline int lmstr1_bc(F &&fcn, int m, int n, real *x, const real *lb,
                      const real *ub, real *fvec, real *fjac, int ldfjac,
@@ -407,6 +377,36 @@ inline int lmstr_bc(F &&fcn, int m, int n, real *x, const real *lb,
         m, n, x, lb, ub, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag,
         mode, factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4,
         wab));
+}
+
+/* --- least squares, row-wise analytic Jacobian: lmstr / lmstr1 --- */
+
+template <typename F>
+inline int lmstr1(F &&fcn, int m, int n, real *x, real *fvec, real *fjac,
+                  int ldfjac, real tol, int *ipvt, real *wa, int lwa)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmstr1)(
+        &detail::fcnderstr_mn<Fn>, &ctx,
+        m, n, x, fvec, fjac, ldfjac, tol, ipvt, wa, lwa));
+}
+
+template <typename F>
+inline int lmstr(F &&fcn, int m, int n, real *x, real *fvec, real *fjac,
+                 int ldfjac, real ftol, real xtol, real gtol, int maxfev,
+                 real *diag, int mode, real factor, int nprint, int *nfev,
+                 int *njev, int *ipvt, real *qtf,
+                 real *wa1, real *wa2, real *wa3, real *wa4)
+{
+    detail::callable<F> c(fcn);
+    typedef typename detail::callable<F>::type Fn;
+    detail::context ctx(c.get());
+    return ctx.rethrow(::__cminpack_func__(lmstr)(
+        &detail::fcnderstr_mn<Fn>, &ctx,
+        m, n, x, fvec, fjac, ldfjac, ftol, xtol, gtol, maxfev, diag, mode,
+        factor, nprint, nfev, njev, ipvt, qtf, wa1, wa2, wa3, wa4));
 }
 
 } /* namespace cminpack */

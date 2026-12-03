@@ -300,13 +300,13 @@ static int lmdif_bc_jac(void *data, int m, int n, real *x, real *fvec,
 #ifndef __CUDACC__
     cminpack_func_mn fcn_mn = d->d.fcn_mn;
 #endif
-    real h, eps, temp, xj, xprev, lbj, ubj, epsmch, fmax = 0.;
+    real h, eps, temp, xj, xprev, lbj, ubj, epsmch, fvmax = 0.;
     int i, j, iflag, retry, lost;
 
     epsmch = __cminpack_func__(dpmpar)(1);
     eps = sqrt((max(d->d.epsfcn,epsmch)));
     for (i = 0; i < m; ++i) {
-        fmax = max(fmax, fabs(fvec[i]));
+        fvmax = max(fvmax, fabs(fvec[i]));
     }
     for (j = 0; j < n; ++j) {
         temp = x[j];
@@ -339,7 +339,7 @@ static int lmdif_bc_jac(void *data, int m, int n, real *x, real *fvec,
             for (i = 0; lost && i < m; ++i) {
                 /* relative to the largest residual: a residual that is
                    itself tiny (f_i = x_j) must not count as a change */
-                lost = fabs(wa[i] - fvec[i]) <= 10 * epsmch * fmax;
+                lost = fabs(wa[i] - fvec[i]) <= 10 * epsmch * fvmax;
             }
             xprev = xj;
             if (lost) {
