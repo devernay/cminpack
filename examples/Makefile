@@ -421,7 +421,7 @@ $(LIBSUFFIX)hyjdrvc:  $(LIBSUFFIX)hyjdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)ve
 $(LIBSUFFIX)hybdrvc:  $(LIBSUFFIX)hybdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)vecfcn.o
 $(LIBSUFFIX)chkdrvc:  $(LIBSUFFIX)chkdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)errjac.o
 $(LIBSUFFIX)ibmdpdrc: $(LIBSUFFIX)ibmdpdr.o  $(LIBSUFFIX)machar.o
-$(LIBSUFFIX)tlmbcc:   $(LIBSUFFIX)tlmbcc.o   $(LIBSUFFIX)ssqfcn.o $(LIBSUFFIX)ssqjac.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)vecjac.o
+$(LIBSUFFIX)tlmbcc:   $(LIBSUFFIX)tlmbcc.o   $(LIBSUFFIX)ssqfcn.o $(LIBSUFFIX)ssqjac.o $(LIBSUFFIX)ssqipt.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)vecjac.o
 
 $(LIBSUFFIX)lmddrv_ $(LIBSUFFIX)lmfdrv_ $(LIBSUFFIX)lmsdrv_  $(LIBSUFFIX)hyjdrv_ \
 $(LIBSUFFIX)hybdrv_ $(LIBSUFFIX)chkdrv_ $(LIBSUFFIX)ibmdpdr_ $(LIBSUFFIX)lmddrvc \

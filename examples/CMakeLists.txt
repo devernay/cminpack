@@ -144,7 +144,7 @@ if (BUILD_EXAMPLES)
 
     # Bounded solvers lmder_bc and lmdif_bc (issue #204): self-checking API
     # tests and bound-constrained test problems. See tlmbcc.c.
-    add_executable (${p}tlmbcc tlmbcc.c ssqfcn.c ssqjac.c vecfcn.c vecjac.c)
+    add_executable (${p}tlmbcc tlmbcc.c ssqfcn.c ssqjac.c ssqipt.c vecfcn.c vecjac.c)
     target_link_libraries (${p}tlmbcc ${lib})
     add_test (NAME ${p}tlmbcc
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmbcc>)

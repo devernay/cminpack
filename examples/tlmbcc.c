@@ -18,6 +18,9 @@
    3. A regression test for lmdif_bc: the forward differences must still
       give the Jacobian after a step onto a bound leaves variables within
       rounding of 0 (linear MGH problem 1, also in part 2).
+   4. The MGH least-squares problems (ssqfcn.c) with a bound halfway to
+      their unbounded solution: only no call outside the box, x in the box,
+      and info > 0 are checked (see main()).
    The program prints one line per run and exits with a nonzero status if a
    check fails. */
 
@@ -235,6 +238,17 @@ static void lin_j(int n, const real *x, real *fj, int ld)
     ssqjac(LIN_M, n, x, fj, ld, 1);
 }
 
+/* the MGH least-squares problems of ssqfcn.c, for part 4 */
+static int mgh_nprob, mgh_m;
+static void mgh_f(int n, const real *x, real *f)
+{
+    ssqfcn(mgh_m, n, x, f, mgh_nprob);
+}
+static void mgh_j(int n, const real *x, real *fj, int ld)
+{
+    ssqjac(mgh_m, n, x, fj, ld, mgh_nprob);
+}
+
 static const problem ROSEN = { "Rosenbrock", 2, 2, rosen_f, rosen_j };
 static const problem HS21 = { "modified HS21", 2, 2, hs21_f, hs21_j };
 static const problem HATFLDB = { "HATFLDB", 4, 4, hatfldb_f, hatfldb_j };
@@ -316,6 +330,9 @@ static const char *const solver_name[3] = { "lmder1_bc", "lmdif1_bc",
                                              "lmstr1_bc" };
 
 static int nfail = 0;
+/* 0 for the MGH problems of part 4, where stationarity is only reported
+   (and the Jacobian is not checked) */
+static int check_stationarity = 1;
 static real fjac[NMAX * NMAX], wa[NMAX * NMAX + 8 * NMAX + NMAX];
 static real fvec[NMAX], fvec2[NMAX];
 static int ipvt[NMAX];
@@ -414,7 +431,10 @@ static void run(const char *label, const problem *pb, int solver,
     cbdata d;
     char what[200];
 
-    check_jacobian(pb, x0);
+    if (check_stationarity) {
+        /* the Jacobians of ssqjac.c are checked by the driver tests */
+        check_jacobian(pb, x0);
+    }
     memcpy(x, x0, n * sizeof(real));
     d.pb = pb; d.lb = lb; d.ub = ub; d.ncalls = 0; d.outside = 0;
     switch (solver) {
@@ -452,7 +472,7 @@ static void run(const char *label, const problem *pb, int solver,
     printf("\n");
     snprintf(what, sizeof what, "%s %s %s", pb->name, label,
              solver_name[solver]);
-    if (info < 1 || info > 4) {
+    if (check_stationarity ? (info < 1 || info > 4) : info < 1) {
         fail(what);
         printf("      info = %d\n", info);
     }
@@ -467,7 +487,7 @@ static void run(const char *label, const problem *pb, int solver,
         fail(what);
         printf("      the function was called outside the box\n");
     }
-    if (!(crit <= stattol)) {
+    if (check_stationarity && !(crit <= stattol)) {
         fail(what);
         printf("      not stationary\n");
     }
@@ -888,6 +908,60 @@ int main(void)
                      (i == 1 ? "2 sqrt(eps)" : "-2 sqrt(eps)"));
             run(label, &LIN, der, x0, lb, NULL, xsol, soltol);
         }
+    }
+
+    /* 4. the MGH least-squares problems of ssq.data, from their standard
+       starting point, with a bound on x1 halfway to the unbounded solution
+       found by lmder1 (#204, problem 11). Some of these bounded problems
+       have no minimizer (Osborne 1), are not smooth on the bound (helical
+       valley, at x1 = 0), or stop on ftol far from stationarity (large
+       residuals), so only the guarantees are checked: no call outside the
+       box, x in the box, info > 0. Stationarity is printed. */
+    {
+        static const int mgh[][3] = {   /* nprob, n, m */
+            {1, 5, 10}, {1, 5, 50}, {2, 5, 10}, {2, 5, 50}, {3, 5, 10},
+            {3, 5, 50}, {4, 2, 2}, {5, 3, 3}, {6, 4, 4}, {7, 2, 2},
+            {8, 3, 15}, {9, 4, 11}, {10, 3, 16}, {11, 6, 31}, {11, 9, 31},
+            {11, 12, 31}, {12, 3, 10}, {13, 2, 10}, {14, 4, 20}, {15, 8, 8},
+            {15, 9, 9}, {15, 10, 10}, {16, 10, 10}, {16, 30, 30},
+            {16, 40, 40}, {17, 5, 33}, {18, 11, 65} };
+        const int nmgh = (int)(sizeof mgh / sizeof mgh[0]);
+        check_stationarity = 0;
+        for (i = 0; i < nmgh; ++i) {
+            problem pb;
+            real xs[NMAX];
+            char label[40];
+            cbdata d;
+            int j, n = mgh[i][1];
+            mgh_nprob = mgh[i][0];
+            mgh_m = mgh[i][2];
+            pb.name = "MGH (ssqfcn.c)";
+            pb.m = mgh_m; pb.n = n; pb.f = mgh_f; pb.j = mgh_j;
+            lmdipt(n, x0, mgh_nprob, 1.);
+            memcpy(xs, x0, n * sizeof(real));
+            d.pb = &pb; d.lb = NULL; d.ub = NULL; d.ncalls = 0; d.outside = 0;
+            __cminpack_func__(lmder1)(fcnder, &d, mgh_m, n, xs, fvec, fjac,
+                                      mgh_m, SQRT(EPS), ipvt, wa,
+                                      5 * n + mgh_m);
+            if (!(FABS(xs[0] - x0[0]) > SQRT(EPS) * (1 + FABS(x0[0])))) {
+                continue;   /* x1 does not move: no bound to place */
+            }
+            for (j = 0; j < n; ++j) {
+                lb[j] = -INF;
+                ub[j] = INF;
+            }
+            if (x0[0] < xs[0]) {
+                ub[0] = (x0[0] + xs[0]) / 2;
+            } else {
+                lb[0] = (x0[0] + xs[0]) / 2;
+            }
+            snprintf(label, sizeof label, "%2d n=%2d m=%2d, x1 %s", mgh_nprob,
+                     n, mgh_m, x0[0] < xs[0] ? "<= mid" : ">= mid");
+            for (k = 0; k < 3; ++k) {
+                run(label, &pb, k, x0, lb, ub, NULL, 0);
+            }
+        }
+        check_stationarity = 1;
     }
 
     if (nfail != 0) {
