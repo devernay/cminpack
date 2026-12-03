@@ -24,6 +24,8 @@
 #include <stdio.h>
 #include <string.h>
 #include <cminpack.h>
+#include "ssq.h"
+#include "vec.h"
 #define real __cminpack_real__
 
 #if defined(__cminpack_long_double__)
@@ -49,18 +51,15 @@ typedef struct {
     void (*j)(int n, const real *x, real *fjac, int ldfjac);   /* m x n */
 } problem;
 
-/* Rosenbrock: f = (10 (x2 - x1^2), 1 - x1) */
+/* Rosenbrock: MGH least-squares problem 4 (ssqfcn.c, ssqjac.c),
+   f = (10 (x2 - x1^2), 1 - x1) */
 static void rosen_f(int n, const real *x, real *f)
 {
-    (void)n;
-    f[0] = 10 * (x[1] - x[0] * x[0]);
-    f[1] = 1 - x[0];
+    ssqfcn(2, n, x, f, 4);
 }
 static void rosen_j(int n, const real *x, real *fj, int ld)
 {
-    (void)n;
-    fj[0] = -20 * x[0]; fj[ld] = 10;
-    fj[1] = -1;         fj[1 + ld] = 0;
+    ssqjac(2, n, x, fj, ld, 4);
 }
 
 /* modified HS21 (without its linear constraint): f = (x1/10, x2) */
@@ -195,63 +194,29 @@ static void comb_j(int n, const real *x, real *fj, int ld)
     fj[4 + 3 * ld] = R9 * x[1] + 2 * x[3];
 }
 
-/* Broyden tridiagonal: f_i = (3 - x_i) x_i + 1 - x_{i-1} - 2 x_{i+1} */
+/* Broyden tridiagonal: MGH nonlinear-equations problem 13 (vecfcn.c,
+   vecjac.c), f_i = (3 - 2 x_i) x_i - x_{i-1} - 2 x_{i+1} + 1. (SciPy's
+   BroydenTridiagonal test problem, whose bounds are used here, has
+   (3 - x_i) x_i instead.) */
 static void broyden_f(int n, const real *x, real *f)
 {
-    int i;
-    for (i = 0; i < n; ++i) {
-        f[i] = (3 - x[i]) * x[i] + 1;
-        if (i > 0) {
-            f[i] -= x[i - 1];
-        }
-        if (i < n - 1) {
-            f[i] -= 2 * x[i + 1];
-        }
-    }
+    vecfcn(n, x, f, 13);
 }
 static void broyden_j(int n, const real *x, real *fj, int ld)
 {
-    int i, j;
-    for (j = 0; j < n; ++j) {
-        for (i = 0; i < n; ++i) {
-            fj[i + j * ld] = 0;
-        }
-    }
-    for (j = 0; j < n; ++j) {
-        fj[j + j * ld] = 3 - 2 * x[j];
-        if (j > 0) {
-            fj[j + (j - 1) * ld] = -1;
-        }
-        if (j < n - 1) {
-            fj[j + (j + 1) * ld] = -2;
-        }
-    }
+    vecjac(n, x, fj, ld, 13);
 }
 
-/* MGH problem 1, linear function - full rank (m >= n): f_i = x_i - s - 1
-   for i <= n and f_i = -s - 1 for i > n, with s = (2/m) sum_j x_j */
+/* MGH least-squares problem 1 (ssqfcn.c, ssqjac.c), linear function - full
+   rank, with m = LIN_M */
 #define LIN_M 10
 static void lin_f(int n, const real *x, real *f)
 {
-    int i;
-    real s = 0;
-    for (i = 0; i < n; ++i) {
-        s += x[i];
-    }
-    s = 2 * s / LIN_M;
-    for (i = 0; i < LIN_M; ++i) {
-        f[i] = (i < n ? x[i] : 0) - s - 1;
-    }
+    ssqfcn(LIN_M, n, x, f, 1);
 }
 static void lin_j(int n, const real *x, real *fj, int ld)
 {
-    int i, j;
-    (void)x;
-    for (j = 0; j < n; ++j) {
-        for (i = 0; i < LIN_M; ++i) {
-            fj[i + j * ld] = (i == j ? 1 : 0) - (real)2 / LIN_M;
-        }
-    }
+    ssqjac(LIN_M, n, x, fj, ld, 1);
 }
 
 static const problem ROSEN = { "Rosenbrock", 2, 2, rosen_f, rosen_j };
