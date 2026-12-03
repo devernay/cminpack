@@ -301,8 +301,9 @@ int CMINPACK_EXPORT __cminpack_func__(lmder)( __cminpack_decl_fcnder_mn__
    sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0). With
    mode = 1, the scaling of x[j] does not grow while x[j] is on a bound, and
    is 1 at the first iteration if x[j] starts on a bound, but a Jacobian
-   that is very large near a face can still slow the solver; use mode = 2,
-   or move the bound off the singularity. The other arguments and the
+   that is very large near a face can still slow the solver, or stop it at
+   a wrong point; mode = 2 can help, though not in every case, or move the
+   bound off the singularity. The other arguments and the
    return value are those of lmdif1, lmdif, lmder1 and lmder; the return
    value is also 0 if some x[j] is not in [lb[j], ub[j]] (this rejects
    lb[j] > ub[j] and NaN bounds), or if wab is NULL and some bound is

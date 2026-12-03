@@ -91,9 +91,9 @@ The iteration is MINPACK's Levenberg-Marquardt iteration, changed only when
 some bound is finite: the variables on a bound that the gradient pushes
 outward are frozen; the step is shortened to stay in the box and snapped onto
 the bounds; the predicted reduction is computed for the step actually taken;
-the step is replaced by the generalized Cauchy step (the projected scaled
-gradient, with backtracking) when it decreases the model much less, or drops
-a bound active at the Cauchy point; and a successful shortened step does not
+the step is replaced by the Cauchy step (a projected scaled-gradient step,
+found by backtracking) when it decreases the model much less, or drops a
+bound active at the Cauchy point; and a successful shortened step does not
 shrink the trust-region radius.
 .B lmdif_bc
 takes each forward-difference step towards the inside of the box, and spends
@@ -148,8 +148,9 @@ The iterates can be exactly on a bound, so the Jacobian must be finite there
 (for sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0).
 With mode = 1, the scaling of x[j] does not grow while x[j] is on a bound,
 and is 1 at the first iteration if x[j] starts on a bound, but a Jacobian
-that is very large near a face can still slow the solver; use mode = 2, or
-move the bound off the singularity.
+that is very large near a face can still slow the solver, or stop it at a
+wrong point. mode = 2 can help, though not in every case; otherwise, move
+the bound off the singularity.
 .IP \(bu 2
 Known limitation: when a variable is very close to a bound but not on it,
 the step is scaled as a whole to stay in the box, and progress can be very
@@ -158,6 +159,12 @@ slow; the solver may then stop on
 or with
 .I info
 = 1 at a point that is not stationary (HATFLDB from x2 = 0, for example).
+.IP \(bu 2
+Known limitation: with a Jacobian that is huge on a face, the solver can
+stop at once at a wrong point, with
+.I info
+= 2, with mode = 1 or 2 (HATFLDB from x3 = x4 = 0 with a derivative of
+about 1e15 at 0, for example).
 .IP \(bu 2
 If no bound is finite, the results are exactly those of the unbounded
 function.
