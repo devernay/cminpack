@@ -372,6 +372,9 @@ when those options are on.</p>
 <h2>Other MINPACK implementations</h2>
 <ul>
   <li><a href="https://github.com/fortran-lang/minpack">Modernized Fortran MINPACK</a> is a F90 rewrite with a C API and Python bindings.</li>
+  <li>by Joachim Wuttke: <a href="https://jugit.fz-juelich.de/mlz/lmfit">lmfit</a> is a C library derived from a translation of <code>lmdif</code>, with a curve-fitting interface, parameter uncertainties, and detection of NaN or infinite values (BSD license).</li>
+  <li>The Rust crate <a href="https://crates.io/crates/levenberg-marquardt">levenberg-marquardt</a> (<a href="https://github.com/rust-cv/levenberg-marquardt">source</a>) is a port of MINPACK's <code>lmder</code> on top of nalgebra, with NaN and infinity handling similar to lmfit's (MIT license).</li>
+  <li>by Peter Williams: <a href="https://github.com/pkgw/pwkit/blob/master/pwkit/lmmin.py">pwkit.lmmin</a> is a Python version derived from MPFIT (see IDL below), with bounds, fixed and tied parameters.</li>
   <li>by Charles Bouillaguet: <a href="https://github.com/cbouilla/minpack-1.1">minpack-1.1</a> is another C version with better, more portable, testing.</li>
   <li>by John Burkardt: <a href="http://people.sc.fsu.edu/~jburkardt/cpp_src/minpack/minpack.html">C++</a>, <a href="http://people.sc.fsu.edu/~jburkardt/f77_src/minpack/minpack.html">FORTRAN77</a>, <a href="http://people.sc.fsu.edu/~jburkardt/f_src/minpack/minpack.html">FORTRAN90</a>.</li>
   <li>by Steve Verrill: <a href="http://www1.fpl.fs.fed.us/Minpack_f77.java">Java</a> (<a href="http://www1.fpl.fs.fed.us/optimization/Minpack_f77.html">documentation</a>, <a href="http://www1.fpl.fs.fed.us/minpack.prob.html">problems</a>).</li>
