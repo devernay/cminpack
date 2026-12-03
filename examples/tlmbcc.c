@@ -195,9 +195,10 @@ static void comb_j(int n, const real *x, real *fj, int ld)
 }
 
 /* Broyden tridiagonal: MGH nonlinear-equations problem 13 (vecfcn.c,
-   vecjac.c), f_i = (3 - 2 x_i) x_i - x_{i-1} - 2 x_{i+1} + 1. (SciPy's
-   BroydenTridiagonal test problem, whose bounds are used here, has
-   (3 - x_i) x_i instead.) */
+   vecjac.c), f_i = (3 - 2 x_i) x_i - x_{i-1} - 2 x_{i+1} + 1. This is the
+   family of Broyden (1965), f_i = x_{i-1} - (3 + a x_i) x_i + 2 x_{i+1} - b,
+   with a = -2 and b = 1 (and the opposite sign). SciPy's
+   BroydenTridiagonal test problem, whose bounds are used here, has a = -1. */
 static void broyden_f(int n, const real *x, real *f)
 {
     vecfcn(n, x, f, 13);
