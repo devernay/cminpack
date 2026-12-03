@@ -398,6 +398,13 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
 
         if (mode != 2) {
             for (j = 0; j < n; ++j) {
+                /* with bounds, the Jacobian may be very large on a face */
+                /* (e.g. for sqrt(x[j]) with lb[j] = 0); since diag never */
+                /* decreases, do not let it grow while x[j] is on a bound */
+                if (bounded && ((lb != NULL && x[j] == lb[j]) ||
+                                (ub != NULL && x[j] == ub[j]))) {
+                    continue;
+                }
                 /* Computing MAX */
                 d1 = diag[j], d2 = wa2[j];
                 diag[j] = max(d1,d2);

@@ -82,15 +82,18 @@ static void hs21_j(int n, const real *x, real *fj, int ld)
    solvers may step exactly onto a bound, so the Jacobian must be finite
    there. Below x = sqrt(eps), use the derivative at sqrt(eps),
    1/(2 eps^(1/4)): the same order as the forward difference at 0 with the
-   step sqrt(eps), 1/eps^(1/4). This cap is a workaround for MINPACK's
-   column scaling (mode = 1), which never decreases: a much larger value on
-   the face x = 0 makes the scale of x huge, and x stays frozen near the
-   bound (with the cap at eps^2, lmder1_bc even reports success at a wrong
-   point). See "the Jacobian must be ... moderate on the faces of the box"
-   in cminpack.h. */
+   step sqrt(eps), 1/eps^(1/4). dsqrt_huge uses the derivative at eps^2,
+   1/(2 eps), on the face x = 0: MINPACK's column scaling (mode = 1) never
+   decreases, so the bounded solvers do not let it grow while a variable is
+   on a bound; before, the huge value froze x near the bound and lmder1_bc
+   reported success at a wrong point. */
 static real dsqrt(real x)
 {
     return 1 / (2 * SQRT(x > SQRT(EPS) ? x : SQRT(EPS)));
+}
+static real dsqrt_huge(real x)
+{
+    return 1 / (2 * SQRT(x > EPS * EPS ? x : EPS * EPS));
 }
 
 /* HATFLDB: f1 = x1 - 1, f_i = x_{i-1} - sqrt(x_i) */
@@ -114,6 +117,16 @@ static void hatfldb_j(int n, const real *x, real *fj, int ld)
     for (i = 1; i < n; ++i) {
         fj[i + (i - 1) * ld] = 1;
         fj[i + i * ld] = -dsqrt(x[i]);
+    }
+}
+
+/* HATFLDB with a very large derivative of sqrt on the face x = 0 */
+static void hatfldb_j_huge(int n, const real *x, real *fj, int ld)
+{
+    int i;
+    hatfldb_j(n, x, fj, ld);
+    for (i = 1; i < n; ++i) {
+        fj[i + i * ld] = -dsqrt_huge(x[i]);
     }
 }
 
@@ -225,6 +238,8 @@ static void lin_j(int n, const real *x, real *fj, int ld)
 static const problem ROSEN = { "Rosenbrock", 2, 2, rosen_f, rosen_j };
 static const problem HS21 = { "modified HS21", 2, 2, hs21_f, hs21_j };
 static const problem HATFLDB = { "HATFLDB", 4, 4, hatfldb_f, hatfldb_j };
+static const problem HATFLDB_HUGE = { "HATFLDB, huge J at 0", 4, 4,
+                                      hatfldb_f, hatfldb_j_huge };
 static const problem HATFLDC = { "HATFLDC", 4, 4, hatfldc_f, hatfldc_j };
 static const problem COMB = { "combustion", 5, 5, comb_f, comb_j };
 static const problem BROYDEN = { "Broyden tridiagonal", NMAX, NMAX,
@@ -789,6 +804,8 @@ int main(void)
         xsol[0] = (real).947214; xsol[1] = (real).8; xsol[2] = (real).64;
         xsol[3] = (real).4096;
         run("x >= 0, x2 <= 0.8", &HATFLDB, der, x0, lb, ub, xsol,
+            (real)1e-5 > soltol ? (real)1e-5 : soltol);
+        run("x >= 0, x2 <= 0.8", &HATFLDB_HUGE, der, x0, lb, ub, xsol,
             (real)1e-5 > soltol ? (real)1e-5 : soltol);
 
         /* 5. HATFLDC: 0 <= x <= 10, inactive */
