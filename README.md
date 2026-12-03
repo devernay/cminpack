@@ -248,6 +248,10 @@ History
   - Document them in the `lmder_bc(3)` man page, and the method, its
     convergence, the tests and a comparison with other solvers in
     `docs/box-constraints.md`
+  - Fix undefined behaviour in the f2c `chkder_` when the arrays its mode
+    does not use are NULL
+    [#212](https://github.com/devernay/cminpack/issues/212); add an
+    ASan+UBSan CI job
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

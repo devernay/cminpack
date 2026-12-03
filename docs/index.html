@@ -395,6 +395,7 @@ when those options are on.</p>
     <li>Add <code>lmder_bc</code>, <code>lmdif_bc</code>, <code>lmstr_bc</code> and their short forms <code>lmder1_bc</code>, <code>lmdif1_bc</code> and <code>lmstr1_bc</code>, which minimize the sum of squares with bounds <code>lb &lt;= x &lt;= ub</code> on the variables; without a finite bound, the results are those of the unbounded functions <a href="https://github.com/devernay/cminpack/issues/204">#204</a> <a href="https://github.com/devernay/cminpack/pull/211">#211</a> <a href="https://github.com/devernay/cminpack/pull/216">#216</a></li>
     <li>C++ wrapper: add the six bounded functions</li>
     <li>Document them in the <a href="lmder_bc.html"><code>lmder_bc(3)</code></a> man page, and the method, its convergence, the tests and a comparison with other solvers in <a href="https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md"><code>docs/box-constraints.md</code></a></li>
+    <li>Fix undefined behaviour in the f2c <code>chkder_</code> when the arrays its mode does not use are NULL <a href="https://github.com/devernay/cminpack/issues/212">#212</a>; add an ASan+UBSan CI job</li>
   </ul></li>
   <li>1.3.16 (27/11/2026):
   <ul>

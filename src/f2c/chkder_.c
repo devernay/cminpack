@@ -111,14 +111,19 @@ void __minpack_func__(chkder)(const int *m, const int *n, const real *x,
 
 /*     ********** */
     /* Parameter adjustments */
-    --err;
-    --fvecp;
-    --fvec;
-    --xp;
+    /* only for the arrays that the mode uses: the others may be NULL, and
+       decrementing a null pointer is undefined behaviour (#212) */
     --x;
     fjac_dim1 = *ldfjac;
-    fjac_offset = 1 + fjac_dim1 * 1;
-    fjac -= fjac_offset;
+    if (*mode == 2) {
+	--err;
+	--fvecp;
+	--fvec;
+	fjac_offset = 1 + fjac_dim1 * 1;
+	fjac -= fjac_offset;
+    } else {
+	--xp;
+    }
 
     /* Function Body */
 
