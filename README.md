@@ -139,7 +139,8 @@ Two test routes are available:
 - **Makefile**: `make check` runs the standard tests for the double, long
   double and float builds, then `make crosscheck`. The double standard tests
   are strict (a failure fails the build); the long double and float tests are
-  informational.
+  informational. Each precision also runs the self-checking regression tests
+  that CMake runs.
 
 The cross-check (`examples/crosscheck.py`, and the CMake `crosscheck_*` tests)
 is a **regression gate against the original FORTRAN MINPACK**: on the intensive
@@ -282,6 +283,11 @@ History
     framework, as the top-level Makefile already does, and add the missing
     LAPACK reference output of `tenorm`
     [#224](https://github.com/devernay/cminpack/issues/224)
+  - `make check` also runs the self-checking tests that only CMake ran:
+    `tissue81`, 82, 84, 85, 87, 88, 89, 95, 96 and 198, `tlowlevel`,
+    `tlmderfd`, `thybrjfd`, `tcppwrap_except` and the `tcppwrap_const`
+    compile checks
+    [#228](https://github.com/devernay/cminpack/issues/228)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

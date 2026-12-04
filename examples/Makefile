@@ -144,6 +144,29 @@ $(LIBSUFFIX)hyjdrvc \
 $(LIBSUFFIX)hybdrvc \
 $(LIBSUFFIX)chkdrvc
 
+# The other self-checking tests of examples/CMakeLists.txt (each exits non-zero
+# on failure), run by ctest after the ones above. Like in CMake, tissue95 and
+# tissue96 are double precision only, and tissue82 is built once, from the
+# enorm sources (in long double), not from the library. tlmderfd and thybrjfd
+# are built without OpenMP (CMake uses it when available).
+SELFPGM=\
+$(LIBSUFFIX)tlmderfd \
+$(LIBSUFFIX)thybrjfd \
+$(LIBSUFFIX)tissue198 \
+$(LIBSUFFIX)tissue81 \
+$(LIBSUFFIX)tissue88 \
+$(LIBSUFFIX)tissue87 \
+$(LIBSUFFIX)tissue84 \
+$(LIBSUFFIX)tissue85 \
+$(LIBSUFFIX)tlowlevel \
+$(LIBSUFFIX)tissue89
+ifeq ($(filter-out l,$(LIBSUFFIX)),)
+SELFPGM += $(LIBSUFFIX)tissue95 $(LIBSUFFIX)tissue96
+endif
+ifeq ($(LIBSUFFIX),)
+SELFPGM += tissue82
+endif
+
 FSRCGEN=tchkder.f thybrd.f thybrd1.f thybrj.f thybrj1.f tlmder.f tlmder1.f \
 	tlmdif.f tlmdif1.f tlmstr.f tlmstr1.f
 FSRC=$(FSRCGEN) \
@@ -175,6 +198,20 @@ cmpfiles: cmpfiles.c
 CXX?=g++
 $(LIBSUFFIX)tcppwrap: tcppwrap.cpp $(MINPACK)
 	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -o $@ tcppwrap.cpp $(MINPACK) $(LDADD) -lm
+
+# Issue #94: tcppwrap_except is linked with a copy of cminpack built without
+# unwind tables, so that an exception unwinding through C calls std::terminate.
+# That copy is built with the CFLAGS of the examples (precision and BLAS
+# defines), not with the -O3 of the library.
+NOUNWIND_MINPACK=../libcminpack$(LIBSUFFIX)nounwind.a
+$(NOUNWIND_MINPACK):
+	$(MAKE) -C .. LIBSUFFIX=$(LIBSUFFIX)nounwind CC="$(CC)" CFLAGS="$(CFLAGS) -fno-unwind-tables -fno-asynchronous-unwind-tables"
+$(LIBSUFFIX)tcppwrap_except: tcppwrap_except.cpp $(NOUNWIND_MINPACK)
+	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -o $@ tcppwrap_except.cpp $(NOUNWIND_MINPACK) $(LDADD) -lm
+
+# Issue #82: built from the enorm sources, in long double.
+tissue82: tissue82.c ../src/enorm.c ../src/f2c/enorm_.c
+	$(CC) $(CPPFLAGS) -I../src $(CFLAGS) -D__cminpack_long_double__ -o $@ $^ -lm
 
 all:
 	@echo "*****************************************************"
@@ -217,7 +254,7 @@ testchkdrv: $(LIBSUFFIX)chkdrv_ | cmpfiles
 	@echo "*** Running CHK tests (calling MINPACK from C using $(MINPACK))"
 	for x in $^; do echo $$x; $(VALGRIND) ./$$x < testdata/chkder.data > $$x.out; $(DIFF) ref/`echo $$x |sed -e s/_/c/`.ref $$x.out ; done
 
-ctest: $(MINPACK) $(CPGM) $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFIX)tlmbcc $(LIBSUFFIX)tnonfinite $(LIBSUFFIX)tcppwrap | cmpfiles
+ctest: $(MINPACK) $(CPGM) $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFIX)tlmbcc $(LIBSUFFIX)tnonfinite $(LIBSUFFIX)tcppwrap $(SELFPGM) $(LIBSUFFIX)tcppwrap_except | cmpfiles
 	@echo "*** Running standard tests (calling CMINPACK from C using $(MINPACK))"
 	@fail=0; for x in $(CPGM); do echo $$x; $(VALGRIND) ./$$x > $$x.out; $(DIFF) ref/$$x.ref $$x.out || fail=1 ; done; exit $$fail
 	@echo "*** Running issue #76 regression test (self-checking)"
@@ -230,6 +267,13 @@ ctest: $(MINPACK) $(CPGM) $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFI
 	$(VALGRIND) ./$(LIBSUFFIX)tnonfinite
 	@echo "*** Running C++ wrapper test (self-checking)"
 	$(VALGRIND) ./$(LIBSUFFIX)tcppwrap
+	@for x in $(SELFPGM); do echo "*** Running $$x (self-checking)"; $(VALGRIND) ./$$x || exit 1; done
+	@echo "*** Running C++ wrapper exception test (self-checking)"
+	$(VALGRIND) ./$(LIBSUFFIX)tcppwrap_except
+	@echo "*** Checking that the C++ wrapper accepts a const functor with a const operator()"
+	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -DCONST_OPERATOR -c -o /dev/null tcppwrap_const.cpp
+	@echo "*** Checking that it rejects a const functor with a non-const operator() (must not compile)"
+	! $(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -c -o /dev/null tcppwrap_const.cpp 2>/dev/null
 
 ctestdrv: $(MINPACK) $(CDRVPGM) ctestlmdrv ctesthydrv ctestchkdrv
 
@@ -382,6 +426,7 @@ checkfail: ../fortran/libminpack.a check
 
 clean:
 	-rm -f $(PGM) $(FDRVPGM) $(DRVPGM) $(CPGM) $(CDRVPGM) $(FPGM) cmpfiles $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFIX)tlmbcc $(LIBSUFFIX)tnonfinite $(LIBSUFFIX)tcppwrap $(LIBSUFFIX)*.o
+	-rm -f $(SELFPGM) tissue82 $(LIBSUFFIX)tcppwrap_except $(NOUNWIND_MINPACK) ../$(LIBSUFFIX)nounwind*.o
 
 veryclean: clean
 	-rm -f *.o *.gcno *.gcda *.out *~ #*#
@@ -428,11 +473,14 @@ $(LIBSUFFIX)hybdrvc:  $(LIBSUFFIX)hybdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)ve
 $(LIBSUFFIX)chkdrvc:  $(LIBSUFFIX)chkdrv.o   $(LIBSUFFIX)neqipt.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)errjac.o
 $(LIBSUFFIX)ibmdpdrc: $(LIBSUFFIX)ibmdpdr.o  $(LIBSUFFIX)machar.o
 $(LIBSUFFIX)tlmbcc:   $(LIBSUFFIX)tlmbcc.o   $(LIBSUFFIX)ssqfcn.o $(LIBSUFFIX)ssqjac.o $(LIBSUFFIX)ssqipt.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)vecjac.o
+$(LIBSUFFIX)tissue95: $(LIBSUFFIX)tissue95.o $(LIBSUFFIX)vecfcn.o $(LIBSUFFIX)vecjac.o $(LIBSUFFIX)errjac.o
+$(LIBSUFFIX)tissue96: $(LIBSUFFIX)tissue96.o $(LIBSUFFIX)errjac.o
 
 $(LIBSUFFIX)lmddrv_ $(LIBSUFFIX)lmfdrv_ $(LIBSUFFIX)lmsdrv_  $(LIBSUFFIX)hyjdrv_ \
 $(LIBSUFFIX)hybdrv_ $(LIBSUFFIX)chkdrv_ $(LIBSUFFIX)ibmdpdr_ $(LIBSUFFIX)lmddrvc \
 $(LIBSUFFIX)lmfdrvc $(LIBSUFFIX)lmsdrvc $(LIBSUFFIX)hyjdrvc  $(LIBSUFFIX)hybdrvc \
-$(LIBSUFFIX)chkdrvc $(LIBSUFFIX)ibmdpdrc $(LIBSUFFIX)tlmbcc: $(MINPACK)
+$(LIBSUFFIX)chkdrvc $(LIBSUFFIX)ibmdpdrc $(LIBSUFFIX)tlmbcc \
+$(LIBSUFFIX)tissue95 $(LIBSUFFIX)tissue96: $(MINPACK)
 	$(CC) $(CPPFLAGS) $(CFLAGS) -o $@ $^ $(MINPACK) $(LDADD) -lm
 
 $(LIBSUFFIX)lmddrv:  lmddrv.f  ssqipt.f ssqfcn.f ssqjac.f
