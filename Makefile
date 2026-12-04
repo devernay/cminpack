@@ -12,8 +12,8 @@ INCLUDES = -Iinclude -Isrc
 ### The default configuration is to compile the double precision version
 
 ### configuration for the LAPACK/BLAS (double precision) version:
-## make LIBSUFFIX= CFLAGS="-O3 -g -Wall -Wextra -D__cminpack_float__"
-#LIBSUFFIX=s
+## make LIBSUFFIX=l CFLAGS="-O3 -g -Wall -Wextra -DUSE_BLAS -DUSE_LAPACK" LDADD="-framework Accelerate"
+#LIBSUFFIX=l
 #CFLAGS="-O3 -g -Wall -Wextra -DUSE_BLAS -DUSE_LAPACK"
 CFLAGS_L=$(CFLAGS) -DUSE_BLAS -DUSE_LAPACK
 LDADD_L=-framework Accelerate
