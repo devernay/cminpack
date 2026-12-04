@@ -236,7 +236,7 @@ applied only when those options are on.
 History
 ------
 
-* version 1.3.17 (unreleased):
+* version 1.4.0 (unreleased):
   - Add `lmder_bc`, `lmdif_bc`, `lmstr_bc` and their short forms `lmder1_bc`,
     `lmdif1_bc` and `lmstr1_bc`, which minimize the sum of squares with bounds
     `lb <= x <= ub` on the variables; without a finite bound, the results are
