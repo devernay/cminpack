@@ -16,6 +16,8 @@
 #   EXPECTED_ERROR   regular expression the driver's stderr must match (unset by
 #                    default: stderr is not checked). It ties a non-zero
 #                    EXPECTED_STATUS to the check that is meant to fail.
+#   EXPECTED_OUTPUT  regular expression the driver's stdout must match (unset
+#                    by default).
 #   TIMEOUT          seconds after which the driver itself is killed (and the
 #                    test fails). Unset by default: the full problem sets are
 #                    slow under emulators and in Debug builds, so they rely on
@@ -67,6 +69,11 @@ string(TOLOWER "${_out}" _out)
 # match a standalone nan token (optionally signed), not a substring of a word
 if(_out MATCHES "(^|[^a-z])[-+]?nan([^a-z]|$)")
   message(FATAL_ERROR "Driver ${TEST} produced NaN in its output")
+endif()
+
+if(NOT "${EXPECTED_OUTPUT}" STREQUAL "" AND NOT _out MATCHES "${EXPECTED_OUTPUT}")
+  message(FATAL_ERROR "Driver ${TEST} output does not match "
+    "\"${EXPECTED_OUTPUT}\" (see ${OUTPUT})")
 endif()
 
 message("Driver ${TEST} ran to completion (no crash, no NaN)")

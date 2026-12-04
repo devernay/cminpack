@@ -69,9 +69,11 @@ int main(int argc, char **argv)
     /* Local variables */
     int i, n;
     real x1[10], x2[10];
-    int na[14], np[14];
+    int na[14];
+    /* run[k] is 1 once problem k+1 has been run: the summary lists only
+       those, in problem order, with their last results (#220) */
+    int run[14] = { 0 }, nrun = 0;
     real err[10];
-    int lnp = 0;
     real fjac[10*10];
     const int ldfjac = 10;
     real diff[10];
@@ -122,8 +124,10 @@ int main(int argc, char **argv)
                 errmax[nprob-1] = err[i];
         }
 
-        np[nprob-1] = nprob;
-        lnp = nprob;
+        if (!run[nprob-1]) {
+            run[nprob-1] = 1;
+            ++nrun;
+        }
         na[nprob-1] = n;
 
         printf("\n      first function vector   \n\n");
@@ -134,12 +138,15 @@ int main(int argc, char **argv)
         printvec(n, err);
     }
 
-    printf("\f summary of %3d tests of chkder\n", lnp);
+    printf("\f summary of %3d tests of chkder\n", nrun);
     printf("\n nprob   n    status     errmin         errmax\n\n");
 
-    for (i = 0; i < lnp; ++i) {
-        printf("%4d%6d      %c   %15.7e%15.7e\n",
-               np[i], na[i], a[i]?'T':'F', (double)errmin[i], (double)errmax[i]);
+    for (i = 0; i < 14; ++i) {
+        if (run[i]) {
+            printf("%4d%6d      %c   %15.7e%15.7e\n",
+                   i + 1, na[i], a[i]?'T':'F', (double)errmin[i],
+                   (double)errmax[i]);
+        }
     }
     exit(0);
 }

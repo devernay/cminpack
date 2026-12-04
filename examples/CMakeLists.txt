@@ -92,6 +92,24 @@ if (BUILD_EXAMPLES)
     set_tests_properties(${testname}_toolarge PROPERTIES TIMEOUT 30)
   endmacro()
 
+  # chkdrv on problems 8 (n = 5), 3, 8 (n = 10) (testdata/subset_chkder.data):
+  # the summary must count 2 problems and list problems 3 and 8 only, in that
+  # order, with the last results of problem 8 (n = 10) (#220).
+  # The output is lowercased before matching.
+  set(CHKDRV_SUBSET_SUMMARY "summary of +2 tests of chkder[^0-9]+3 +2 +f +[-+0-9.e]+ +[-+0-9.e]+[^0-9]+8 +10 +t +[-+0-9.e]+ +[-+0-9.e]+[^0-9]*$")
+  macro(add_chkdrv_subsettest testname)
+    add_test(NAME ${testname}_subset COMMAND "${CMAKE_COMMAND}"
+      -DCMAKE_CROSSCOMPILING_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}
+      -DTEST=$<TARGET_FILE:${testname}>
+      -DOUTPUT=${CMINPACK_BINARY_DIR}/examples/${testname}_subset.out
+      -DINPUT=${CMINPACK_SOURCE_DIR}/examples/testdata/subset_chkder.data
+      "-DEXPECTED_OUTPUT=${CHKDRV_SUBSET_SUMMARY}"
+      -DTIMEOUT=5
+      -DINTDIR=${CMAKE_CFG_INTDIR}
+      -P "${CMINPACK_SOURCE_DIR}/examples/runsmoke.cmake")
+    set_tests_properties(${testname}_subset PROPERTIES TIMEOUT 30)
+  endmacro()
+
   # The C++ wrapper tests are only built if a C++ compiler is available,
   # since cminpack itself is C.
   include (CheckLanguage)
@@ -286,6 +304,7 @@ if (BUILD_EXAMPLES)
     add_minpack_driver_smoketest (${p}hyjdrvc neq.data)
     add_minpack_driver_smoketest (${p}hybdrvc neq.data)
     add_minpack_driver_smoketest (${p}chkdrvc chkder.data)
+    add_chkdrv_subsettest (${p}chkdrvc)
 
     # The box variants, and the IBM driver (both use the ibmdpdrc reference).
     add_executable (${p}tchkderc_box tchkderc_box.c)
@@ -384,6 +403,7 @@ if (BUILD_EXAMPLES)
       add_minpack_driver_eoftest (${drv} neq.data)
     endforeach ()
     add_minpack_driver_eoftest (chkdrv_ chkder.data)
+    add_chkdrv_subsettest (chkdrv_)
 
     # Extra exclusions applied ONLY to BLAS/LAPACK builds. Those use a different
     # numeric path (cblas_dnrm2 in enorm, LAPACK qrfac/qrsolv) that can flip a
