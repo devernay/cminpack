@@ -42,11 +42,12 @@ FMINPACK=../fortran/libminpack.a
 ### The default configuration is to compile the double precision version
 
 ### configuration for the LAPACK/BLAS (double precision) version:
-## make LIBSUFFIX= CFLAGS="-O3 -g -Wall -Wextra -D__cminpack_float__"
-#LIBSUFFIX=s
+## make LIBSUFFIX=l CFLAGS="-O3 -g -Wall -Wextra -DUSE_BLAS -DUSE_LAPACK" LDADD="-framework Accelerate"
+#LIBSUFFIX=l
 #CFLAGS="-O3 -g -Wall -Wextra -DUSE_BLAS -DUSE_LAPACK"
 CFLAGS_L=$(CFLAGS) -DUSE_BLAS -DUSE_LAPACK
-LDADD_L=-framework vecLib
+# On Linux, override it: make checklapack LDADD_L="-llapack -lblas"
+LDADD_L=-framework Accelerate
 
 ### configuration for the long double version:
 ## make LIBSUFFIX=s CFLAGS="-O3 -g -Wall -Wextra -D__cminpack_long_double__"
@@ -196,7 +197,7 @@ all:
 # "make -j check" would delete or overwrite the files of another step.
 .NOTPARALLEL:
 
-.PHONY: test ctest ctestdrv ctestlmdrv ctesthydrv ctestchkdrv ftest ftestdrv ftestlmdrv ftesthydrv ftestchkdrv check checkdoublec checkdouble checklongdoublec checklongdouble checkfloatc checkfloat checkhalfc checkhalf checkfail crosscheck clean veryclean
+.PHONY: test ctest ctestdrv ctestlmdrv ctesthydrv ctestchkdrv ftest ftestdrv ftestlmdrv ftesthydrv ftestchkdrv check checkdoublec checkdouble checklapack checklongdoublec checklongdouble checkfloatc checkfloat checkhalfc checkhalf checkfail crosscheck clean veryclean
 
 test: $(MINPACK) $(PGM) | cmpfiles
 	@echo "*** Running standard tests (calling MINPACK from C using $(MINPACK))"
@@ -225,6 +226,7 @@ ctest: $(MINPACK) $(CPGM) $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFI
 	$(VALGRIND) ./$(LIBSUFFIX)tenormfast
 	@echo "*** Running bounded solvers test (self-checking)"
 	$(VALGRIND) ./$(LIBSUFFIX)tlmbcc
+	@echo "*** Running non-finite values test (self-checking)"
 	$(VALGRIND) ./$(LIBSUFFIX)tnonfinite
 	@echo "*** Running C++ wrapper test (self-checking)"
 	$(VALGRIND) ./$(LIBSUFFIX)tcppwrap
@@ -341,8 +343,9 @@ checkfloat: checkfloatc
 checklapack:
 	$(MAKE) -C .. lapack 2>&1 > /dev/null
 	$(MAKE) clean LIBSUFFIX=l 2>&1 > /dev/null
-	-$(MAKE) ctest LIBSUFFIX=l CFLAGS="$(CFLAGS_L)" LDADD="$(LDADD_L)"
+	$(MAKE) ctest LIBSUFFIX=l CFLAGS="$(CFLAGS_L)" LDADD="$(LDADD_L)"
 	$(MAKE) clean LIBSUFFIX=l 2>&1 > /dev/null
+	@echo ">>> LAPACK driver tests below are INFORMATIONAL: like the double ones, which 'make check' does not run, their reference files match neither current cminpack nor current FORTRAN MINPACK. See README.md."
 	-$(MAKE) -k ctestdrv LIBSUFFIX=l CFLAGS="$(CFLAGS_L)" LDADD="$(LDADD_L)"
 	$(MAKE) clean LIBSUFFIX=l 2>&1 > /dev/null
 

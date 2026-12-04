@@ -273,6 +273,10 @@ History
     faster with Apple clang on arm64, unchanged on x86_64, and the results
     are the same; the new test `tenormfast` checks that
     [#210](https://github.com/devernay/cminpack/issues/210)
+  - Fix `make checklapack` on macOS: link the tests with the Accelerate
+    framework, as the top-level Makefile already does, and add the missing
+    LAPACK reference output of `tenorm`
+    [#224](https://github.com/devernay/cminpack/issues/224)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
