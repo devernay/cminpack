@@ -256,6 +256,12 @@ History
     [#208](https://github.com/devernay/cminpack/issues/208), and reject
     problems larger than their arrays
     [#213](https://github.com/devernay/cminpack/issues/213)
+  - Speed up `enorm` with Apple clang: test the middle band first, as
+    MINPACK and the f2c `enorm_` do, so that Apple clang no longer computes
+    the four rescaling divisions for every component; solves are 9-32%
+    faster with Apple clang on arm64, unchanged on x86_64, and the results
+    are the same; the new test `tenormfast` checks that
+    [#210](https://github.com/devernay/cminpack/issues/210)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

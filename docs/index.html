@@ -397,6 +397,7 @@ when those options are on.</p>
     <li>Document them in the <a href="lmder_bc.html"><code>lmder_bc(3)</code></a> man page, and the method, its convergence, the tests and a comparison with other solvers in <a href="https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md"><code>docs/box-constraints.md</code></a></li>
     <li>Fix undefined behaviour in the f2c <code>chkder_</code> when the arrays its mode does not use are NULL <a href="https://github.com/devernay/cminpack/issues/212">#212</a>; add an ASan+UBSan CI job</li>
     <li>Fix bugs in the test drivers: they stop at a bad or missing input line <a href="https://github.com/devernay/cminpack/issues/208">#208</a>, and reject problems larger than their arrays <a href="https://github.com/devernay/cminpack/issues/213">#213</a></li>
+    <li>Speed up <code>enorm</code> with Apple clang: test the middle band first, as MINPACK and the f2c <code>enorm_</code> do, so that Apple clang no longer computes the four rescaling divisions for every component; solves are 9-32% faster with Apple clang on arm64, unchanged on x86_64, and the results are the same; the new test <code>tenormfast</code> checks that <a href="https://github.com/devernay/cminpack/issues/210">#210</a></li>
   </ul></li>
   <li>1.3.16 (27/11/2026):
   <ul>

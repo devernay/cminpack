@@ -183,6 +183,18 @@ if (BUILD_EXAMPLES)
     add_test (NAME ${p}tissue76
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue76>)
 
+    # Self-checking test for the branch order of enorm (#210): enorm and
+    # enorm_ must give exactly the result of the previous three-bucket loop,
+    # bit for bit, on random, boundary and special vectors. With USE_BLAS,
+    # enorm is nrm2 and only enorm_ is checked. See tenormfast.c.
+    add_executable (${p}tenormfast tenormfast.c)
+    target_link_libraries (${p}tenormfast ${lib})
+    if (USE_BLAS)
+      target_compile_definitions (${p}tenormfast PRIVATE USE_BLAS)
+    endif ()
+    add_test (NAME ${p}tenormfast
+      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tenormfast>)
+
     # Self-checking regression test for issue #81: a negative value returned by
     # the user function while lmstr computes a Jacobian row must be returned as
     # info (it was reported as 0). See tissue81.c.

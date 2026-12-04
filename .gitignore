@@ -349,12 +349,16 @@ examples/ldtlmdif_
 examples/ldtlmstr1_
 examples/ldtlmstr_
 
-# comparison tool and self-checking tests (issues #37/#77, #76, #204, #74)
+# comparison tool and self-checking tests (issues #37/#77, #76, #210, #204, #74)
 examples/cmpfiles
 examples/tissue76
 examples/stissue76
 examples/ldtissue76
 examples/htissue76
+examples/tenormfast
+examples/stenormfast
+examples/ldtenormfast
+examples/htenormfast
 examples/tlmbcc
 examples/stlmbcc
 examples/ldtlmbcc
