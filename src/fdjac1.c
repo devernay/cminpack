@@ -110,7 +110,6 @@ int __cminpack_func__(fdjac1)(__cminpack_decl_fcn_nn__ void *p, int n, real *x, 
 
 /*     ********** */
     /* Parameter adjustments */
-    --wa2;
     --wa1;
     --fvec;
     --x;
@@ -157,6 +156,10 @@ int __cminpack_func__(fdjac1)(__cminpack_decl_fcn_nn__ void *p, int n, real *x, 
     }
 
 /*        computation of banded approximate jacobian. */
+
+    /* wa2 is not referenced, and may be NULL, if the jacobian is dense:
+       decrementing a null pointer is undefined behaviour (#219) */
+    --wa2;
 
     for (k = 1; k <= msum; ++k) {
 	for (j = k; j <= n; j += msum) {

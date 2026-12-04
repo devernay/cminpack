@@ -1,4 +1,6 @@
-/* Issue #88: ml or mu = INT_MAX (a valid "dense" value) must not overflow. */
+/* Issue #88: ml or mu = INT_MAX (a valid "dense" value) must not overflow.
+   Issue #219: with a dense Jacobian, wa2 is not referenced and may be NULL
+   (the reference calls pass NULL; the ASan+UBSan CI job checks it). */
 #include <stdio.h>
 #include <limits.h>
 #include <cminpack.h>
@@ -31,10 +33,10 @@ static int fdjac1_ok(int f2c, int ml, int mu)
     broyden(N, x, fvec);
     for (i = 0; i < N*N; ++i) d[i] = j[i] = 12345;
     if (f2c) {
-        __minpack_func__(fdjac1)(fcn_, &n, x, fvec, d, &n, &iflag, &m1, &m1, &e, wa1, wa2);
+        __minpack_func__(fdjac1)(fcn_, &n, x, fvec, d, &n, &iflag, &m1, &m1, &e, wa1, NULL);
         __minpack_func__(fdjac1)(fcn_, &n, x, fvec, j, &n, &iflag, &ml, &mu, &e, wa1, wa2);
     } else {
-        __cminpack_func__(fdjac1)(fcn, NULL, N, x, fvec, d, N, m1, m1, 0., wa1, wa2);
+        __cminpack_func__(fdjac1)(fcn, NULL, N, x, fvec, d, N, m1, m1, 0., wa1, NULL);
         __cminpack_func__(fdjac1)(fcn, NULL, N, x, fvec, j, N, ml, mu, 0., wa1, wa2);
     }
     for (i = 0; i < N*N; ++i) ok &= (d[i] == j[i]);
