@@ -90,6 +90,13 @@ int main(int argc, char **argv)
         if (nprob <= 0) {
             break;
         }
+        /* the arrays above accept at most these inputs, and nprob indexes
+           them (#213) */
+        if (nprob > 14 || n < 1 || n > 10) {
+            fprintf(stderr, "error: problem out of range"
+                    " (nprob <= 14, 1 <= n <= 10)\n");
+            exit(1);
+        }
 
         hybipt(n,x1,nprob,1.);
         for(i=0; i<n; ++i) {

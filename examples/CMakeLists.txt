@@ -57,22 +57,39 @@ if (BUILD_EXAMPLES)
       -DINPUT=${CMINPACK_SOURCE_DIR}/examples/testdata/${inputfile}
       -DINTDIR=${CMAKE_CFG_INTDIR}
       -P "${CMINPACK_SOURCE_DIR}/examples/runsmoke.cmake")
-    add_minpack_driver_eoftest(${testname})
+    add_minpack_driver_eoftest(${testname} ${inputfile})
   endmacro()
 
-  # With an empty input (no terminating line of zeros), the driver must exit
-  # with status 1 instead of looping forever. The driver is killed after 5 s.
-  macro(add_minpack_driver_eoftest testname)
+  # Two tests of a driver's input checks, which must exit with status 1 and
+  # the matching message: <driver>_eof, with an empty input (no terminating
+  # line of zeros), instead of looping forever; and <driver>_toolarge (below).
+  # The driver is killed after 5 s.
+  macro(add_minpack_driver_eoftest testname inputfile)
     add_test(NAME ${testname}_eof COMMAND "${CMAKE_COMMAND}"
       -DCMAKE_CROSSCOMPILING_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}
       -DTEST=$<TARGET_FILE:${testname}>
       -DOUTPUT=${CMINPACK_BINARY_DIR}/examples/${testname}_eof.out
       -DINPUT=${CMINPACK_SOURCE_DIR}/examples/testdata/empty.data
       -DEXPECTED_STATUS=1
+      "-DEXPECTED_ERROR=bad or missing input line"
       -DTIMEOUT=5
       -DINTDIR=${CMAKE_CFG_INTDIR}
       -P "${CMINPACK_SOURCE_DIR}/examples/runsmoke.cmake")
     set_tests_properties(${testname}_eof PROPERTIES TIMEOUT 30)
+    # A problem larger than the driver's arrays (n = 41, or 11 for chkdrv)
+    # must also be rejected with exit status 1 (#213); toolarge_<input> has
+    # the input format of <input>.
+    add_test(NAME ${testname}_toolarge COMMAND "${CMAKE_COMMAND}"
+      -DCMAKE_CROSSCOMPILING_EMULATOR=${CMAKE_CROSSCOMPILING_EMULATOR}
+      -DTEST=$<TARGET_FILE:${testname}>
+      -DOUTPUT=${CMINPACK_BINARY_DIR}/examples/${testname}_toolarge.out
+      -DINPUT=${CMINPACK_SOURCE_DIR}/examples/testdata/toolarge_${inputfile}
+      -DEXPECTED_STATUS=1
+      "-DEXPECTED_ERROR=problem out of range"
+      -DTIMEOUT=5
+      -DINTDIR=${CMAKE_CFG_INTDIR}
+      -P "${CMINPACK_SOURCE_DIR}/examples/runsmoke.cmake")
+    set_tests_properties(${testname}_toolarge PROPERTIES TIMEOUT 30)
   endmacro()
 
   # The C++ wrapper tests are only built if a C++ compiler is available,
@@ -340,8 +357,14 @@ if (BUILD_EXAMPLES)
     add_executable (chkdrv_ chkdrv_.c neqipt.c vecfcn.c errjac.c)
     foreach (drv lmddrv_ lmfdrv_ lmsdrv_ hyjdrv_ hybdrv_ chkdrv_)
       target_link_libraries (${drv} cminpack)
-      add_minpack_driver_eoftest (${drv})
     endforeach ()
+    foreach (drv lmddrv_ lmfdrv_ lmsdrv_)
+      add_minpack_driver_eoftest (${drv} ssq.data)
+    endforeach ()
+    foreach (drv hyjdrv_ hybdrv_)
+      add_minpack_driver_eoftest (${drv} neq.data)
+    endforeach ()
+    add_minpack_driver_eoftest (chkdrv_ chkder.data)
 
     # Extra exclusions applied ONLY to BLAS/LAPACK builds. Those use a different
     # numeric path (cblas_dnrm2 in enorm, LAPACK qrfac/qrsolv) that can flip a

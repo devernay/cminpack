@@ -236,7 +236,7 @@ applied only when those options are on.
 History
 ------
 
-* version 1.3.17 (unreleased):
+* version 1.4.0 (unreleased):
   - Add `lmder_bc`, `lmdif_bc`, `lmstr_bc` and their short forms `lmder1_bc`,
     `lmdif1_bc` and `lmstr1_bc`, which minimize the sum of squares with bounds
     `lb <= x <= ub` on the variables; without a finite bound, the results are
@@ -252,6 +252,10 @@ History
     does not use are NULL
     [#212](https://github.com/devernay/cminpack/issues/212); add an
     ASan+UBSan CI job
+  - Fix bugs in the test drivers: they stop at a bad or missing input line
+    [#208](https://github.com/devernay/cminpack/issues/208), and reject
+    problems larger than their arrays
+    [#213](https://github.com/devernay/cminpack/issues/213)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
