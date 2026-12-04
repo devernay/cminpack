@@ -155,20 +155,16 @@ real __cminpack_func__(enorm)(int n, const real *x)
     x1max = 0.;
     x3max = 0.;
     agiant = rgiant / (real)n;
+    /* The middle band is tested first, as in MINPACK (and the f2c enorm_):
+       with the large components tested first, Apple clang turns the branches
+       into conditional selects that compute the four divisions below for
+       every component (#210). A NaN goes to the large components. */
     for (i = 0; i < n; ++i) {
 	xabs = fabs(x[i]);
-        if (xabs >= agiant) {
-/*              sum for large components. */
-            if (xabs > x1max) {
-                /* Computing 2nd power */
-                d1 = x1max / xabs;
-                s1 = 1 + s1 * (d1 * d1);
-                x1max = xabs;
-            } else {
-                /* Computing 2nd power */
-                d1 = xabs / x1max;
-                s1 += d1 * d1;
-            }
+        if (xabs > rdwarf && xabs < agiant) {
+/*           sum for intermediate components. */
+            /* Computing 2nd power */
+            s2 += xabs * xabs;
         } else if (xabs <= rdwarf) {
 /*              sum for small components. */
             if (xabs > x3max) {
@@ -182,9 +178,17 @@ real __cminpack_func__(enorm)(int n, const real *x)
                 s3 += d1 * d1;
             }
 	} else {
-/*           sum for intermediate components. */
-            /* Computing 2nd power */
-            s2 += xabs * xabs;
+/*              sum for large components. */
+            if (xabs > x1max) {
+                /* Computing 2nd power */
+                d1 = x1max / xabs;
+                s1 = 1 + s1 * (d1 * d1);
+                x1max = xabs;
+            } else {
+                /* Computing 2nd power */
+                d1 = xabs / x1max;
+                s1 += d1 * d1;
+            }
         }
     }
 
