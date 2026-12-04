@@ -20,7 +20,10 @@ jobs:
           # Linux aarch64 (FMA contraction; long double is quad precision), all precisions
           - { OS: 'ubuntu-24.04-arm', BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF' }
           # BLAS + LAPACK, pkg-config
-          - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'RelWithDebInfo', CMINPACK_PRECISION: 'd', USE_BLAS: 'ON', USE_LAPACK: 'ON', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF' }
+          - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'RelWithDebInfo', CMINPACK_PRECISION: 'd', USE_BLAS: 'ON', USE_LAPACK: 'ON', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF', C_FLAGS: '-Werror=comment' }
+          # AddressSanitizer + UndefinedBehaviorSanitizer, all precisions: any
+          # finding fails the test (#212)
+          - { NAME: 'ASan+UBSan', BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF', C_FLAGS: '-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer', LD_FLAGS: '-fsanitize=address,undefined' }
     
     env:
       CMINPACK_BUILD_DIR: $RUNNER_TEMP/cminpack-build-shared-libs-${{ matrix.BUILD_SHARED_LIBS }}-build-type-${{ matrix.CMAKE_BUILD_TYPE }}-precision-${{ matrix.CMINPACK_PRECISION }}
@@ -48,7 +51,7 @@ jobs:
         run: "! cmake -DCMINPACK_PRECISION=double -S cminpack -B $RUNNER_TEMP/bad-precision 2> err.txt && grep 'must be one of' err.txt"
       
       - name: Configure cminpack build
-        run: cmake -G "Unix Makefiles" -DBUILD_SHARED_LIBS=${{ matrix.BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMAKE_BUILD_TYPE }} -DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }} -DUSE_BLAS=${{ matrix.USE_BLAS }} -DUSE_LAPACK=${{ matrix.USE_LAPACK }} -DCMAKE_C_FLAGS=${{ matrix.USE_LAPACK == 'ON' && '-Werror=comment' || '' }} -DBUILD_EXAMPLES_FORTRAN=${{ matrix.BUILD_EXAMPLES_FORTRAN }} -DCMAKE_UNITY_BUILD=${{ matrix.CMAKE_UNITY_BUILD || 'OFF' }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
+        run: cmake -G "Unix Makefiles" -DBUILD_SHARED_LIBS=${{ matrix.BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMAKE_BUILD_TYPE }} -DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }} -DUSE_BLAS=${{ matrix.USE_BLAS }} -DUSE_LAPACK=${{ matrix.USE_LAPACK }} -DCMAKE_C_FLAGS="${{ matrix.C_FLAGS }}" -DCMAKE_CXX_FLAGS="${{ matrix.C_FLAGS }}" -DCMAKE_EXE_LINKER_FLAGS="${{ matrix.LD_FLAGS }}" -DCMAKE_SHARED_LINKER_FLAGS="${{ matrix.LD_FLAGS }}" -DBUILD_EXAMPLES_FORTRAN=${{ matrix.BUILD_EXAMPLES_FORTRAN }} -DCMAKE_UNITY_BUILD=${{ matrix.CMAKE_UNITY_BUILD || 'OFF' }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
       
       - name: Check that an empty CMAKE_BUILD_TYPE is accepted
         run: cmake -DCMAKE_BUILD_TYPE= -S cminpack -B $RUNNER_TEMP/empty-build-type
@@ -78,6 +81,15 @@ jobs:
       
       - name: Test cminpack
         run: ctest --test-dir ${{ env.CMINPACK_BUILD_DIR }} --build-config ${{ matrix.CMAKE_BUILD_TYPE }} --no-tests=error --output-on-failure
+        env:
+          UBSAN_OPTIONS: ${{ matrix.LD_FLAGS && 'print_stacktrace=1' || '' }}
+      
+      - name: Print the standard error of the tests
+        if: failure()
+        run: |
+          shopt -s nullglob
+          files=(${{ env.CMINPACK_BUILD_DIR }}/examples/*.err)
+          if [ ${#files[@]} -gt 0 ]; then tail -n +1 "${files[@]}"; fi
       
       - name: Install cminpack
         run: cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMAKE_BUILD_TYPE }}
