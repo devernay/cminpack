@@ -248,6 +248,17 @@ History
   - Document them in the `lmder_bc(3)` man page, and the method, its
     convergence, the tests and a comparison with other solvers in
     `docs/box-constraints.md`
+  - The C solvers stop with `info = 0` when the function value at the
+    starting point, or a Jacobian at any iterate, is not finite (NaN or
+    infinite), instead of iterating on NaN; at a zero residual, they return
+    its usual code. A non-finite value at a later trial point is a failed
+    step, also in `hybrd` and `hybrj`, which no longer let it corrupt their
+    Jacobian update. The bounded solvers no longer freeze a variable whose
+    gradient is not finite on its bound. The checks cost nothing measurable
+    (per-solve time changes of −0.9% to +1.4%, within the timing noise), and
+    on problems whose function values and Jacobians are finite, results are
+    bit-identical
+    [#215](https://github.com/devernay/cminpack/issues/215)
   - Fix undefined behaviour in the f2c `chkder_` when the arrays its mode
     does not use are NULL
     [#212](https://github.com/devernay/cminpack/issues/212); add an

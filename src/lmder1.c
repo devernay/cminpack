@@ -94,7 +94,10 @@ int __cminpack_func__(lmder1)(__cminpack_decl_fcnder_mn__ void *p, int m, int n,
 /*         value of iflag. see description of fcn. otherwise, */
 /*         info is set as follows. */
 
-/*         info = 0  improper input parameters. */
+/*         info = 0  improper input parameters, or (cminpack) a */
+/*                   non-finite function value at the starting */
+/*                   point, or a non-finite jacobian with a */
+/*                   nonzero residual; see cminpack.h. */
 
 /*         info = 1  algorithm estimates that the relative error */
 /*                   in the sum of squares is at most tol. */

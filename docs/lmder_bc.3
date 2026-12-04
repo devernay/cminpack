@@ -144,8 +144,11 @@ is NULL and some bound is finite; then the function is not called.
 .IP \(bu 2
 The function is never evaluated outside the box.
 .IP \(bu 2
-The iterates can be exactly on a bound, so the Jacobian must be finite there
-(for sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0).
+The iterates can be exactly on a bound, so the Jacobian must be finite there:
+a NaN or infinite Jacobian column, also on a bound, stops the solver with
+.I info
+= 0 unless the residual is zero (for sqrt(x[j]) with lb[j] = 0, return a
+large finite derivative at 0).
 With mode = 1, the scaling of x[j] does not grow while x[j] is on a bound,
 and is 1 at the first iteration if x[j] starts on a bound, but a Jacobian
 that is very large near a face can still slow the solver, or stop it at a
