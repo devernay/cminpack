@@ -204,6 +204,19 @@ __cminpack_type_fcnderstr_mn__(void *p, int m, int n, const __cminpack_real__ *x
 /* MINPACK functions: */
 /* the info parameter was removed from most functions: the return */
 /* value of the function is used instead. */
+/* In the solvers (hybrd, hybrj, lmdif, lmder, lmstr, their short forms */
+/* and the _bc versions), info = 0 also means that the function value at */
+/* the starting point, or a Jacobian at any iterate, is not finite (NaN */
+/* or infinite); for lmdif and hybrd, a non-finite Jacobian means a */
+/* non-finite function value at a forward-difference point. At a zero */
+/* residual, a non-finite Jacobian returns the usual code of a zero */
+/* residual instead (info = 4 for lmdif, lmder and lmstr, 1 for hybrd */
+/* and hybrj). A non-finite function value at a later trial point is */
+/* treated as a failed step: the solver shrinks its step towards the last */
+/* finite point, and stops with one of the usual termination codes. This */
+/* C version checks these, unlike FORTRAN MINPACK and the f2c version; the */
+/* checks need IEEE semantics, and are removed by -ffast-math or */
+/* -ffinite-math-only. */
 /* The argument 'p' can be used to store extra function parameters, thus */
 /* avoiding the use of global variables. You can also think of it as a */
 /* 'this' pointer a la C++. */

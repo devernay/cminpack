@@ -363,6 +363,10 @@ examples/tlmbcc
 examples/stlmbcc
 examples/ldtlmbcc
 examples/htlmbcc
+examples/tnonfinite
+examples/stnonfinite
+examples/ldtnonfinite
+examples/htnonfinite
 examples/tcppwrap
 examples/stcppwrap
 examples/ldtcppwrap

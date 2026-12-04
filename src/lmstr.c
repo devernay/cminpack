@@ -161,7 +161,10 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
 /*         value of iflag. see description of fcn. otherwise, */
 /*         info is set as follows. */
 
-/*         info = 0  improper input parameters. */
+/*         info = 0  improper input parameters, or (cminpack) a */
+/*                   non-finite function value at the starting */
+/*                   point, or a non-finite jacobian with a */
+/*                   nonzero residual; see cminpack.h. */
 
 /*         info = 1  both actual and predicted relative reductions */
 /*                   in the sum of squares are at most ftol. */
@@ -253,6 +256,12 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
     }
     fnorm = __cminpack_func__(enorm)(m, fvec);
 
+/*     stop with info = 0 if the function value is not finite (#215). */
+
+    if (!(fnorm - fnorm == 0.)) {
+	goto TERMINATE;
+    }
+
 /*     initialize levenberg-marquardt parameter and iteration counter. */
 
     par = 0.;
@@ -310,6 +319,18 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 }
                 wab[j] = sum;
             }
+
+/*           stop if the gradient is not finite (#215), before */
+/*           lmbc_frozen zeroes a column: as below for the jacobian. */
+
+            for (j = 0; j < n; ++j) {
+                if (!(wab[j] - wab[j] == 0.)) {
+                    if (fnorm == 0.) {
+                        info = 4;
+                    }
+                    goto TERMINATE;
+                }
+            }
             for (j = 0; j < n; ++j) {
                 if (__cminpack_func__(lmbc_frozen)(j, x, lb, ub, wab)) {
                     for (i = 0; i <= j; ++i) {
@@ -329,6 +350,20 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
             }
             ipvt[j] = j+1;
             wa2[j] = __cminpack_func__(enorm)(j+1, &fjac[j * ldfjac + 0]);
+        }
+
+/*        stop if the jacobian is not finite (#215): then one of its */
+/*        column norms is not finite. at a zero residual, return the */
+/*        code of convergence (info = 4, as the gradient test below */
+/*        would); otherwise info = 0. */
+
+        for (j = 0; j < n; ++j) {
+            if (!(wa2[j] - wa2[j] == 0.)) {
+                if (fnorm == 0.) {
+                    info = 4;
+                }
+                goto TERMINATE;
+            }
         }
         if (sing) {
             __cminpack_func__(qrfac)(n, n, fjac, ldfjac, TRUE_, ipvt, n,
@@ -513,7 +548,9 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 } else {
                     temp = p5 * dirder / (dirder + p5 * actred);
                 }
-                if (p1 * fnorm1 >= fnorm || temp < p1) {
+                /* written so that a NaN fnorm1 (#215) shrinks as much */
+                /* as a large one */
+                if (!(p1 * fnorm1 < fnorm) || temp < p1) {
                     temp = p1;
                 }
                 /* Computing MIN */

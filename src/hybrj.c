@@ -150,7 +150,10 @@ int __cminpack_func__(hybcore)(cminpack_hybcore_fcn fcn, cminpack_hybcore_jac ja
 /*         value of iflag. see description of fcn. otherwise, */
 /*         info is set as follows. */
 
-/*         info = 0   improper input parameters. */
+/*         info = 0   improper input parameters, or (cminpack) a */
+/*                    non-finite function value at the starting */
+/*                    point, or a non-finite jacobian with a */
+/*                    nonzero residual; see cminpack.h. */
 
 /*         info = 1   relative error between two consecutive iterates */
 /*                    is at most xtol. */
@@ -250,6 +253,12 @@ int __cminpack_func__(hybcore)(cminpack_hybcore_fcn fcn, cminpack_hybcore_jac ja
     }
     fnorm = __cminpack_func__(enorm)(n, &fvec[1]);
 
+/*     stop with info = 0 if the function value is not finite (#215). */
+
+    if (!(fnorm - fnorm == 0.)) {
+	goto TERMINATE;
+    }
+
 /*     initialize iteration counter and monitors. */
 
     iter = 1;
@@ -277,6 +286,20 @@ int __cminpack_func__(hybcore)(cminpack_hybcore_fcn fcn, cminpack_hybcore_jac ja
 
         __cminpack_func__(qrfac)(n, n, &fjac[fjac_offset], ldfjac, FALSE_, iwa, 1,
               &wa1[1], &wa2[1], &wa3[1]);
+
+/*        stop if the jacobian is not finite (#215): then one of its */
+/*        column norms is not finite. at a zero residual, return the */
+/*        code of convergence (info = 1, as the tests below would); */
+/*        otherwise info = 0. */
+
+        for (j = 1; j <= n; ++j) {
+            if (!(wa2[j] - wa2[j] == 0.)) {
+                if (fnorm == 0.) {
+                    info = 1;
+                }
+                goto TERMINATE;
+            }
+        }
 
 /*        on the first iteration and if mode is 1, scale according */
 /*        to the norms of the columns of the initial jacobian. */
@@ -518,25 +541,29 @@ int __cminpack_func__(hybcore)(cminpack_hybcore_fcn fcn, cminpack_hybcore_jac ja
             }
 
 /*           calculate the rank one modification to the jacobian */
-/*           and update qtf if necessary. */
+/*           and update qtf if necessary. a non-finite function value */
+/*           at the trial point (#215) is a failed step: skip the */
+/*           update, which would make the factorization non-finite. */
 
-            for (j = 1; j <= n; ++j) {
-                sum = 0.;
-                for (i = 1; i <= n; ++i) {
-                    sum += fjac[i + j * fjac_dim1] * wa4[i];
+            if (fnorm1 - fnorm1 == 0.) {
+                for (j = 1; j <= n; ++j) {
+                    sum = 0.;
+                    for (i = 1; i <= n; ++i) {
+                        sum += fjac[i + j * fjac_dim1] * wa4[i];
+                    }
+                    wa2[j] = (sum - wa3[j]) / pnorm;
+                    wa1[j] = diag[j] * (diag[j] * wa1[j] / pnorm);
+                    if (ratio >= p0001) {
+                        qtf[j] = sum;
+                    }
                 }
-                wa2[j] = (sum - wa3[j]) / pnorm;
-                wa1[j] = diag[j] * (diag[j] * wa1[j] / pnorm);
-                if (ratio >= p0001) {
-                    qtf[j] = sum;
-                }
+
+/*              compute the qr factorization of the updated jacobian. */
+
+                __cminpack_func__(r1updt)(n, n, &r[1], lr, &wa1[1], &wa2[1], &wa3[1], &sing);
+                __cminpack_func__(r1mpyq)(n, n, &fjac[fjac_offset], ldfjac, &wa2[1], &wa3[1]);
+                __cminpack_func__(r1mpyq)(1, n, &qtf[1], 1, &wa2[1], &wa3[1]);
             }
-
-/*           compute the qr factorization of the updated jacobian. */
-
-            __cminpack_func__(r1updt)(n, n, &r[1], lr, &wa1[1], &wa2[1], &wa3[1], &sing);
-            __cminpack_func__(r1mpyq)(n, n, &fjac[fjac_offset], ldfjac, &wa2[1], &wa3[1]);
-            __cminpack_func__(r1mpyq)(1, n, &qtf[1], 1, &wa2[1], &wa3[1]);
 
 /*           end of the inner loop. */
 

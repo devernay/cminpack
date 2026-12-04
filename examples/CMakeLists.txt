@@ -168,6 +168,13 @@ if (BUILD_EXAMPLES)
     add_test (NAME ${p}tlmbcc
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmbcc>)
 
+    # Non-finite function and Jacobian values (#215): info = 0 at the start,
+    # a failed step later. See tnonfinite.c.
+    add_executable (${p}tnonfinite tnonfinite.c)
+    target_link_libraries (${p}tnonfinite ${lib})
+    add_test (NAME ${p}tnonfinite
+      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tnonfinite>)
+
     # dpmpar(1) must be the machine precision. See tissue198.c.
     add_executable (${p}tissue198 tissue198.c)
     target_link_libraries (${p}tissue198 ${lib})

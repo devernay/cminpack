@@ -173,7 +173,10 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
 /*         value of iflag. see description of fcn. otherwise, */
 /*         info is set as follows. */
 
-/*         info = 0  improper input parameters. */
+/*         info = 0  improper input parameters, or (cminpack) a */
+/*                   non-finite function value at the starting */
+/*                   point, or a non-finite jacobian with a */
+/*                   nonzero residual; see cminpack.h. */
 
 /*         info = 1  both actual and predicted relative reductions */
 /*                   in the sum of squares are at most ftol. */
@@ -265,6 +268,12 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
     }
     fnorm = __cminpack_func__(enorm)(m, fvec);
 
+/*     stop with info = 0 if the function value is not finite (#215). */
+
+    if (!(fnorm - fnorm == 0.)) {
+	goto TERMINATE;
+    }
+
 /*     initialize levenberg-marquardt parameter and iteration counter. */
 
     par = 0.;
@@ -306,6 +315,18 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
                 }
                 wab[j] = sum;
             }
+
+/*           stop if the gradient is not finite (#215), before */
+/*           lmbc_frozen zeroes a column: as below for the jacobian. */
+
+            for (j = 0; j < n; ++j) {
+                if (!(wab[j] - wab[j] == 0.)) {
+                    if (fnorm == 0.) {
+                        info = 4;
+                    }
+                    goto TERMINATE;
+                }
+            }
             for (j = 0; j < n; ++j) {
                 if (__cminpack_func__(lmbc_frozen)(j, x, lb, ub, wab)) {
                     for (i = 0; i < m; ++i) {
@@ -319,6 +340,20 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
 
         __cminpack_func__(qrfac)(m, n, fjac, ldfjac, TRUE_, ipvt, n,
               wa1, wa2, wa3);
+
+/*        stop if the jacobian is not finite (#215): then one of its */
+/*        column norms is not finite. at a zero residual, return the */
+/*        code of convergence (info = 4, as the gradient test below */
+/*        would); otherwise info = 0. */
+
+        for (j = 0; j < n; ++j) {
+            if (!(wa2[j] - wa2[j] == 0.)) {
+                if (fnorm == 0.) {
+                    info = 4;
+                }
+                goto TERMINATE;
+            }
+        }
 
 /*        on the first iteration and if mode is 1, scale according */
 /*        to the norms of the columns of the initial jacobian. */
@@ -505,7 +540,9 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
                 } else {
                     temp = p5 * dirder / (dirder + p5 * actred);
                 }
-                if (p1 * fnorm1 >= fnorm || temp < p1) {
+                /* written so that a NaN fnorm1 (#215) shrinks as much */
+                /* as a large one */
+                if (!(p1 * fnorm1 < fnorm) || temp < p1) {
                     temp = p1;
                 }
                 /* Computing MIN */
