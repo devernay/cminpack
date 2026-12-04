@@ -267,9 +267,11 @@ History
     pivoting, and in both versions of `fdjac1` when `wa2` is NULL with a dense
     Jacobian [#219](https://github.com/devernay/cminpack/issues/219)
   - Fix bugs in the test drivers: they stop at a bad or missing input line
-    [#208](https://github.com/devernay/cminpack/issues/208), and reject
+    [#208](https://github.com/devernay/cminpack/issues/208), reject
     problems larger than their arrays
-    [#213](https://github.com/devernay/cminpack/issues/213)
+    [#213](https://github.com/devernay/cminpack/issues/213), and `chkdrv`'s
+    summary lists only the problems run
+    [#220](https://github.com/devernay/cminpack/issues/220)
   - Speed up `enorm` with Apple clang: test the middle band first, as
     MINPACK and the f2c `enorm_` do, so that Apple clang no longer computes
     the four rescaling divisions for every component; solves are 9-32%
