@@ -263,6 +263,9 @@ History
     does not use are NULL
     [#212](https://github.com/devernay/cminpack/issues/212); add an
     ASan+UBSan CI job
+  - Fix undefined behaviour in the f2c `qrfac_` when `ipvt` is NULL without
+    pivoting, and in both versions of `fdjac1` when `wa2` is NULL with a dense
+    Jacobian [#219](https://github.com/devernay/cminpack/issues/219)
   - Fix bugs in the test drivers: they stop at a bad or missing input line
     [#208](https://github.com/devernay/cminpack/issues/208), and reject
     problems larger than their arrays

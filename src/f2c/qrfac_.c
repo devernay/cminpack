@@ -113,7 +113,11 @@ void __minpack_func__(qrfac)(const int *m, const int *n, real *a, const int *
     a_dim1 = *lda;
     a_offset = 1 + a_dim1 * 1;
     a -= a_offset;
-    --ipvt;
+    /* ipvt is not referenced, and may be NULL, if pivot is false:
+       decrementing a null pointer is undefined behaviour (#219) */
+    if (*pivot) {
+	--ipvt;
+    }
     (void)lipvt;
 
     /* Function Body */

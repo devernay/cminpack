@@ -113,7 +113,6 @@ void __minpack_func__(fdjac1)(__minpack_decl_fcn_nn__ const int *n, real *x, con
 
 /*     ********** */
     /* Parameter adjustments */
-    --wa2;
     --wa1;
     --fvec;
     --x;
@@ -166,6 +165,10 @@ L30:
 L40:
 
 /*        computation of banded approximate jacobian. */
+
+    /* wa2 is not referenced, and may be NULL, if the jacobian is dense:
+       decrementing a null pointer is undefined behaviour (#219) */
+    --wa2;
 
     i__1 = msum;
     for (k = 1; k <= i__1; ++k) {
