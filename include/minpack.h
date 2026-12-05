@@ -9,8 +9,9 @@
    __cminpack_long_double__ for long double (requires compiler support)
    __cminpack_double__ for double
    __cminpack_float__ for float
-   __cminpack_half__ for half from the OpenEXR library (in this case, you must
-                     compile cminpack with a C++ compiler)
+   __cminpack_half__ for half from Imath or OpenEXR (in this case, you must
+                     compile cminpack and the program using it with a C++
+                     compiler)
 */
 #ifdef __cminpack_double__
 #define __minpack_func__(func) func ## _

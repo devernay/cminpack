@@ -12,8 +12,9 @@
    __cminpack_long_double__ for long double (requires compiler support)
    __cminpack_double__ for double
    __cminpack_float__ for float
-   __cminpack_half__ for half from the OpenEXR library (in this case, you must
-                     compile cminpack with a C++ compiler)
+   __cminpack_half__ for half from Imath or OpenEXR (in this case, you must
+                     compile cminpack and the program using it with a C++
+                     compiler)
 */
 #ifdef __cminpack_long_double__
 #define __cminpack_real__ long double
@@ -28,7 +29,19 @@
 #endif
 
 #ifdef __cminpack_half__
+#ifndef __cplusplus
+#error "__cminpack_half__ requires a C++ compiler (half is a C++ class)"
+#endif
+/* OpenEXR 2 installs OpenEXR/half.h, Imath 3 installs Imath/half.h */
+#if defined(__has_include)
+#if __has_include(<OpenEXR/half.h>)
 #include <OpenEXR/half.h>
+#else
+#include <Imath/half.h>
+#endif
+#else
+#include <OpenEXR/half.h>
+#endif
 #define __cminpack_real__ half
 #endif
 

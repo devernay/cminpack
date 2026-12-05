@@ -310,7 +310,8 @@ static int lmdif_bc_jac(void *data, int m, int n, real *x, real *fvec,
     epsmch = __cminpack_func__(dpmpar)(1);
     eps = sqrt((max(d->d.epsfcn,epsmch)));
     for (i = 0; i < m; ++i) {
-        fvmax = max(fvmax, fabs(fvec[i]));
+        temp = fabs(fvec[i]);
+        fvmax = max(fvmax, temp);
     }
     for (j = 0; j < n; ++j) {
         temp = x[j];
