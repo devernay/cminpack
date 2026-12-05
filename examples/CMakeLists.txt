@@ -121,8 +121,9 @@ if (BUILD_EXAMPLES)
       CMINPACK_C_NO_UNWIND_TABLES)
   endif ()
 
-  # The tests below are defined for each precision built, with the prefix of
-  # the Makefile and of the reference files: tlmdifc, stlmdifc, ldtlmdifc.
+  # The tests below are defined for each library built, with the prefix of
+  # the Makefile and of the reference files: tlmdifc, stlmdifc, ldtlmdifc,
+  # htlmdifc, ltlmdifc.
   find_package (OpenMP COMPONENTS C QUIET)
 
   # The long double references ref/ld*.ref come from the x86 80-bit format
@@ -139,6 +140,17 @@ if (BUILD_EXAMPLES)
       int main (void) { return 0; }" LDBL_MANT_DIG_${digits})
   endforeach ()
 
+  # A test program linked with the library lib. For the half precision
+  # library, the program is compiled as C++, like the library.
+  function (add_cminpack_executable name lib)
+    set (srcs ${ARGN})
+    if (lib STREQUAL cminpackh)
+      CMINPACK_CXX_SOURCES (srcs ${srcs})
+    endif ()
+    add_executable (${name} ${srcs})
+    target_link_libraries (${name} ${lib})
+  endfunction ()
+
   foreach (lib ${cminpack_libs})
     string (REPLACE cminpack "" p ${lib})
     set (ref ${p})
@@ -152,26 +164,42 @@ if (BUILD_EXAMPLES)
 
     foreach (source ${CPGM})
       foreach (test ${source}_ ${source}c)
-        add_executable (${p}${test} ${test}.c)
-        target_link_libraries (${p}${test} ${lib})
+        add_cminpack_executable (${p}${test} ${lib} ${test}.c)
         if (with_ref)
           add_minpack_test(${p}${test} ${ref}${source}c)
         endif ()
       endforeach ()
     endforeach()
 
+    # The box variants, and the IBM driver (both use the ibmdpdrc reference).
+    add_cminpack_executable (${p}tchkderc_box ${lib} tchkderc_box.c)
+    add_cminpack_executable (${p}tlmderc_box ${lib} tlmderc_box.c)
+    add_cminpack_executable (${p}thybrjc_box ${lib} thybrjc_box.c)
+    add_cminpack_executable (${p}ibmdpdrc ${lib} ibmdpdr.c machar.c)
+    add_cminpack_executable (${p}ibmdpdr_ ${lib} ibmdpdr_.c machar.c)
+    foreach (test tchkderc_box tlmderc_box thybrjc_box ibmdpdrc ibmdpdr_)
+      string (REPLACE ibmdpdr_ ibmdpdrc reference ${test})
+      if (with_ref)
+        add_minpack_test (${p}${test} ${ref}${reference})
+      endif ()
+    endforeach ()
+
+    # Half precision skips a few of the tests below, each with its reason.
+    set (half FALSE)
+    if (lib STREQUAL cminpackh)
+      set (half TRUE)
+    endif ()
+
     # lmder and hybrj with a parallel finite-difference Jacobian (OpenMP if
     # available)
-    add_executable (${p}tlmderfd tlmderfd.c)
-    target_link_libraries (${p}tlmderfd ${lib})
-    if (OpenMP_C_FOUND)
+    add_cminpack_executable (${p}tlmderfd ${lib} tlmderfd.c)
+    if (OpenMP_C_FOUND AND NOT half) # h is C++: no OpenMP_C, runs serially
       target_link_libraries (${p}tlmderfd OpenMP::OpenMP_C)
     endif ()
     add_test (NAME ${p}tlmderfd
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmderfd>)
-    add_executable (${p}thybrjfd thybrjfd.c)
-    target_link_libraries (${p}thybrjfd ${lib})
-    if (OpenMP_C_FOUND)
+    add_cminpack_executable (${p}thybrjfd ${lib} thybrjfd.c)
+    if (OpenMP_C_FOUND AND NOT half) # h is C++: no OpenMP_C, runs serially
       target_link_libraries (${p}thybrjfd OpenMP::OpenMP_C)
     endif ()
     add_test (NAME ${p}thybrjfd
@@ -180,31 +208,31 @@ if (BUILD_EXAMPLES)
     # Bounded solvers lmder_bc, lmdif_bc and lmstr_bc (issue #204):
     # self-checking API tests and bound-constrained test problems. See
     # tlmbcc.c.
-    add_executable (${p}tlmbcc tlmbcc.c ssqfcn.c ssqjac.c ssqipt.c vecfcn.c
-      vecjac.c)
-    target_link_libraries (${p}tlmbcc ${lib})
-    add_test (NAME ${p}tlmbcc
-      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmbcc>)
+    if (NOT half) # tlmbcc.c does not compile with the half class
+      add_cminpack_executable (${p}tlmbcc ${lib} tlmbcc.c ssqfcn.c ssqjac.c
+        ssqipt.c vecfcn.c vecjac.c)
+      add_test (NAME ${p}tlmbcc
+        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmbcc>)
+    endif ()
 
     # Non-finite function and Jacobian values (#215): info = 0 at the start,
     # a failed step later. See tnonfinite.c.
-    add_executable (${p}tnonfinite tnonfinite.c)
-    target_link_libraries (${p}tnonfinite ${lib})
+    add_cminpack_executable (${p}tnonfinite ${lib} tnonfinite.c)
     add_test (NAME ${p}tnonfinite
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tnonfinite>)
 
     # dpmpar(1) must be the machine precision. See tissue198.c.
-    add_executable (${p}tissue198 tissue198.c)
-    target_link_libraries (${p}tissue198 ${lib})
-    add_test (NAME ${p}tissue198
-      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue198>)
+    if (NOT half) # its expected dpmpar(1) has no half case (DBL_MANT_DIG)
+      add_cminpack_executable (${p}tissue198 ${lib} tissue198.c)
+      add_test (NAME ${p}tissue198
+        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue198>)
+    endif ()
 
     # Self-checking regression test for issue #76 (non-convergence / NaN in
     # lmpar on a zero-residual problem). It needs no reference file: it exits
     # non-zero if any solver fails to converge, produces NaN/Inf, or runs up to
     # maxfev. See tissue76.c.
-    add_executable (${p}tissue76 tissue76.c)
-    target_link_libraries (${p}tissue76 ${lib})
+    add_cminpack_executable (${p}tissue76 ${lib} tissue76.c)
     add_test (NAME ${p}tissue76
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue76>)
 
@@ -212,9 +240,8 @@ if (BUILD_EXAMPLES)
     # enorm_ must give exactly the result of the previous three-bucket loop,
     # bit for bit, on random, boundary and special vectors. With USE_BLAS,
     # enorm is nrm2 and only enorm_ is checked. See tenormfast.c.
-    add_executable (${p}tenormfast tenormfast.c)
-    target_link_libraries (${p}tenormfast ${lib})
-    if (USE_BLAS)
+    add_cminpack_executable (${p}tenormfast ${lib} tenormfast.c)
+    if (cminpack_use_blas_${lib})
       target_compile_definitions (${p}tenormfast PRIVATE USE_BLAS)
     endif ()
     add_test (NAME ${p}tenormfast
@@ -223,58 +250,65 @@ if (BUILD_EXAMPLES)
     # Self-checking regression test for issue #81: a negative value returned by
     # the user function while lmstr computes a Jacobian row must be returned as
     # info (it was reported as 0). See tissue81.c.
-    add_executable (${p}tissue81 tissue81.c)
-    target_link_libraries (${p}tissue81 ${lib})
+    add_cminpack_executable (${p}tissue81 ${lib} tissue81.c)
     add_test (NAME ${p}tissue81
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue81>)
 
-    add_executable (${p}tissue88 tissue88.c)
-    target_link_libraries (${p}tissue88 ${lib})
-    add_test (NAME ${p}tissue88
-      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue88>)
+    if (NOT half) # tissue88.c does not compile with the half class
+      add_cminpack_executable (${p}tissue88 ${lib} tissue88.c)
+      add_test (NAME ${p}tissue88
+        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue88>)
+    endif ()
 
-    add_executable (${p}tissue87 tissue87.c)
-    target_link_libraries (${p}tissue87 ${lib})
+    add_cminpack_executable (${p}tissue87 ${lib} tissue87.c)
     add_test (NAME ${p}tissue87
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue87>)
 
     # Issue #84: qrfac must not read past the end of a when m < n.
-    add_executable (${p}tissue84 tissue84.c)
-    target_link_libraries (${p}tissue84 ${lib})
+    add_cminpack_executable (${p}tissue84 ${lib} tissue84.c)
     add_test (NAME ${p}tissue84
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue84>)
 
     # Issue #85: qrfac with pivot=0 must allow wa to coincide with rdiag.
-    add_executable (${p}tissue85 tissue85.c)
-    target_link_libraries (${p}tissue85 ${lib})
+    add_cminpack_executable (${p}tissue85 ${lib} tissue85.c)
     add_test (NAME ${p}tissue85
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue85>)
 
     # The low-level routines must be exported from a Windows DLL (issue #91).
-    add_executable (${p}tlowlevel tlowlevel.c)
-    target_link_libraries (${p}tlowlevel ${lib})
+    add_cminpack_executable (${p}tlowlevel ${lib} tlowlevel.c)
     add_test (NAME ${p}tlowlevel
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlowlevel>)
 
-    add_executable (${p}tissue89 tissue89.c)
-    target_link_libraries (${p}tissue89 ${lib})
+    add_cminpack_executable (${p}tissue89 ${lib} tissue89.c)
     add_test (NAME ${p}tissue89
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue89>)
 
     if (CMAKE_CXX_COMPILER)
       # C++ wrapper test (issue #74): accept lambdas/functors/std::function.
-      add_executable (${p}tcppwrap tcppwrap.cpp)
-      target_link_libraries (${p}tcppwrap ${lib})
-      add_test (NAME ${p}tcppwrap
-        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tcppwrap>)
+      if (NOT half) # its tolerances assume at least float precision
+        add_executable (${p}tcppwrap tcppwrap.cpp)
+        target_link_libraries (${p}tcppwrap ${lib})
+        add_test (NAME ${p}tcppwrap
+          COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tcppwrap>)
+      endif ()
 
       # Issue #94: link this test with a copy of cminpack built without unwind
       # tables, so that an exception unwinding through C calls std::terminate.
-      get_target_property (_srcs ${lib} SOURCES)
-      list (TRANSFORM _srcs PREPEND ${CMINPACK_SOURCE_DIR}/)
+      get_target_property (_lib_srcs ${lib} SOURCES)
+      set (_srcs) # relative to the top source directory, except for h
+      foreach (_src ${_lib_srcs})
+        if (NOT IS_ABSOLUTE ${_src})
+          set (_src ${CMINPACK_SOURCE_DIR}/${_src})
+        endif ()
+        list (APPEND _srcs ${_src})
+      endforeach ()
       add_library (${p}cminpack_nounwind STATIC EXCLUDE_FROM_ALL ${_srcs})
       target_include_directories (${p}cminpack_nounwind PUBLIC
         ${CMINPACK_SOURCE_DIR}/include PRIVATE ${CMINPACK_SOURCE_DIR}/src)
+      if (half)
+        target_include_directories (${p}cminpack_nounwind PUBLIC
+          ${HALF_INCLUDE_DIR})
+      endif ()
       target_compile_definitions (${p}cminpack_nounwind PUBLIC CMINPACK_NO_DLL
         $<TARGET_PROPERTY:${lib},INTERFACE_COMPILE_DEFINITIONS>)
       target_link_libraries (${p}cminpack_nounwind PUBLIC
@@ -289,36 +323,29 @@ if (BUILD_EXAMPLES)
         COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tcppwrap_except>)
     endif ()
 
-    add_executable (${p}lmddrvc lmddrv.c ssqipt.c ssqfcn.c ssqjac.c)
-    add_executable (${p}lmfdrvc lmfdrv.c ssqipt.c ssqfcn.c)
-    add_executable (${p}lmsdrvc lmsdrv.c ssqipt.c ssqfcn.c ssqjac.c)
-    add_executable (${p}hyjdrvc hyjdrv.c neqipt.c vecfcn.c vecjac.c)
-    add_executable (${p}hybdrvc hybdrv.c neqipt.c vecfcn.c)
-    add_executable (${p}chkdrvc chkdrv.c neqipt.c vecfcn.c errjac.c)
-    foreach (drv lmddrvc lmfdrvc lmsdrvc hyjdrvc hybdrvc chkdrvc)
-      target_link_libraries (${p}${drv} ${lib})
-    endforeach ()
-    add_minpack_driver_smoketest (${p}lmddrvc ssq.data)
-    add_minpack_driver_smoketest (${p}lmfdrvc ssq.data)
-    add_minpack_driver_smoketest (${p}lmsdrvc ssq.data)
-    add_minpack_driver_smoketest (${p}hyjdrvc neq.data)
-    add_minpack_driver_smoketest (${p}hybdrvc neq.data)
-    add_minpack_driver_smoketest (${p}chkdrvc chkder.data)
+    add_cminpack_executable (${p}lmddrvc ${lib} lmddrv.c ssqipt.c ssqfcn.c ssqjac.c)
+    add_cminpack_executable (${p}lmfdrvc ${lib} lmfdrv.c ssqipt.c ssqfcn.c)
+    add_cminpack_executable (${p}lmsdrvc ${lib} lmsdrv.c ssqipt.c ssqfcn.c ssqjac.c)
+    add_cminpack_executable (${p}hyjdrvc ${lib} hyjdrv.c neqipt.c vecfcn.c vecjac.c)
+    add_cminpack_executable (${p}hybdrvc ${lib} hybdrv.c neqipt.c vecfcn.c)
+    add_cminpack_executable (${p}chkdrvc ${lib} chkdrv.c neqipt.c vecfcn.c errjac.c)
+    if (half) # the driver problems overflow half (NaN): input checks only
+      foreach (drv lmddrvc lmfdrvc lmsdrvc)
+        add_minpack_driver_eoftest (${p}${drv} ssq.data)
+      endforeach ()
+      foreach (drv hyjdrvc hybdrvc)
+        add_minpack_driver_eoftest (${p}${drv} neq.data)
+      endforeach ()
+      add_minpack_driver_eoftest (${p}chkdrvc chkder.data)
+    else ()
+      add_minpack_driver_smoketest (${p}lmddrvc ssq.data)
+      add_minpack_driver_smoketest (${p}lmfdrvc ssq.data)
+      add_minpack_driver_smoketest (${p}lmsdrvc ssq.data)
+      add_minpack_driver_smoketest (${p}hyjdrvc neq.data)
+      add_minpack_driver_smoketest (${p}hybdrvc neq.data)
+      add_minpack_driver_smoketest (${p}chkdrvc chkder.data)
+    endif ()
     add_chkdrv_subsettest (${p}chkdrvc)
-
-    # The box variants, and the IBM driver (both use the ibmdpdrc reference).
-    add_executable (${p}tchkderc_box tchkderc_box.c)
-    add_executable (${p}tlmderc_box tlmderc_box.c)
-    add_executable (${p}thybrjc_box thybrjc_box.c)
-    add_executable (${p}ibmdpdrc ibmdpdr.c machar.c)
-    add_executable (${p}ibmdpdr_ ibmdpdr_.c machar.c)
-    foreach (test tchkderc_box tlmderc_box thybrjc_box ibmdpdrc ibmdpdr_)
-      target_link_libraries (${p}${test} ${lib})
-      string (REPLACE ibmdpdr_ ibmdpdrc reference ${test})
-      if (with_ref)
-        add_minpack_test (${p}${test} ${ref}${reference})
-      endif ()
-    endforeach ()
   endforeach ()
 
   # built from the enorm sources: cminpackld is not built everywhere

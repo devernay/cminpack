@@ -14,8 +14,14 @@ CMake is the standard build system:
 
     cmake -B build && cmake --build build
 
-and `ctest --test-dir build` runs the tests. See the project home page for
-build options (precision variants, BLAS/LAPACK, shared libraries). A plain
+and `ctest --test-dir build` runs the tests. `CMINPACK_PRECISION` selects the
+libraries built, as a list of variants: `s` (float, `cminpacks`), `d` (double,
+`cminpack`), `ld` (long double, `cminpackld`), `h` (half, `cminpackh`, compiled
+as C++ with the `half` type of Imath or OpenEXR 2), `l` (double with BLAS
+and LAPACK, `cminpackl`), or `all` (the default: `s`, `d`, and `ld` where long
+double is wider than double), e.g. `cmake -B build "-DCMINPACK_PRECISION=s;d;ld;l"`.
+`USE_BLAS` and `USE_LAPACK` make the plain libraries use BLAS and LAPACK. See
+the project home page for the other build options (shared libraries...). A plain
 `Makefile` is also provided for backward compatibility: type `make` to compile
 and `make install` to install in /usr/local, or modify the Makefile to suit
 your needs.
@@ -288,6 +294,12 @@ History
     `tlmderfd`, `thybrjfd`, `tcppwrap_except` and the `tcppwrap_const`
     compile checks
     [#228](https://github.com/devernay/cminpack/issues/228)
+  - CMake can build, install and test every library variant of the Makefile:
+    `CMINPACK_PRECISION` is a list among `s`, `d`, `ld`, `h` (half, with
+    Imath) and `l` (double with BLAS and LAPACK); `cminpack.h` also finds
+    Imath's `half.h`, and stops with an error if `__cminpack_half__` is
+    compiled as C; the half build of `lmdif_bc` is fixed
+    [#234](https://github.com/devernay/cminpack/issues/234)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

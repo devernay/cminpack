@@ -36,3 +36,31 @@ macro(DISSECT_VERSION)
         CMINPACK_CANDIDATE_VERSION ${CMINPACK_VERSION})
 endmacro(DISSECT_VERSION)
 
+
+# Set out_var to C++ files that each include one of the C sources given
+# (relative to the current source directory; other files are kept as they
+# are), to compile them as C++ (the half precision library and its
+# tests) while the other targets compile the same sources as C.
+function(CMINPACK_CXX_SOURCES out_var)
+    set(cxx_srcs)
+    foreach(src ${ARGN})
+        if(src MATCHES "\\.c$")
+            get_filename_component(src_abs "${src}" ABSOLUTE)
+            string(REPLACE "/" "_" cxx_name "${src}")
+            string(REGEX REPLACE "\\.c$" ".cpp" cxx_name "${cxx_name}")
+            set(cxx_src "${CMAKE_CURRENT_BINARY_DIR}/cxx/${cxx_name}")
+            set(content "#include \"${src_abs}\"\n")
+            set(old "")
+            if(EXISTS "${cxx_src}")
+                file(READ "${cxx_src}" old)
+            endif()
+            if(NOT old STREQUAL content)
+                file(WRITE "${cxx_src}" "${content}")
+            endif()
+            list(APPEND cxx_srcs "${cxx_src}")
+        else()
+            list(APPEND cxx_srcs "${src}")
+        endif()
+    endforeach()
+    set(${out_var} ${cxx_srcs} PARENT_SCOPE)
+endfunction()
