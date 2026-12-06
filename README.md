@@ -282,8 +282,9 @@ History
   - Speed up `enorm` with Apple clang: test the middle band first, as
     MINPACK and the f2c `enorm_` do, so that Apple clang no longer computes
     the four rescaling divisions for every component; solves are 9-32%
-    faster with Apple clang on arm64, unchanged on x86_64, and the results
-    are the same; the new test `tenormfast` checks that
+    faster with Apple clang on arm64, unchanged on x86_64, and the norms
+    are those of the previous order, up to FMA contraction; the new test
+    `tenormfast` checks that
     [#210](https://github.com/devernay/cminpack/issues/210)
   - Fix `make checklapack` on macOS: link the tests with the Accelerate
     framework, as the top-level Makefile already does, and add the missing
@@ -309,6 +310,12 @@ History
     the self-checks that CMake skips for half, so the others build and run; CI
     runs `make check` and `make checklapack` on Ubuntu and macOS
     [#229](https://github.com/devernay/cminpack/issues/229)
+  - `tenormfast` compares the norms within their error bound, (2n + 5) eps
+    for n components, instead of bit for bit, and exactly only where no
+    rounding can differ, so that it passes when the compiler fuses
+    multiply-adds differently in the two versions of `enorm` and in the test
+    (gcc 16 on arm64)
+    [#235](https://github.com/devernay/cminpack/issues/235)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

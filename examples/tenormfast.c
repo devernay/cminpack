@@ -11,17 +11,31 @@
  * many vectors: random vectors in the middle band, a few large n, vectors at
  * rdwarf and rgiant/n +-3 ulps, the whole exponent range including
  * subnormals, zeros, +-Inf and NaN, also combined with large and small
- * components. Results are compared bit for bit (value and sign of zero); NaN
- * results are compared by class. The exit status is non-zero on any
- * difference.
+ * components, and vectors of only small or only large components, which
+ * rescale their sum many times.
+ *
+ * The three functions do the same operations in the same order, but a
+ * compiler may fuse a multiply-add in one and not in another (FMA
+ * contraction, #235), so the norms are compared within tol(n) (below), a
+ * relative difference of (2n + 5) eps, from the error bound of the
+ * three-bucket algorithm. They are compared exactly (value and sign of
+ * zero; NaN by class) where no rounding can differ: zero and non-finite
+ * norms, n = 1 (the norm is |x[0]|), and the "exact" family, built so that
+ * no multiply-add rounds. The exact family checks the boundary tests and
+ * the summation order (bucket boundaries, reassociation, partial sums); the
+ * other families check that the error stays within its bound. The program
+ * prints, per family, the largest
+ * difference seen in units of eps*|norm| (one such unit is 1 to 2 ulps), and
+ * exits with a non-zero status on any failure.
  *
  * With USE_BLAS, enorm is the BLAS nrm2, so only enorm_ is compared.
  *
  * With excess precision (FLT_EVAL_METHOD says that expressions of type real
- * are evaluated in a wider type, as with x87 floating point), where values are
- * rounded to their type depends on the code shape, so a bit-for-bit
- * comparison is not meaningful: the differences are printed and the exit
- * status is 0. Half precision is not tested (the program exits with 0).
+ * are evaluated in a wider type, as with x87 floating point), a sum kept in a
+ * wider register skips roundings, and values may be compared before they
+ * are rounded to real, so the exact comparisons do not hold: the failures
+ * are printed and the exit status is 0. Half precision is not tested (the
+ * program exits with 0).
  *
  * Usage: tenormfast [scale]   (scale multiplies the number of vectors,
  * default 2)
@@ -81,6 +95,15 @@ int main(void)
 #define MIN_EXP DBL_MIN_EXP
 #define MAX_EXP DBL_MAX_EXP
 #define HUGEVAL HUGE_VAL
+#endif
+
+/* 1 if the norm of a 1-vector is |x[0]| exactly: sqrt(x*x) rounds to |x| in
+   IEEE formats, but not always in IBM double-double (long double on
+   ppc64le), where the three functions still agree exactly */
+#if defined(__cminpack_long_double__) && LDBL_MANT_DIG == 106
+#define N1_IS_ABS 0
+#else
+#define N1_IS_ABS 1
 #endif
 
 /* 1 if expressions of type real are evaluated in a wider type */
@@ -196,12 +219,86 @@ static real step(real v, int k)
     return v;
 }
 
-/* families of vectors, with their counts of vectors and differences */
-enum { MIDDLE, EXPONENTS, MIXED, SPECIAL, BOUNDARY, EDGE, LARGE, NFAMILY };
+/* random mantissa in [1, 2) with MANT_DIG/2 bits, random sign: the product
+   of two such numbers is exact */
+static real halfmant(void)
+{
+    const int bits = MANT_DIG / 2 - 1; /* after the leading 1 */
+    return sgn((real)1 + LDEXP((real)(rnd() >> (64 - bits)), -bits));
+}
+
+/* families of vectors, with their counts of vectors and failures, and the
+   largest difference seen */
+enum { MIDDLE, EXPONENTS, MIXED, SPECIAL, BOUNDARY, EDGE, EXACT, RESCALE,
+       LARGE, NFAMILY };
 static const char *const family_name[NFAMILY] = {
-    "middle", "exponents", "mixed", "special", "boundary", "edge", "large"
+    "middle", "exponents", "mixed", "special", "boundary", "edge", "exact",
+    "rescale", "large"
 };
 static long nvec[NFAMILY], nfail[NFAMILY];
+static double maxdiff[NFAMILY];
+
+/* Tolerance on the relative difference of two norms of n-vectors, in units
+   of eps (the difference between 1 and the next real; u = eps/2 is the unit
+   roundoff).
+
+   ref_enorm, enorm and enorm_ do the same operations in the same order, but
+   a compiler may fuse a*b + c into a multiply-add in one of them and not in
+   another, which skips the rounding of a*b. That changes the roundings that
+   follow, and when the components are nearly equal (the edge family), the
+   sums of the two functions can round the other way at every addition in a
+   binade: the difference then grows with n (with gcc 16 on arm64, 3.15 eps
+   for n = 65 in long double), so no constant tolerance is safe.
+
+   The three functions take the same branches and compute the same
+   d1 = x1max/xabs or xabs/x1max (x3max for the small components): a
+   quotient of two components, correctly rounded and never fused, also in
+   ref_enorm, which is built with the flags of the test. Compare each
+   function with exact arithmetic on those same d1, to first order, with
+   |fl(a op b) - a op b| <= u |a op b|:
+   - the middle sum rounds a term at most n times (x*x, then at most n-1
+     additions);
+   - the scaled sums of the small and large components round a term at most
+     3 times per later component (d1*d1, s1*(d1*d1) and 1 + ... when the
+     later component is a new maximum, else the addition of d1*d1), and a new
+     term twice (d1*d1 and s1 + ...): at most 3n roundings;
+   - combining the sums adds at most 5 roundings, so the argument of the
+     square root has a relative error of at most (3n + 5)u;
+   - the square root halves it, then rounds, and the scaling by x1max or
+     x3max rounds: (1.5n + 4.5)u per function.
+   (Underflows only add absolute errors far below these, and reldiff
+   measures subnormal norms in units of the smallest subnormal.) Two
+   functions thus differ by at most (1.5n + 4.5) eps; tol(n) = 2n + 5 leaves
+   a margin for the second-order terms.
+
+   Two cases are outside this bound: -ffast-math or -freciprocal-math, which
+   may divide by an approximate reciprocal, so that d1 differs between the
+   functions (no build in this repository uses them); and excess precision
+   (x87), where d1 can stay in a wider register, which is informational
+   (see the header comment).
+
+   gcc 16 on arm64, which contracts enorm and enorm_ but not ref_enorm when
+   the test is built without optimization, gives at most 1.3 eps (double),
+   1.8 eps (float) and 3.15 eps (long double) here (#235). Moving rdwarf or
+   rgiant/n to the wrong bucket (the mutations of #221) changes the norm by
+   at most 8.5 eps, below tol(n), except rdwarf in the large bucket, which
+   can overflow: the exact family catches all three. */
+static double tol(int n)
+{
+    return 2.0 * n + 5;
+}
+
+/* the relative difference of a and r in units of eps; for a subnormal r, the
+   unit is the smallest subnormal */
+static double reldiff(real a, real r)
+{
+    real scale = FABS(r);
+    const real tiny = LDEXP((real)1, MIN_EXP - 1); /* smallest normal */
+    if (scale < tiny) {
+        scale = tiny;
+    }
+    return (double)(FABS(a - r) / (scale * LDEXP((real)1, 1 - MANT_DIG)));
+}
 
 static int same(real a, real b)
 {
@@ -209,6 +306,21 @@ static int same(real a, real b)
         return isnan(a) && isnan(b);
     }
     return a == b && !signbit(a) == !signbit(b);
+}
+
+/* 1 if the norm a of an n-vector agrees with the reference r: exactly if
+   exact, or if r is zero or not finite, else within tol(n) */
+static int agree(int family, int n, int exact, real a, real r)
+{
+    double d;
+    if (r == 0 || !isfinite(r) || !isfinite(a)) {
+        return same(a, r);
+    }
+    d = reldiff(a, r);
+    if (d > maxdiff[family]) {
+        maxdiff[family] = d;
+    }
+    return exact ? same(a, r) : d <= tol(n);
 }
 
 static void check(int family, int n, const real *x)
@@ -220,12 +332,18 @@ static void check(int family, int n, const real *x)
     real c = r; /* enorm is the BLAS nrm2 */
 #endif
     real f = __minpack_func__(enorm)(&n, x);
+    /* for n = 1 no rounding can differ, and the norm is |x[0]| (see
+       N1_IS_ABS) */
+    const int exact = (n == 1 || family == EXACT);
     ++nvec[family];
-    if (!same(r, c) || !same(r, f)) {
+    if (!agree(family, n, exact, c, r) || !agree(family, n, exact, f, r) ||
+        (N1_IS_ABS && n == 1 && !same(r, FABS(x[0])))) {
         if (++nfail[family] <= 3) {
-            printf("FAIL %s n=%d: three-bucket %.21Lg, enorm %.21Lg, enorm_ %.21Lg\n",
-                   family_name[family], n, (long double)r, (long double)c,
-                   (long double)f);
+            printf("FAIL %s n=%d: three-bucket %.21Lg, "
+                   "enorm %.21Lg (%.2f eps), enorm_ %.21Lg (%.2f eps)\n",
+                   family_name[family], n,
+                   (long double)r, (long double)c, reldiff(c, r),
+                   (long double)f, reldiff(f, r));
         }
     }
 }
@@ -246,6 +364,12 @@ int main(int argc, char **argv)
     int scale = argc > 1 ? atoi(argv[1]) : 2;
     int n, i, j, k, rep, b, f;
     long ntot = 0, nftot = 0;
+    double dmax = 0;
+#ifdef USE_BLAS
+    const char *const blas_note = ", enorm_ only: enorm is the BLAS nrm2";
+#else
+    const char *const blas_note = "";
+#endif
     /* exponents of the middle band (rdwarf < |x| < rgiant/n for n <= 100) */
     const int edwarf = log2i(RDWARF) + 1;
     const int egiant = log2i(RGIANT / (real)NMAX) - 1;
@@ -351,8 +475,10 @@ int main(int argc, char **argv)
                 check(BOUNDARY, n, x);
             }
             /* components just inside the middle band (1 to 3 ulps), and one
-               at rdwarf or rgiant/n +-3 ulps: its bucket changes the
-               rounding, so a wrong boundary test shows */
+               at rdwarf or rgiant/n +-3 ulps: nearly equal components,
+               where the roundings of two functions can differ at every
+               addition. A wrong boundary test changes these norms by less
+               than tol(n): only the exact family catches it */
             for (rep = 0; rep < 20 * scale; ++rep) {
                 const int at_dwarf = rep & 1;
                 for (i = 0; i < n; ++i) {
@@ -362,6 +488,46 @@ int main(int argc, char **argv)
                 x[irand(0, n - 1)] = sgn(step(at_dwarf ? RDWARF : agiant, k));
                 check(EDGE, n, x);
             }
+        }
+    }
+    /* exact family: a component at rdwarf or rgiant/n +-1 ulp, first, and
+       n-1 middle-band components with MANT_DIG/2-bit mantissas next to that
+       boundary. Their squares are exact, so fusing s2 += xabs*xabs changes
+       nothing; the boundary component is either in the middle band, where
+       s2 is still 0, or alone in its bucket, where s1 or s3 is 1 exactly;
+       the norm is then computed by x1max*sqrt(s1 + s2/x1max/x1max),
+       sqrt(s2*(1 + 0)) or sqrt(x3max*(s2/x3max + x3max*1)), where no product
+       rounds. So no rounding can differ, and the norms are compared exactly:
+       this is what shows rdwarf moved to the middle band. */
+    for (b = 1; b < (int)(sizeof bsizes / sizeof bsizes[0]); ++b) {
+        const real agiant = RGIANT / (real)bsizes[b];
+        n = bsizes[b];
+        for (k = -1; k <= 1; ++k) {
+            for (rep = 0; rep < 40 * scale; ++rep) {
+                const int at_dwarf = rep & 1;
+                x[0] = sgn(step(at_dwarf ? RDWARF : agiant, k));
+                for (i = 1; i < n; ++i) {
+                    x[i] = LDEXP(halfmant(), at_dwarf
+                                 ? log2i(RDWARF) + irand(1, 3)
+                                 : log2i(agiant) - irand(1, 3));
+                }
+                check(EXACT, n, x);
+            }
+        }
+    }
+    /* rescale family: n components all <= rdwarf, or all >= rgiant/n, over
+       four binades in random order, so that each new maximum rescales the
+       sum s3 or s1 */
+    for (b = 1; b < (int)(sizeof bsizes / sizeof bsizes[0]); ++b) {
+        const real agiant = RGIANT / (real)bsizes[b];
+        n = bsizes[b];
+        for (rep = 0; rep < 40 * scale; ++rep) {
+            const int at_dwarf = rep & 1;
+            for (i = 0; i < n; ++i) {
+                x[i] = LDEXP(mant(), at_dwarf ? log2i(RDWARF) - irand(1, 4)
+                                              : log2i(agiant) + irand(1, 4));
+            }
+            check(RESCALE, n, x);
         }
     }
     /* a few large n */
@@ -380,20 +546,20 @@ int main(int argc, char **argv)
         }
     }
     for (f = 0; f < NFAMILY; ++f) {
-        printf("%-10s %7ld vectors, %5ld differences\n", family_name[f],
-               nvec[f], nfail[f]);
+        printf("%-10s %7ld vectors, %5ld failures, max difference %.2f eps\n",
+               family_name[f], nvec[f], nfail[f], maxdiff[f]);
         ntot += nvec[f];
         nftot += nfail[f];
+        if (maxdiff[f] > dmax) {
+            dmax = maxdiff[f];
+        }
     }
-#ifdef USE_BLAS
-    printf("%ld vectors, %ld differences (enorm_ only: enorm is the BLAS nrm2)\n",
-           ntot, nftot);
-#else
-    printf("%ld vectors, %ld differences\n", ntot, nftot);
-#endif
+    printf("%ld vectors, %ld failures, max difference %.2f eps (tolerance "
+           "(2n + 5) eps, exact where no rounding can differ)%s\n", ntot,
+           nftot, dmax, blas_note);
 #if EXCESS_PRECISION
     printf("expressions are evaluated with excess precision (FLT_EVAL_METHOD "
-           "%d): the differences are not errors\n", (int)FLT_EVAL_METHOD);
+           "%d): the failures are not errors\n", (int)FLT_EVAL_METHOD);
     return 0;
 #else
     return nftot != 0;

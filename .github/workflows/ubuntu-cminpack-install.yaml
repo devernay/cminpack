@@ -95,15 +95,12 @@ jobs:
         run: |
           sudo apt-get install -y liblapack-dev libopenblas-dev
           cd cminpack
-          # the tests are built with the library's -O3, as CMake does: gcc 15
-          # contracts the -O3 library and -O0 tests into FMAs differently, and
-          # tenormfast's bit-exact reference then differs by one ulp (#235)
-          # TODO: drop this override once #244 merges (tenormfast tolerance)
-          CFLAGS="-O3 -g -Wall -Wextra"
-          make check CFLAGS="$CFLAGS"
+          # the documented default: tests at -O0, library at -O3 (tenormfast
+          # tolerates the FMA contraction differences between them, #235)
+          make check
           # OpenBLAS, as in the CMake jobs: with the reference BLAS (-lblas),
           # ltlmbcc fails on MGH problem 2, n=5, m=50, x1 <= mid (#249)
-          make checklapack CFLAGS="$CFLAGS" LDADD_L="-llapack -lopenblas"
+          make checklapack LDADD_L="-llapack -lopenblas"
           make veryclean
           git status --short --ignored
           test -z "$(git status --short --ignored)"
