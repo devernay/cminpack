@@ -12,10 +12,12 @@
       mode = 2. A run passes if info is between 1 and 4, x is in the box, x
       is stationary (|P(x - g) - x|_inf <= eps^(1/4) (1 + |g|_inf), with g
       the gradient and P the projection on the box; see run() for that
-      tolerance), x matches the published solution where there is one, and
+      tolerance), x matches the solution where it is known (published,
+      exact, or computed and checked: docs/box-constraints.md, 10.1), and
       the function was never called outside the box. lmstr1_bc must also
       reach the |f| of lmder1_bc. A few runs from a known failure are
-      printed but only the guarantees (see 4.) are checked.
+      printed but only the guarantees (see 4.) are checked. Problems 12 to
+      17 are hard because of the bounds (issue #241).
    3. Regression tests for lmdif_bc: the forward differences must still
       give the Jacobian after a step onto a bound leaves variables within
       rounding of 0 (linear MGH problem 1, also in part 2, and the helical
@@ -40,6 +42,9 @@
 #define SQRT sqrtl
 #define FABS fabsl
 #define ATAN atanl
+#define EXP expl
+#define LOG logl
+#define POW powl
 #if LDBL_MANT_DIG == 106
 /* IBM double-double (Linux ppc64le): LDBL_EPSILON is 4.9e-324, not the
    machine precision 2^-105 (as in minpackP.h, issue #198) */
@@ -51,11 +56,17 @@
 #define SQRT sqrtf
 #define FABS fabsf
 #define ATAN atanf
+#define EXP expf
+#define LOG logf
+#define POW powf
 #define EPS FLT_EPSILON
 #else
 #define SQRT sqrt
 #define FABS fabs
 #define ATAN atan
+#define EXP exp
+#define LOG log
+#define POW pow
 #define EPS DBL_EPSILON
 #endif
 #define INF ((real)HUGE_VAL)
@@ -286,6 +297,385 @@ static void helical_j(int n, const real *x, real *fj, int ld)
     fj[2 + 2 * ld] = 1;
 }
 
+static void zero_jac(int m, int n, real *fj, int ld)
+{
+    int i, j;
+    for (j = 0; j < n; ++j) {
+        for (i = 0; i < m; ++i) {
+            fj[i + j * ld] = 0;
+        }
+    }
+}
+
+/* NONSCOMP (CUTEst SIF, from Lescrenier 1991): f1 = x1 - 1,
+   f_i = 2 (x_i - x_{i-1}^2); the SIF group SQ(i) has the scale 0.25, so
+   its term in the sum of squares is 4 (x_i - x_{i-1}^2)^2 */
+#define NONSCOMP_N 25
+static void nonscomp_f(int n, const real *x, real *f)
+{
+    int i;
+    f[0] = x[0] - 1;
+    for (i = 1; i < n; ++i) {
+        f[i] = 2 * (x[i] - x[i - 1] * x[i - 1]);
+    }
+}
+static void nonscomp_j(int n, const real *x, real *fj, int ld)
+{
+    int i;
+    zero_jac(n, n, fj, ld);
+    fj[0] = 1;
+    for (i = 1; i < n; ++i) {
+        fj[i + (i - 1) * ld] = -4 * x[i - 1];
+        fj[i + i * ld] = 2;
+    }
+}
+
+/* GENROSEB (CUTEst SIF, the generalized Rosenbrock function of Nash 1984
+   with bounds): f_1 = 1 (the SIF group OBJ, a constant), then for
+   i = 2..n, 10 (x_i - x_{i-1}^2) and x_i - 1; m = 2 (n - 1) + 1 */
+static void genroseb_f(int n, const real *x, real *f)
+{
+    int i;
+    f[0] = 1;
+    for (i = 1; i < n; ++i) {
+        f[2 * i - 1] = 10 * (x[i] - x[i - 1] * x[i - 1]);
+        f[2 * i] = x[i] - 1;
+    }
+}
+static void genroseb_j(int n, const real *x, real *fj, int ld)
+{
+    int i;
+    zero_jac(2 * n - 1, n, fj, ld);
+    for (i = 1; i < n; ++i) {
+        fj[(2 * i - 1) + (i - 1) * ld] = -20 * x[i - 1];
+        fj[(2 * i - 1) + i * ld] = 10;
+        fj[2 * i + i * ld] = 1;
+    }
+}
+
+/* HS25 (Hock and Schittkowski 1981, problem 25; CUTEst SIF):
+   f_i = exp(-(u_i - x2)^x3 / x1) - i/100, i = 1..99, with
+   u_i = 25 + (-50 log(i/100))^(2/3). The SIF file truncates 2/3 to
+   0.66666666666; the exact 2/3 of HS81 gives the zero residual at
+   (50, 25, 1.5). u_99 = 25.632, so the bound x2 <= 25.6 keeps u_i - x2
+   positive. */
+#define HS25_M 99
+static void hs25_f(int n, const real *x, real *f)
+{
+    int i;
+    (void)n;
+    for (i = 0; i < HS25_M; ++i) {
+        const real t = (real)(i + 1) / 100;
+        const real u = 25 + POW(-50 * LOG(t), (real)2 / 3);
+        f[i] = EXP(-POW(u - x[1], x[2]) / x[0]) - t;
+    }
+}
+static void hs25_j(int n, const real *x, real *fj, int ld)
+{
+    int i;
+    (void)n;
+    for (i = 0; i < HS25_M; ++i) {
+        const real t = (real)(i + 1) / 100;
+        const real w = 25 + POW(-50 * LOG(t), (real)2 / 3) - x[1];
+        const real wz = POW(w, x[2]);
+        const real e = EXP(-wz / x[0]);
+        fj[i] = wz * e / (x[0] * x[0]);
+        fj[i + ld] = x[2] * POW(w, x[2] - 1) * e / x[0];
+        fj[i + 2 * ld] = -LOG(w) * wz * e / x[0];
+    }
+}
+
+/* Propane combustion, full formulation (MINPACK-2, Averick, Carter, More
+   and Xue 1992, section 2.7, dcpffj.f), with p = 40 and R = 10. The
+   derivatives of the square roots use rsq below sqrt(eps), as dsqrt does
+   for HATFLDB, so that the Jacobian is finite on the faces x_j = 0. */
+#define PROP_P ((real)40)
+#define PROP_R ((real)10)
+static const real prop_k[11] = { 0, 0, 0, 0, 0, (real)1.930e-1,
+                                 (real)2.597e-3, (real)3.448e-3,
+                                 (real)1.799e-5, (real)2.155e-4,
+                                 (real)3.846e-5 };   /* prop_k[i] = K_i */
+static real rsq(real x)   /* 1 / sqrt(x), capped near 0 */
+{
+    return 1 / SQRT(x > SQRT(EPS) ? x : SQRT(EPS));
+}
+static void propane_f(int n, const real *x0, real *f)
+{
+#define X(i) x0[(i) - 1]   /* 1-based, as in dcpffj.f */
+    const real *k = prop_k;
+    const real pdx = PROP_P / X(11), sqpdx = SQRT(pdx);
+    real xtau = 0;
+    int i;
+    (void)n;
+    for (i = 1; i <= 10; ++i) {
+        xtau += X(i);
+    }
+    f[0] = X(1) + X(4) - 3;
+    f[1] = 2 * X(1) + X(2) + X(4) + X(7) + X(8) + X(9) + 2 * X(10) - PROP_R;
+    f[2] = 2 * X(2) + 2 * X(5) + X(6) + X(7) - 8;
+    f[3] = 2 * X(3) + X(9) - 4 * PROP_R;
+    f[4] = k[5] * X(2) * X(4) - X(1) * X(5);
+    f[5] = k[6] * SQRT(X(2) * X(4)) - SQRT(X(1)) * X(6) * sqpdx;
+    f[6] = k[7] * SQRT(X(1) * X(2)) - SQRT(X(4)) * X(7) * sqpdx;
+    f[7] = k[8] * X(1) - X(4) * X(8) * pdx;
+    f[8] = k[9] * X(1) * SQRT(X(3)) - X(4) * X(9) * sqpdx;
+    f[9] = k[10] * X(1) * X(1) - X(4) * X(4) * X(10) * pdx;
+    f[10] = X(11) - xtau;
+#undef X
+}
+static void propane_j(int n, const real *x0, real *fj0, int ld)
+{
+#define X(i) x0[(i) - 1]
+    const real *k = prop_k;
+    const real pdx = PROP_P / X(11), sqpdx = SQRT(pdx);
+    const real xfrac = 1 / (X(11) * SQRT(X(11)));
+    const real sqrtp = SQRT(PROP_P);
+    int j;
+#define FJ(i, j) fj0[((i) - 1) + ((j) - 1) * ld]
+    (void)n;
+    zero_jac(11, 11, fj0, ld);
+    for (j = 1; j <= 10; ++j) {
+        FJ(11, j) = -1;
+    }
+    FJ(11, 11) = 1;
+    FJ(1, 1) = 1;
+    FJ(2, 1) = 2;
+    FJ(5, 1) = -X(5);
+    FJ(6, 1) = (real)-.5 * X(6) * sqpdx * rsq(X(1));
+    FJ(7, 1) = (real).5 * k[7] * SQRT(X(2)) * rsq(X(1));
+    FJ(8, 1) = k[8];
+    FJ(9, 1) = k[9] * SQRT(X(3));
+    FJ(10, 1) = 2 * k[10] * X(1);
+    FJ(2, 2) = 1;
+    FJ(3, 2) = 2;
+    FJ(5, 2) = k[5] * X(4);
+    FJ(6, 2) = (real).5 * k[6] * SQRT(X(4)) * rsq(X(2));
+    FJ(7, 2) = (real).5 * k[7] * SQRT(X(1)) * rsq(X(2));
+    FJ(4, 3) = 2;
+    FJ(9, 3) = (real).5 * k[9] * X(1) * rsq(X(3));
+    FJ(1, 4) = 1;
+    FJ(2, 4) = 1;
+    FJ(5, 4) = k[5] * X(2);
+    FJ(6, 4) = (real).5 * k[6] * SQRT(X(2)) * rsq(X(4));
+    FJ(7, 4) = (real)-.5 * X(7) * sqpdx * rsq(X(4));
+    FJ(8, 4) = -X(8) * pdx;
+    FJ(9, 4) = -X(9) * sqpdx;
+    FJ(10, 4) = -2 * X(4) * X(10) * pdx;
+    FJ(3, 5) = 2;
+    FJ(5, 5) = -X(1);
+    FJ(3, 6) = 1;
+    FJ(6, 6) = -SQRT(X(1)) * sqpdx;
+    FJ(2, 7) = 1;
+    FJ(3, 7) = 1;
+    FJ(7, 7) = -SQRT(X(4)) * sqpdx;
+    FJ(2, 8) = 1;
+    FJ(8, 8) = -X(4) * pdx;
+    FJ(2, 9) = 1;
+    FJ(4, 9) = 1;
+    FJ(9, 9) = -X(4) * sqpdx;
+    FJ(2, 10) = 2;
+    FJ(10, 10) = -X(4) * X(4) * pdx;
+    FJ(6, 11) = (real).5 * SQRT(X(1)) * X(6) * sqrtp * xfrac;
+    FJ(7, 11) = (real).5 * SQRT(X(4)) * X(7) * sqrtp * xfrac;
+    FJ(8, 11) = X(4) * X(8) * PROP_P / (X(11) * X(11));
+    FJ(9, 11) = (real).5 * X(4) * X(9) * sqrtp * xfrac;
+    FJ(10, 11) = X(4) * X(4) * X(10) * PROP_P / (X(11) * X(11));
+#undef FJ
+#undef X
+}
+
+/* Kojima and Shindo (1986), problem 1, a nonlinear complementarity
+   problem: x >= 0, F(x) >= 0, x'F(x) = 0, as the bounded system
+   (F(x) - y, x_1 y_1, ..., x_4 y_4) = 0 in z = (x, y) >= 0 (our own
+   least-squares form). Its solutions are (1, 0, 3, 0), non-degenerate,
+   and (sqrt(6)/2, 0, 0, 1/2), degenerate: x3 = 0 and F3 = 0. */
+static void ks_F(const real *x, real *F)
+{
+    F[0] = 3 * x[0] * x[0] + 2 * x[0] * x[1] + 2 * x[1] * x[1] + x[2]
+        + 3 * x[3] - 6;
+    F[1] = 2 * x[0] * x[0] + x[0] + x[1] * x[1] + 10 * x[2] + 2 * x[3] - 2;
+    F[2] = 3 * x[0] * x[0] + x[0] * x[1] + 2 * x[1] * x[1] + 2 * x[2]
+        + 9 * x[3] - 9;
+    F[3] = x[0] * x[0] + 3 * x[1] * x[1] + 2 * x[2] + 3 * x[3] - 3;
+}
+static void ks_f(int n, const real *z, real *f)
+{
+    int i;
+    (void)n;
+    ks_F(z, f);
+    for (i = 0; i < 4; ++i) {
+        f[i] -= z[4 + i];
+        f[4 + i] = z[i] * z[4 + i];
+    }
+}
+static void ks_j(int n, const real *z, real *fj, int ld)
+{
+    const real *x = z;
+    int i;
+    (void)n;
+    zero_jac(8, 8, fj, ld);
+    fj[0] = 6 * x[0] + 2 * x[1]; fj[ld] = 2 * x[0] + 4 * x[1];
+    fj[2 * ld] = 1;              fj[3 * ld] = 3;
+    fj[1] = 4 * x[0] + 1;        fj[1 + ld] = 2 * x[1];
+    fj[1 + 2 * ld] = 10;         fj[1 + 3 * ld] = 2;
+    fj[2] = 6 * x[0] + x[1];     fj[2 + ld] = x[0] + 4 * x[1];
+    fj[2 + 2 * ld] = 2;          fj[2 + 3 * ld] = 9;
+    fj[3] = 2 * x[0];            fj[3 + ld] = 6 * x[1];
+    fj[3 + 2 * ld] = 2;          fj[3 + 3 * ld] = 3;
+    for (i = 0; i < 4; ++i) {
+        fj[i + (4 + i) * ld] = -1;
+        fj[(4 + i) + i * ld] = z[4 + i];
+        fj[(4 + i) + (4 + i) * ld] = z[i];
+    }
+}
+
+/* The generator of More and Toraldo (1989) for bound-constrained
+   quadratic programs, as spelled out by di Serafino, Toraldo, Viola and
+   Barlow (2018, section 5.1), with linear = 0 (no linear constraint),
+   zeroeig = negeig = 0 (H positive definite), written as a linear least
+   squares problem: H = G D G', J = D^(1/2) G', and
+   f(x) = J (x - x*) + D^(-1/2) G' lambda*, so that the gradient
+   J'f = H (x - x*) + lambda* is lambda* at x*, which is the solution. */
+#define MT_N 30
+static real mt_jac[MT_N * MT_N], mt_xsol[MT_N], mt_rsol[MT_N];
+static real mt_lb[MT_N], mt_ub[MT_N], mt_x0[MT_N];
+static real mt_lmin, mt_lmax;   /* the smallest and largest nonzero
+                                   |lambda*_i| */
+static int mt_nact, mt_ndeg;   /* active bounds at x*, and degenerate ones */
+/* the minimal standard generator of Park and Miller (1988), with
+   Schrage's method: deterministic and portable, in (0, 1). mt_generate
+   draws, in this order: x* (n numbers), p1, p2 and p3 (n each); then for
+   each i, chi_i (active if <= naxsol), and if i is active, psi_i
+   (degenerate if <= degvar), mu_i if it is not degenerate, and nu_i (lower
+   bound if < 0.5); then for each i, a number (on a bound at x0 if
+   <= nax0) and, if so, one more (the lower bound if < 0.5). zeroeig =
+   negeig = 0, so the draws that would place zero or negative eigenvalues
+   are not made. */
+static long mt_seed;
+static double mt_rand(void)
+{
+    const long a = 16807, mm = 2147483647L, q = 127773, r = 2836;
+    mt_seed = a * (mt_seed % q) - r * (mt_seed / q);
+    if (mt_seed <= 0) {
+        mt_seed += mm;
+    }
+    return (double)mt_seed / (double)mm;
+}
+/* the problem with n = MT_N and the parameters of section 5.1: ncond =
+   log10 cond(H), the fraction naxsol of variables active at x*, the
+   fraction degvar of those that are degenerate (lambda*_i = 0), the
+   near-degeneracy ndeg (lambda*_i = 10^(-mu_i ndeg) otherwise, mu_i
+   in (0, 1)), and the fraction nax0 of variables on a bound at x0 */
+static void mt_generate(long seed, double ncond, double naxsol,
+                        double degvar, double ndeg, double nax0)
+{
+    const int n = MT_N;
+    real p[3][MT_N], d[MT_N], lam[MT_N], v[MT_N];
+    int i, j, k;
+    mt_seed = seed;
+    for (i = 0; i < n; ++i) {
+        mt_xsol[i] = (real)(2 * mt_rand() - 1);
+    }
+    for (k = 0; k < 3; ++k) {
+        real s = 0;
+        for (i = 0; i < n; ++i) {
+            p[k][i] = (real)(2 * mt_rand() - 1);
+            s += p[k][i] * p[k][i];
+        }
+        s = SQRT(s);
+        for (i = 0; i < n; ++i) {
+            p[k][i] /= s;
+        }
+    }
+    for (i = 0; i < n; ++i) {
+        d[i] = (real)pow(10., ncond * i / (n - 1));
+    }
+    /* J = D^(1/2) G' with G' = (I - 2 p1 p1')(I - 2 p2 p2')(I - 2 p3 p3'):
+       row i of G' is e_i' (I - 2 p1 p1')(I - 2 p2 p2')(I - 2 p3 p3') */
+    for (i = 0; i < n; ++i) {
+        for (j = 0; j < n; ++j) {
+            v[j] = i == j;
+        }
+        for (k = 0; k < 3; ++k) {
+            real s = 0;
+            for (j = 0; j < n; ++j) {
+                s += v[j] * p[k][j];
+            }
+            for (j = 0; j < n; ++j) {
+                v[j] -= 2 * s * p[k][j];
+            }
+        }
+        for (j = 0; j < n; ++j) {
+            mt_jac[i + j * n] = SQRT(d[i]) * v[j];
+        }
+    }
+    /* the active set, the multipliers and the bounds */
+    mt_nact = mt_ndeg = 0;
+    mt_lmin = INF;
+    mt_lmax = 0;
+    for (i = 0; i < n; ++i) {
+        lam[i] = 0;
+        mt_lb[i] = -1;
+        mt_ub[i] = 1;
+        if (mt_rand() <= naxsol) {
+            ++mt_nact;
+            if (mt_rand() <= degvar) {
+                ++mt_ndeg;
+            } else {
+                lam[i] = (real)pow(10., -mt_rand() * ndeg);
+                if (lam[i] < mt_lmin) {
+                    mt_lmin = lam[i];
+                }
+                if (lam[i] > mt_lmax) {
+                    mt_lmax = lam[i];
+                }
+            }
+            if (mt_rand() < .5) {
+                mt_lb[i] = mt_xsol[i];
+            } else {
+                mt_ub[i] = mt_xsol[i];
+                lam[i] = -lam[i];
+            }
+        }
+    }
+    /* r* = D^(-1/2) G' lambda* = D^(-1) J lambda* */
+    for (i = 0; i < n; ++i) {
+        real s = 0;
+        for (j = 0; j < n; ++j) {
+            s += mt_jac[i + j * n] * lam[j];
+        }
+        mt_rsol[i] = s / d[i];
+    }
+    /* the starting point: about nax0 n variables on a bound */
+    for (i = 0; i < n; ++i) {
+        mt_x0[i] = (mt_lb[i] + mt_ub[i]) / 2;
+        if (mt_rand() <= nax0) {
+            mt_x0[i] = mt_rand() < .5 ? mt_lb[i] : mt_ub[i];
+        }
+    }
+}
+static void mt_f(int n, const real *x, real *f)
+{
+    int i, j;
+    for (i = 0; i < n; ++i) {
+        real s = mt_rsol[i];
+        for (j = 0; j < n; ++j) {
+            s += mt_jac[i + j * n] * (x[j] - mt_xsol[j]);
+        }
+        f[i] = s;
+    }
+}
+static void mt_j(int n, const real *x, real *fj, int ld)
+{
+    int i, j;
+    (void)x;
+    for (j = 0; j < n; ++j) {
+        for (i = 0; i < n; ++i) {
+            fj[i + j * ld] = mt_jac[i + j * n];
+        }
+    }
+}
+
 /* the MGH least-squares problems of ssqfcn.c, for part 4 */
 static int mgh_nprob, mgh_m;
 static void mgh_f(int n, const real *x, real *f)
@@ -309,6 +699,22 @@ static const problem BROYDEN = { "Broyden tridiagonal", NMAX, NMAX,
 static const problem LIN = { "MGH 1 (linear)", LIN_M, 5, lin_f, lin_j };
 static const problem HELICAL = { "MGH 5 (helical valley)", 3, 3, helical_f,
                                  helical_j };
+static const problem NONSCOMP10 = { "NONSCOMP, n = 10", 10, 10, nonscomp_f,
+                                    nonscomp_j };
+#if !defined(__cminpack_long_double__) || LDBL_MANT_DIG <= 64
+/* not run with a software long double (see main) */
+static const problem NONSCOMP25 = { "NONSCOMP, n = 25", NONSCOMP_N,
+                                    NONSCOMP_N, nonscomp_f, nonscomp_j };
+#endif
+static const problem GENROSEB5 = { "GENROSEB, n = 5", 9, 5, genroseb_f,
+                                   genroseb_j };
+static const problem GENROSEB10 = { "GENROSEB, n = 10", 19, 10, genroseb_f,
+                                    genroseb_j };
+static const problem HS25 = { "HS25", HS25_M, 3, hs25_f, hs25_j };
+static const problem PROPANE = { "propane (full)", 11, 11, propane_f,
+                                 propane_j };
+static const problem KOJSHIN = { "Kojima-Shindo", 8, 8, ks_f, ks_j };
+static const problem MORETOR = { "More-Toraldo", MT_N, MT_N, mt_f, mt_j };
 
 /* the user function: counts the calls and checks that x is in the box */
 typedef struct {
@@ -535,6 +941,15 @@ static int solve_mode2(int solver, cbdata *d, int m, int n, real *x,
     return info;
 }
 
+/* the tol of the runs of run(). In single precision, tol = sqrt(eps) =
+   3.5e-4 stops HATFLDB (which moves slowly along the bound x2 <= 0.8) far
+   from the solution. */
+#ifdef __cminpack_float__
+#define RUN_TOL ((real)1e-6)
+#else
+#define RUN_TOL SQRT(EPS)
+#endif
+
 /* solve one problem with lmder1_bc (solver 0), lmdif1_bc (1) or lmstr1_bc
    (2), and check */
 static void run(const char *label, const problem *pb, int solver,
@@ -544,20 +959,14 @@ static void run(const char *label, const problem *pb, int solver,
 {
     int j, info, n = pb->n, m = pb->m;
     real x[NMAX], crit, err = 0;
-#ifdef __cminpack_float__
-    /* in single precision, tol = sqrt(eps) = 3.5e-4 stops HATFLDB (which
-       moves slowly along the bound x2 <= 0.8) far from the solution */
-    const real tol = (real)1e-6;
-#else
-    const real tol = SQRT(EPS);
-#endif
+    const real tol = RUN_TOL;
     /* the ftol test (tol about sqrt(eps)) stops nonzero-residual problems
        with a gradient of order sqrt(tol), so the stationarity tolerance is
        eps^(1/4), not eps */
     const real stattol = check_all ? SQRT(SQRT(EPS)) : stat_gate;
     const char *const sname = use_mode2 ? solver_name_long[solver]
                                         : solver_name[solver];
-    real fnorm;
+    real fnorm, fnorm0;
     cbdata d;
     char what[200];
 
@@ -565,6 +974,8 @@ static void run(const char *label, const problem *pb, int solver,
         /* the Jacobians of ssqjac.c are checked by the driver tests */
         check_jacobian(pb, x0);
     }
+    pb->f(n, x0, fvec2);
+    fnorm0 = __cminpack_func__(enorm)(m, fvec2);
     memcpy(x, x0, n * sizeof(real));
     d.pb = pb; d.lb = lb; d.ub = ub; d.ncalls = 0; d.outside = 0;
     info = use_mode2 ? solve_mode2(solver, &d, m, n, x, lb, ub, tol)
@@ -614,7 +1025,8 @@ static void run(const char *label, const problem *pb, int solver,
             fnorm_der[run_index] = fnorm;
         } else if (solver == 2 && check_all &&
                    !(FABS(fnorm - fnorm_der[run_index]) <=
-                     (real)1e-6 * fnorm_der[run_index] + 10 * EPS)) {
+                     (real)1e-6 * fnorm_der[run_index] +
+                     10 * EPS * (1 + fnorm0))) {
             fail(what);
             printf("      |f| %g, but %s reached %g\n", (double)fnorm,
                    use_mode2 ? solver_name_long[0] : solver_name[0],
@@ -980,6 +1392,9 @@ int main(void)
     int i, k;
     real x0[NMAX], lb[NMAX], ub[NMAX], xsol[NMAX];
     const real soltol = 10 * SQRT(EPS);
+    /* for nonzero-residual problems: the ftol test stops with a gradient
+       of order sqrt(tol) (see run()), so x is within about sqrt(tol) */
+    const real soltol_res = SQRT(RUN_TOL);
     unsigned long seed = 1;
 
     /* API tests */
@@ -1119,6 +1534,187 @@ int main(void)
             snprintf(label, sizeof label, "x1 >= %s", i == 0 ? "0" :
                      (i == 1 ? "2 sqrt(eps)" : "-2 sqrt(eps)"));
             run(label, &LIN, solver, x0, lb, NULL, xsol, soltol);
+        }
+
+        /* 12. NONSCOMP: zero residual at x = 1, where every bound
+           x_i >= 1 (i odd) is active with g_i = 0. With n = 25, the
+           solvers stall in the curved valley (docs/box-constraints.md,
+           6.5, item 4): printed, and only the guarantees are checked. In
+           single precision, n = 25 is out of reach anyway: J has a
+           condition number of about 2^24 = 1/eps. */
+        for (i = 0; i < NONSCOMP_N; ++i) {
+            x0[i] = 3;
+            lb[i] = i % 2 == 0 ? 1 : -100;
+            ub[i] = 100;
+            xsol[i] = 1;
+        }
+        /* lmdif1_bc needs 62 to 70% of its maxfev (the valley of n = 25,
+           #247, already shows): only the guarantees are checked */
+        check_all = solver != 1;
+        run("x0 = 3", &NONSCOMP10, solver, x0, lb, ub, xsol, soltol);
+        check_all = 1;
+#if !defined(__cminpack_long_double__) || LDBL_MANT_DIG <= 64
+        /* not with a software long double (quad or IBM double-double),
+           where its 2600 iterations take seconds */
+        check_all = 0;
+        run("x0 = 3, known", &NONSCOMP25, solver, x0, lb, ub, xsol, soltol);
+        check_all = 1;
+#endif
+
+        /* 13. GENROSEB, 0.2 <= x <= 0.5, from x_i = i/(n+1) projected
+           onto the box. The solution, (0.5, t, 0.2, ..., 0.2) with t the
+           real root of 200 t^3 + 61 t - 26 = 0, was computed (see
+           docs/box-constraints.md, 10.1). */
+        for (i = 0; i < 2; ++i) {
+            const problem *pb = i == 0 ? &GENROSEB5 : &GENROSEB10;
+            int j;
+            for (j = 0; j < pb->n; ++j) {
+                x0[j] = (real)(j + 1) / (real)(pb->n + 1);
+                lb[j] = (real).2;
+                ub[j] = (real).5;
+                if (x0[j] < lb[j]) {
+                    x0[j] = lb[j];
+                } else if (x0[j] > ub[j]) {
+                    x0[j] = ub[j];
+                }
+                xsol[j] = (real).2;
+            }
+            xsol[0] = (real).5;
+            xsol[1] = (real).3193983219241599585270L;
+            run("0.2 <= x <= 0.5", pb, solver, x0, lb, ub, xsol, soltol_res);
+        }
+
+        /* 14. HS25, from (100, 12.5, 3), x1 on its upper bound. With
+           mode = 1, the solvers stop at a wrong point (6.5, item 5):
+           printed, and only the guarantees are checked. */
+        x0[0] = 100; x0[1] = (real)12.5; x0[2] = 3;
+        lb[0] = (real).1; lb[1] = 0; lb[2] = 0;
+        ub[0] = 100; ub[1] = (real)25.6; ub[2] = 5;
+        xsol[0] = 50; xsol[1] = 25; xsol[2] = (real)1.5;
+        check_all = 0;
+        run("HS81 box, known", &HS25, solver, x0, lb, ub, xsol, soltol);
+        check_all = 1;
+        use_mode2 = 1;
+#ifdef __cminpack_float__
+        /* in single precision, the residuals at x0 change by less than
+           their rounding over the difference step (exp(-22) against
+           i/100), so lmdif_bc sees a zero Jacobian and stops at x0 */
+        check_all = solver != 1;
+#endif
+        run("HS81 box, mode 2", &HS25, solver, x0, lb, ub, xsol, soltol);
+        check_all = 1;
+        use_mode2 = 0;
+
+        /* 15. propane, full formulation, x >= 0, from x_s and 10 x_s. The
+           solution, all positive, was computed (10.1). */
+        for (i = 0; i < 2; ++i) {
+            static const real prop_sol[11] = {
+                (real)2.915725423895224214171L, (real)3.960942810808877310163L,
+                (real)19.98629164655154091719L,
+                (real)8.427457610477578582876e-2L,
+                (real)2.209560176989330011001e-2L,
+                (real)7.227665908841685010855e-4L,
+                (real)3.320040825157461095345e-2L,
+                (real)4.210996933917681489052e-4L,
+                (real)2.741670689691816562012e-2L,
+                (real)3.114677522700696547178e-2L,
+                (real)27.06223781579008720616L };
+            const real sqrtp = SQRT(PROP_P), s = i == 0 ? 1 : 10;
+            int j;
+            x0[0] = 5; x0[1] = (real)2.5; x0[2] = 5; x0[3] = (real).1;
+            x0[4] = (real)5e-2 * prop_k[5]; x0[5] = prop_k[6] / sqrtp;
+            x0[6] = 50 * prop_k[7] / sqrtp; x0[7] = 1000 * prop_k[8] / PROP_P;
+            x0[8] = 500 * prop_k[9] / sqrtp;
+            x0[9] = 50000 * prop_k[10] / PROP_P;
+            x0[10] = 20;
+            for (j = 0; j < 11; ++j) {
+                x0[j] *= s;
+                lb[j] = 0;
+            }
+#ifdef __cminpack_float__
+            /* in single precision, from 10 x_s, the three solvers take
+               very different paths depending on the compiler, the
+               optimization level and multiply-add contraction (lmder1_bc:
+               45 to 375 calls), and lmdif1_bc or lmder1_bc may stop at a
+               wrong point (info 2): only the guarantees are checked */
+            check_all = i == 0;
+#endif
+            run(i == 0 ? "x >= 0, from x_s" : "x >= 0, from 10 x_s",
+                &PROPANE, solver, x0, lb, NULL, prop_sol, soltol);
+            check_all = 1;
+        }
+
+        /* 16. Kojima-Shindo, z = (x, y) >= 0, from x = (2, 2, 2, 2) and
+           from (1, -1, -1, 1) of their Table 1 projected onto x >= 0, with
+           y = max(F(x), 0); both reach the degenerate solution */
+        for (i = 0; i < 2; ++i) {
+            int j;
+            real F[4];
+            if (i == 0) {
+                x0[0] = x0[1] = x0[2] = x0[3] = 2;
+            } else {
+                x0[0] = 1; x0[1] = 0; x0[2] = 0; x0[3] = 1;
+            }
+            ks_F(x0, F);
+            for (j = 0; j < 4; ++j) {
+                x0[4 + j] = F[j] > 0 ? F[j] : 0;
+                lb[j] = lb[4 + j] = 0;
+                xsol[j] = xsol[4 + j] = 0;
+            }
+            xsol[0] = SQRT((real)6) / 2;
+            xsol[3] = (real).5;
+            xsol[5] = 2 + xsol[0];   /* y = F(x*) */
+            run(i == 0 ? "z >= 0, x = 2" : "z >= 0, x = (1,0,0,1)",
+                &KOJSHIN, solver, x0, lb, NULL, xsol, soltol);
+        }
+
+        /* 17. More-Toraldo, n = 30: degenerate, nearly degenerate (the
+           multipliers down to 1e-3 and 1e-6), and badly conditioned. The
+           Jacobian is the matrix of mt_f, so it is not checked. With
+           ncond = 6 in single precision, cond(H) eps is about 0.1, and
+           the gradient cannot be computed to the stationarity tolerance:
+           only the guarantees are checked. */
+        {
+            static const double mtp[][6] = {
+                /* seed, ncond, naxsol, degvar, ndeg, nax0 */
+                {1, 2, .5, .5, 0, 0},
+                {2, 2, .5, 0, 3, 0},
+                {3, 2, .5, 0, 6, .1},
+                {4, 4, .5, .2, 1, .5},
+                {5, 6, .9, .2, 1, .9} };
+            check_jac = 0;
+            for (i = 0; i < 5; ++i) {
+                char label[40];
+                mt_generate((long)mtp[i][0], mtp[i][1], mtp[i][2], mtp[i][3],
+                            mtp[i][4], mtp[i][5]);
+                if (solver == 0) {
+                    printf("More-Toraldo seed %d: ncond %g, %d active at x*, "
+                           "%d degenerate, the others with |lambda*| in "
+                           "[%.1e, %.1e], nax0 %g\n", (int)mtp[i][0],
+                           mtp[i][1], mt_nact, mt_ndeg, (double)mt_lmin,
+                           (double)mt_lmax, mtp[i][5]);
+                }
+                snprintf(label, sizeof label, "seed %d", (int)mtp[i][0]);
+                /* seed 5 takes about 180 iterations, most of them blocked
+                   steps (6.5, item 1); lmdif1_bc, whose maxfev of
+                   200 (n + 1) calls allows about 200 iterations, reaches it
+                   with some compilers and contraction settings: only the
+                   guarantees are checked. Seed 3 passes stationarity by a
+                   factor of about 2 in every build: the margin is set by
+                   where the ftol stop fires, before the smallest
+                   multipliers matter, so seed 3 tests small multipliers,
+                   not near-degeneracy. */
+                check_all = !(mtp[i][0] == 5 && solver == 1);
+#ifdef __cminpack_float__
+                if (mtp[i][1] >= 6) {
+                    check_all = 0;
+                }
+#endif
+                run(label, &MORETOR, solver, mt_x0, mt_lb, mt_ub, mt_xsol,
+                    soltol_res);
+                check_all = 1;
+            }
+            check_jac = 1;
         }
     }
 

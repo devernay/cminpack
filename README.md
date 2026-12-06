@@ -316,6 +316,18 @@ History
     multiply-adds differently in the two versions of `enorm` and in the test
     (gcc 16 on arm64)
     [#235](https://github.com/devernay/cminpack/issues/235)
+  - `tlmbcc` runs six problems that are hard because of the bounds
+    [#241](https://github.com/devernay/cminpack/issues/241): NONSCOMP and
+    GENROSEB (CUTEst), HS25, the full propane combustion of MINPACK-2,
+    Kojima and Shindo's complementarity problem as a bounded system, and
+    the Moré-Toraldo generator as linear least squares, with degenerate and
+    nearly degenerate solutions; the solutions that the sources do not give
+    were computed and checked independently. The study describes them, and
+    corrects its descriptions of HATFLDB, HATFLDC and the combustion
+    problem. Two weaknesses found are printed, not gated: NONSCOMP with
+    n = 25 stalls [#247](https://github.com/devernay/cminpack/issues/247),
+    and HS25 with `mode` 1 stops at a wrong point
+    [#246](https://github.com/devernay/cminpack/issues/246)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
