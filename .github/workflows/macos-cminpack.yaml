@@ -30,3 +30,15 @@ jobs:
           cmake -DCMAKE_C_COMPILER=$CC -DUSE_BLAS=ON -DUSE_LAPACK=ON "-DCMAKE_C_FLAGS=-Wall -Werror" -S . -B $RUNNER_TEMP/build-gcc
           cmake --build $RUNNER_TEMP/build-gcc -j4
           ctest --test-dir $RUNNER_TEMP/build-gcc -j4 --no-tests=error --output-on-failure
+
+      # the Makefile route (#229), with Apple clang and the Homebrew gfortran;
+      # long double is double on arm64 and its reference files are x86 80-bit,
+      # so the long double tests are informational, as in make check
+      - name: Test the Makefile route (make check, make checklapack)
+        run: |
+          F77=$(ls $(brew --prefix)/bin/gfortran-[0-9]* | sort -t- -k2 -n | tail -1)
+          make check F77=$F77
+          make checklapack F77=$F77
+          make veryclean
+          git status --short --ignored
+          test -z "$(git status --short --ignored)"
