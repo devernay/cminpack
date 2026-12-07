@@ -11,8 +11,9 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # shared, optimized, FORTRAN examples
-          - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'ON', CMAKE_UNITY_BUILD: 'OFF' }
+          # shared, optimized, FORTRAN examples; also the Makefile route:
+          # make check and make checklapack (#229)
+          - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'ON', CMAKE_UNITY_BUILD: 'OFF', MAKE_CHECK: 'ON' }
           # static, unoptimized, unity build, tests all precisions
           - { BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'ON' }
           # single precision only (no double library), optimized
@@ -72,15 +73,13 @@ jobs:
       - name: Check that make clean removes the object files
         run: make -C cminpack/examples ssqfcn.o && make -C cminpack/examples clean && ! ls cminpack/examples/*.o
 
-      - name: Check that make veryclean removes everything the Makefile builds
+      - name: Test the long double Makefile route, then check that make veryclean removes everything
         if: ${{ matrix.CMAKE_UNITY_BUILD == 'ON' }}
         run: |
           cd cminpack
           make longdouble
-          # Only the built files matter here, not the test results; but if
-          # the build fails, the check below would pass without testing them.
-          make -C examples ctest LIBSUFFIX=ld CFLAGS="-g -Wall -D__cminpack_long_double__" || true
-          test -x examples/ldtcppwrap && test -x examples/cmpfiles
+          # this gates the x86-64 80-bit long double refs and self-checks
+          make -C examples ctest LIBSUFFIX=ld CFLAGS="-g -Wall -D__cminpack_long_double__"
           make -C examples tchkder.f
           make veryclean
           git status --short --ignored
@@ -91,6 +90,24 @@ jobs:
         env:
           UBSAN_OPTIONS: ${{ matrix.LD_FLAGS && 'print_stacktrace=1' || '' }}
       
+      - name: Test the Makefile route (make check, make checklapack)
+        if: ${{ matrix.MAKE_CHECK == 'ON' }}
+        run: |
+          sudo apt-get install -y liblapack-dev libopenblas-dev
+          cd cminpack
+          # the tests are built with the library's -O3, as CMake does: gcc 15
+          # contracts the -O3 library and -O0 tests into FMAs differently, and
+          # tenormfast's bit-exact reference then differs by one ulp (#235)
+          # TODO: drop this override once #244 merges (tenormfast tolerance)
+          CFLAGS="-O3 -g -Wall -Wextra"
+          make check CFLAGS="$CFLAGS"
+          # OpenBLAS, as in the CMake jobs: with the reference BLAS (-lblas),
+          # ltlmbcc fails on MGH problem 2, n=5, m=50, x1 <= mid (#249)
+          make checklapack CFLAGS="$CFLAGS" LDADD_L="-llapack -lopenblas"
+          make veryclean
+          git status --short --ignored
+          test -z "$(git status --short --ignored)"
+
       - name: Print the standard error of the tests
         if: failure()
         run: |

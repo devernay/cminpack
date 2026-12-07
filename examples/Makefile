@@ -46,7 +46,8 @@ FMINPACK=../fortran/libminpack.a
 #LIBSUFFIX=l
 #CFLAGS="-O3 -g -Wall -Wextra -DUSE_BLAS -DUSE_LAPACK"
 CFLAGS_L=$(CFLAGS) -DUSE_BLAS -DUSE_LAPACK
-# On Linux, override it: make checklapack LDADD_L="-llapack -lblas"
+# On Linux, override it with OpenBLAS: make checklapack LDADD_L="-llapack -lopenblas"
+# (with the reference BLAS, -lblas, ltlmbcc fails: issue #249)
 LDADD_L=-framework Accelerate
 
 ### configuration for the long double version:
@@ -254,26 +255,35 @@ testchkdrv: $(LIBSUFFIX)chkdrv_ | cmpfiles
 	@echo "*** Running CHK tests (calling MINPACK from C using $(MINPACK))"
 	for x in $^; do echo $$x; $(VALGRIND) ./$$x < testdata/chkder.data > $$x.out; $(DIFF) ref/`echo $$x |sed -e s/_/c/`.ref $$x.out ; done
 
-ctest: $(MINPACK) $(CPGM) $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFIX)tlmbcc $(LIBSUFFIX)tnonfinite $(LIBSUFFIX)tcppwrap $(SELFPGM) $(LIBSUFFIX)tcppwrap_except | cmpfiles
+# The self-checking tests run by ctest, after the standard tests.
+CSELFALL=$(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFIX)tlmbcc \
+	$(LIBSUFFIX)tnonfinite $(LIBSUFFIX)tcppwrap $(SELFPGM) \
+	$(LIBSUFFIX)tcppwrap_except
+# Half precision skips a few of them, as examples/CMakeLists.txt does:
+ifeq ($(LIBSUFFIX),h)
+# tlmbcc.c and tissue88.c do not compile with the half class
+HALFSKIP += htlmbcc htissue88
+# tissue198: its expected dpmpar(1) has no half case (DBL_MANT_DIG)
+HALFSKIP += htissue198
+# tcppwrap: its tolerances assume at least float precision
+HALFSKIP += htcppwrap
+endif
+CSELFPGM=$(filter-out $(HALFSKIP),$(CSELFALL))
+
+# ctest runs every standard test and every self-check even if one fails, then
+# lists the failures and fails: a caller that ignores the failure (the
+# informational float and long double runs) still sees every test run.
+ctest: $(MINPACK) $(CPGM) $(CSELFPGM) | cmpfiles
 	@echo "*** Running standard tests (calling CMINPACK from C using $(MINPACK))"
-	@fail=0; for x in $(CPGM); do echo $$x; $(VALGRIND) ./$$x > $$x.out; $(DIFF) ref/$$x.ref $$x.out || fail=1 ; done; exit $$fail
-	@echo "*** Running issue #76 regression test (self-checking)"
-	$(VALGRIND) ./$(LIBSUFFIX)tissue76
-	@echo "*** Running enorm branch order test (self-checking)"
-	$(VALGRIND) ./$(LIBSUFFIX)tenormfast
-	@echo "*** Running bounded solvers test (self-checking)"
-	$(VALGRIND) ./$(LIBSUFFIX)tlmbcc
-	@echo "*** Running non-finite values test (self-checking)"
-	$(VALGRIND) ./$(LIBSUFFIX)tnonfinite
-	@echo "*** Running C++ wrapper test (self-checking)"
-	$(VALGRIND) ./$(LIBSUFFIX)tcppwrap
-	@for x in $(SELFPGM); do echo "*** Running $$x (self-checking)"; $(VALGRIND) ./$$x || exit 1; done
-	@echo "*** Running C++ wrapper exception test (self-checking)"
-	$(VALGRIND) ./$(LIBSUFFIX)tcppwrap_except
-	@echo "*** Checking that the C++ wrapper accepts a const functor with a const operator()"
-	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -DCONST_OPERATOR -c -o /dev/null tcppwrap_const.cpp
-	@echo "*** Checking that it rejects a const functor with a non-const operator() (must not compile)"
-	! $(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -c -o /dev/null tcppwrap_const.cpp 2>/dev/null
+	@failed=; \
+	for x in $(CPGM); do echo $$x; $(VALGRIND) ./$$x > $$x.out; $(DIFF) ref/$$x.ref $$x.out || failed="$$failed $$x"; done; \
+	for x in $(CSELFPGM); do echo "*** Running $$x (self-checking)"; $(VALGRIND) ./$$x || failed="$$failed $$x"; done; \
+	echo "*** Checking that the C++ wrapper accepts a const functor with a const operator()"; \
+	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -DCONST_OPERATOR -c -o /dev/null tcppwrap_const.cpp || failed="$$failed tcppwrap_const(accept)"; \
+	echo "*** Checking that it rejects a const functor with a non-const operator() (must not compile)"; \
+	! $(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -c -o /dev/null tcppwrap_const.cpp 2>/dev/null || failed="$$failed tcppwrap_const(reject)"; \
+	if [ -n "$$failed" ]; then echo "*** ctest FAILED (using $(MINPACK)):$$failed"; exit 1; fi; \
+	echo "*** ctest passed (using $(MINPACK))"
 
 ctestdrv: $(MINPACK) $(CDRVPGM) ctestlmdrv ctesthydrv ctestchkdrv
 
@@ -425,8 +435,8 @@ checkfail: ../fortran/libminpack.a check
 	$(MAKE) -C ../fortran
 
 clean:
-	-rm -f $(PGM) $(FDRVPGM) $(DRVPGM) $(CPGM) $(CDRVPGM) $(FPGM) cmpfiles $(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFIX)tlmbcc $(LIBSUFFIX)tnonfinite $(LIBSUFFIX)tcppwrap $(LIBSUFFIX)*.o
-	-rm -f $(SELFPGM) tissue82 $(LIBSUFFIX)tcppwrap_except $(NOUNWIND_MINPACK) ../$(LIBSUFFIX)nounwind*.o
+	-rm -f $(PGM) $(FDRVPGM) $(DRVPGM) $(CPGM) $(CDRVPGM) $(FPGM) cmpfiles $(LIBSUFFIX)*.o
+	-rm -f $(CSELFALL) tissue82 $(NOUNWIND_MINPACK) ../$(LIBSUFFIX)nounwind*.o
 
 veryclean: clean
 	-rm -f *.o *.gcno *.gcda *.out *~ #*#

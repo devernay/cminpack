@@ -303,6 +303,12 @@ History
   - Fix the `blasint_types` test with the CMake Xcode generator: it is
     built as a target, so CMake passes the SDK
     [#240](https://github.com/devernay/cminpack/issues/240)
+  - `make check` runs every self-checking test even when a standard test
+    fails, then lists the failed tests: the informational float and long
+    double runs no longer skip their self-checks; `make checkhalf` leaves out
+    the self-checks that CMake skips for half, so the others build and run; CI
+    runs `make check` and `make checklapack` on Ubuntu and macOS
+    [#229](https://github.com/devernay/cminpack/issues/229)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
