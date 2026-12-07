@@ -492,7 +492,7 @@ The Moré-Toraldo problem with seed 5 (problem 17 of [10.1](#101-tlmbcc): a quad
 
 *Cause.* The rule of scaling the whole step by $`\alpha`$, inherited from cmpfit. The Cauchy safeguard keeps the convergence theory of [section 6.2](#62-the-theory-for-bounds), but it does not bound the rate: progress can be arbitrarily slow.
 
-*What the tests do.* `tlmbcc` prints the runs from $`x_2 = 0`$, and the `lmdif1_bc` run of the Moré-Toraldo seed 5, without gating them, as a baseline for a fix (issue #230). Possible fixes are in [section 14](#14-open-questions-and-future-work).
+*What the tests do.* `tlmbcc` prints the runs from $`x_2 = 0`$, and the `lmdif1_bc` run of the Moré-Toraldo seed 5, without gating them, as a baseline for a fix (issue #230). On seed 5, `lmder_bc` costs 2.5 to 4.3 times as much as cmpfit and SciPy `trf` ([11.1](#111-the-hard-bound-constrained-problems-problems-12-to-17)). Possible fixes are in [section 14](#14-open-questions-and-future-work).
 
 **2. A false stop at the start, with a huge Jacobian on a face.**
 
@@ -510,13 +510,13 @@ The Moré-Toraldo problem with seed 5 (problem 17 of [10.1](#101-tlmbcc): a quad
 
 *Mechanism* (traced at bfade7f, in double precision on arm64, with print statements in `lmcore` and `lmbc_step`, in a build that is not part of the repository). In the stall, every step is a full LM step, kept by the safeguard, with $`\lambda = 5.4 \cdot 10^{-13}`$, $`\|Dp\| = 0.93\,\Delta`$ and $`\rho = 0.595`$ at every iteration. With $`1/4 < \rho < 3/4`$ and $`\lambda > 0`$, MINPACK keeps $`\Delta`$ ([2.2](#22-minpacks-levenberg-marquardt-iteration)), so $`\Delta`$ stays at $`9.5 \cdot 10^{-5}`$, and each iteration reduces the sum of squares by about $`2 \cdot 10^{-4}`$, relatively. **The unbounded `lmder1`, started from the stalled point, stalls the same way**, so the stall is MINPACK's radius rule in a curved valley along a nearly null direction of $`J`$ (whose condition number is about $`2^{24}`$). The bounds only lead the iterates there: the first steps are cut by the bound $`x_{25} \ge 1`$ ($`\alpha = 3 \cdot 10^{-4}`$, then $`2 \cdot 10^{-3}`$) and replaced by Cauchy steps, and the iterates enter the valley elsewhere than the unbounded run.
 
-*What the tests do.* `tlmbcc` gates $`n = 10`$, and prints $`n = 25`$ without gating it (except in long double, where it is not run).
+*What the tests do.* `tlmbcc` gates $`n = 10`$, and prints $`n = 25`$ without gating it (except in long double, where it is not run). cmpfit and SciPy `dogbox` reach $`x^*`$ on $`n = 25`$ ([11.1](#111-the-hard-bound-constrained-problems-problems-12-to-17)).
 
 **5. A false stop from a flat start** (issue #246). HS25 (problem 14 of [10.1](#101-tlmbcc)) from its standard start $`(100, 12.5, 3)`$, with `mode` 1: in double precision, `lmder1_bc`, `lmdif1_bc` and `lmstr1_bc` stop with `info` 2 at $`(100, 25.6, 2.828)`$, where $`\|f\| = 3.52`$ and the stationarity measure is 0.43 (after 7, 13 and 301 calls). The unbounded `lmder1` stops at a wrong point too, $`(147.95, 14.59, 2.81)`$ with `info` 1. With `mode` 2 ($`D = I`$), the three bounded solvers converge (43, 83 and 2003 calls), and with the x87 long double they converge with `mode` 1 too. From $`x_1 = 99.9`$, 99 or 50 (off its bound), `lmder_bc` with `mode` 1 stops at another wrong point, $`(0.38, 25.6, 5)`$ with `info` 3, and `mode` 2 converges.
 
 *Mechanism* (traced as in item 4, from the standard start). The residuals at the start are flat, so the scales of $`x_2`$ and $`x_3`$ are their column norms, about $`8 \cdot 10^{-10}`$ and $`9 \cdot 10^{-9}`$, while $`x_1`$, which starts on its bound, has the provisional scale 1 of [5.7](#57-the-scaling). In these units $`\Delta = 283`$ spans the box many times. The first LM step is cut to $`\alpha = 5 \cdot 10^{-11}`$ and replaced by the Cauchy step, which goes to $`x_2 = 25.6`$, $`x_3 = 0`$ ($`\rho = 1.2 \cdot 10^7`$); the next steps go to $`x_3 = 5`$ ($`\alpha = 0.2`$) and to $`x_3 = 2.828`$ (a full Gauss-Newton step, $`\rho = 5`$). After that unshortened step, MINPACK's rule sets $`\Delta = 2\|Ds\| = 3.7 \cdot 10^{-8}`$, while $`\|Dx\| = 100`$ comes from the provisional scale of $`x_1`$, which stays on its bound, and the `xtol` test $`\Delta \le \text{xtol}\,\|Dx\|`$ stops the solver. Two factors combine: the scales of a flat start, orders of magnitude below those near the solution, and a radius compared with an $`\|Dx\|`$ dominated by the provisional scale of a variable on a bound. Neither change below has been tried.
 
-*What the tests do.* `tlmbcc` prints the `mode` 1 runs without gating them, and gates the `mode` 2 runs.
+*What the tests do.* `tlmbcc` prints the `mode` 1 runs without gating them, and gates the `mode` 2 runs. cmpfit's tolerances of $`10^{-10}`$, or `mode` 2, avoid this stop ([11.1](#111-the-hard-bound-constrained-problems-problems-12-to-17)).
 
 ## 7. C API
 
@@ -765,7 +765,7 @@ This comparison was run once, during the review of #216; it is not part of the t
 
 **Success** means: $`x`$ in the box, $`\|f\|`$ within a relative $`10^{-6}`$ of the best $`\|f\|`$ any solver reached, and **stationarity**, the measure $`\|P(x - g) - x\|_\infty/(1 + \|g\|_\infty)`$ of [section 10.1](#101-tlmbcc), at most $`10^{-3}`$. **Cost** is a number of function evaluations, lower is better: $`n_f + n\,n_J`$ for analytic Jacobians ($`n_f`$ function and $`n_J`$ Jacobian evaluations, a Jacobian counting as $`n`$ evaluations), and $`n_f`$, all function calls, for finite differences. For SciPy, whose `nfev` does not count the evaluations of its difference Jacobians, a `2-point` Jacobian is counted as $`n`$ evaluations, as an analytic one is; this is consistent with the equal totals of its two variants in the table (2534 and 2032). This cost differs from the calls of [5.7](#57-the-scaling) and of `tlmbcc`, where a Jacobian evaluation of `lmder1_bc` counts once.
 
-In the table, "solved" and "stationarity" are numbers of problems (of 37; higher is better), "runs calling outside the box" is a number of runs (with the number of such calls in parentheses; lower is better), and the last column is the cost summed over the 17 problems that every solver solves (lower is better).
+In the table, "solved" and "stationarity" are numbers of problems (of 37; higher is better), stationary problems being counted whether solved or not, "runs calling outside the box" is a number of runs (with the number of such calls in parentheses; lower is better), and the last column is the cost summed over the 17 problems that every solver solves (lower is better).
 
 | Solver | Solved (problems of 37, higher is better) | Stationarity $`\le 10^{-6}`$ (problems, higher is better) | Runs calling outside the box (calls; lower is better) | Cost on the 17 problems all solve (evaluations, lower is better) |
 |---|---|---|---|---|
@@ -818,6 +818,121 @@ The same profiles for the finite-difference solvers ($`\pi(r)`$, fraction of the
 - **The linear function with $`x_1 \ge 0`$** (problem 11): cmpfit with differences stops at the wrong point that `tlmbcc` part 3 tests.
 - **Calls outside the box:** cminpack, SciPy, levmar's `bc_der` and cmpfit with an analytic Jacobian never call the function outside the box; cmpfit with differences does in 1 run (5 calls), and levmar's `bc_dif` in 15 runs (11456 calls).
 
+### 11.1 The hard bound-constrained problems (problems 12 to 17)
+
+This comparison was run once, during the review of #248, on the problems that #248 added to `tlmbcc`; it is not part of the tests.
+
+**Setup.** macOS 27.2.1 on arm64, Apple clang 21.0.0 with `-O3` and its default `-ffp-contract=on`, double precision. This is not the platform of the comparison above, so the costs of the two are not comparable.
+- cminpack at 85a8eac (the head of #248, merged as ae4117e; the library of bfade7f; the comparison was run at b709c87, an earlier head of #248 with the same library and `tlmbcc.c`: `git diff b709c87 85a8eac -- src include examples/tlmbcc.c` is empty), the long forms with the settings above, `maxfev` = $`100(n+1)`$ for `lmder_bc` and `lmstr_bc` and $`200(n+1)`$ for `lmdif_bc`; also with `mode` 2, as context.
+- cmpfit 1.5 at `96b39e1`, default configuration (`side` = 3 with an analytic Jacobian, the default `side` = 0 with differences).
+- levmar 2.6, `dlevmar_bc_der` and `dlevmar_bc_dif`, default `opts`, at most 1000 iterations, built with `HAVE_LAPACK` against Accelerate.
+- SciPy 1.18.1 `least_squares`, `trf` and `dogbox`, analytic and `2-point`, default tolerances ($`10^{-8}`$) and `max_nfev` (NumPy 2.5.5, Python 3.14.10).
+- lmfit-py 1.3.4, `minimize(method="leastsq")` with `min`/`max` on every parameter: MINUIT's transformation over MINPACK's `lmdif`, with differences only (lmfit-py does not transform a user Jacobian), `maxfev` = $`2000(n+1)`$.
+- Ceres Solver 2.2.0: Levenberg-Marquardt with `DENSE_QR`, one thread, `SetParameterLowerBound`/`SetParameterUpperBound`, `max_num_iterations` = 1000, analytic (`CostFunction`) and forward differences (`DynamicNumericDiffCostFunction`). With `function_tolerance` = `parameter_tolerance` = $`\sqrt{\varepsilon}`$, every outcome is the same.
+- The C library lmfit has no bounds (its `stepbound` is the initial step) and is left out.
+
+Every solver evaluates the same compiled C functions, those of `tlmbcc.c` at 85a8eac (C and C++ solvers link them, Python calls them through `ctypes`), with the same starts, bounds and Jacobians; the stationarity measure is `tlmbcc`'s, and calls are counted in the callbacks. The drivers and scripts of this comparison and of the one above are not in the repository, so neither comparison can be rerun from it.
+
+**Problems.** 14 runs of the 6 problems: NONSCOMP with $`n = 10`$ and 25, GENROSEB with $`n = 5`$ and 10, HS25, propane from $`x_s`$ and $`10\,x_s`$, Kojima-Shindo from $`x = 2`$ and from $`(1,0,0,1)`$, and Moré-Toraldo seeds 1 to 5 (M-T in the tables). Every one has a known solution $`x^*`$.
+
+**Success and cost** are those of the comparison above, with two additions this set needs:
+- an absolute floor on the $`\|f\|`$ test, since seven runs have a zero residual: $`\|f\| \le (1 + 10^{-6})\,\|f\|_{\text{best}} + 10^{-8}\,(1 + \|f(x_0)\|)`$;
+- the solution check $`\max_j |x_j - x^*_j|/(1 + |x^*_j|) \le 10^{-3}`$: on NONSCOMP with $`n = 25`$, $`\|f\|`$ cannot tell the valley stall of [6.5](#65-known-limitations) item 4 ($`\|f\| = 5 \cdot 10^{-9}`$, 5% from $`x^*`$) from the solution. This check changes only that run.
+
+Cost is in evaluations, lower is better ($`n_f + n\,n_J`$ with an analytic Jacobian, function calls with differences, counted in the callbacks).
+
+**Per run.** Each cell: solved (**yes**/no), cost (evaluations, lower is better), stationarity (dimensionless, lower is better), and "**k out**" for k calls outside the box (lower is better).
+
+Analytic Jacobians:
+
+| Run | `lmder_bc` | `lmstr_bc` | cmpfit | levmar `bc_der` | SciPy `trf` | SciPy `dogbox` | Ceres | `lmder_bc` mode 2 | `lmstr_bc` mode 2 |
+|---|---|---|---|---|---|---|---|---|---|
+| NONSCOMP n=10 | **yes** 1352, 0e+00 | **yes** 1362, 0e+00 | **yes** 1055, 0e+00 | **yes** 1079, 1e-10 | no 7030, 5e-08 | **yes** 110, 4e-11 | **yes** 6011, 1e-12 | **yes** 100, 0e+00 | **yes** 100, 0e+00 |
+| NONSCOMP n=25 | no 67300, 3e-10 | no 67300, 3e-10 | **yes** 446, 0e+00 | no 26994, 4e-15 | no 632, 1e-06 | **yes** 1482, 1e-08 | no 331, 4e-11 | no 67300, 1e-09 | no 67300, 1e-09 |
+| GENROSEB n=5 | **yes** 55, 1e-05 | **yes** 55, 1e-05 | **yes** 86, 4e-07 | **yes** 13850, 2e-08 | **yes** 72, 6e-06 | **yes** 66, 5e-06 | no 584, 1e-02 | **yes** 55, 9e-06 | **yes** 55, 9e-06 |
+| GENROSEB n=10 | **yes** 122, 1e-05 | **yes** 122, 1e-05 | **yes** 244, 7e-07 | **yes** 17235, 4e-08 | **yes** 121, 5e-07 | **yes** 165, 1e-05 | no 1021, 1e-02 | **yes** 89, 4e-05 | **yes** 89, 4e-05 |
+| HS25 | no 13, 4e-01 | no 13, 4e-01 | **yes** 169, 4e-15 | no 5001, 1e-08 | **yes** 86, 2e-11 | no 4, 1e-08 | **yes** 110, 5e-11 | **yes** 83, 2e-15 | **yes** 83, 6e-15 |
+| propane x_s | **yes** 61, 4e-15 | **yes** 61, 4e-15 | **yes** 62, 4e-15 | **yes** 253, 2e-11 | **yes** 228, 4e-10 | **yes** 60, 2e-13 | **yes** 356, 6e-11 | **yes** 61, 4e-15 | **yes** 61, 4e-15 |
+| propane 10x_s | **yes** 121, 7e-15 | **yes** 121, 4e-15 | **yes** 62, 2e-19 | no 391148, 7e-01 | **yes** 180, 3e-12 | **yes** 60, 2e-13 | **yes** 559, 9e-13 | no 49, 3e-01 | **yes** 593, 4e-15 |
+| Kojima-Shindo x=2 | **yes** 136, 6e-15 | **yes** 127, 6e-15 | **yes** 83, 9e-15 | no 26764, 5e-03 | no 189, 4e-05 | **yes** 90, 9e-12 | no 1245, 2e-02 | **yes** 220, 6e-15 | **yes** 148, 6e-15 |
+| Kojima-Shindo x=(1,0,0,1) | **yes** 100, 4e-15 | **yes** 145, 6e-16 | **yes** 65, 6e-15 | no 25588, 5e-04 | no 144, 3e-05 | no 28, 1e-01 | no 1228, 7e-07 | **yes** 82, 6e-15 | **yes** 109, 1e-14 |
+| M-T seed 1 | **yes** 187, 4e-14 | **yes** 280, 2e-15 | **yes** 249, 9e-15 | **yes** 18600, 2e-08 | **yes** 558, 2e-05 | **yes** 248, 3e-15 | no 3005, 2e-01 | **yes** 280, 2e-15 | **yes** 311, 3e-15 |
+| M-T seed 2 | **yes** 1117, 6e-17 | **yes** 1117, 1e-15 | **yes** 1520, 6e-17 | **yes** 14629, 9e-09 | **yes** 496, 1e-07 | no 93000, 4e-02 | no 3071, 1e-01 | **yes** 652, 2e-15 | **yes** 652, 7e-16 |
+| M-T seed 3 | **yes** 931, 6e-05 | **yes** 931, 6e-05 | **yes** 560, 4e-06 | **yes** 15566, 3e-09 | **yes** 558, 5e-06 | **yes** 1023, 2e-04 | no 2832, 9e-02 | **yes** 466, 3e-05 | **yes** 466, 3e-05 |
+| M-T seed 4 | **yes** 869, 1e-14 | **yes** 869, 2e-14 | **yes** 1024, 5e-15 | no 35054, 1e-02 | **yes** 930, 1e-05 | no 248, 7e-04 | no 3956, 5e-02 | **yes** 652, 1e-14 | **yes** 652, 2e-14 |
+| M-T seed 5 | **yes** 5550, 3e-13 | **yes** 5519, 4e-13 | **yes** 2202, 2e-13 | no 32399, 9e-02 | **yes** 1736, 2e-07 | no 279, 6e-05 | no 4627, 3e-01 | **yes** 3504, 2e-13 | **yes** 3504, 1e-16 |
+
+Finite differences:
+
+| Run | `lmdif_bc` | cmpfit | levmar `bc_dif` | SciPy `trf` | SciPy `dogbox` | lmfit-py | Ceres | `lmdif_bc` mode 2 |
+|---|---|---|---|---|---|---|---|---|
+| NONSCOMP n=10 | **yes** 1362, 0e+00 | **yes** 1055, 0e+00 | **yes** 1189, 2e-09 | no 7030, 5e-08 | **yes** 110, 7e-11 | **yes** 22003, 3e-07 | **yes** 6501, 3e-12 | **yes** 100, 0e+00 |
+| NONSCOMP n=25 | no 5212, 3e-10 | **yes** 314, 0e+00 | no 27994, 3e-12 | no 632, 1e-06 | **yes** 1482, 2e-08 | no 886, 7e-10 | no 344, 5e-11 | **yes** 340, 0e+00 |
+| GENROSEB n=5 | **yes** 55, 1e-05 | **yes** 86, 4e-07 | **yes** 3076, 2e-05, **47 out** | **yes** 72, 6e-06 | **yes** 66, 5e-06 | no 51, 2e-02 | no 693, 1e-02, **257 out** | **yes** 55, 9e-06 |
+| GENROSEB n=10 | **yes** 122, 1e-05 | **yes** 244, 7e-07 | **yes** 2591, 1e-05, **34 out** | **yes** 121, 5e-07 | **yes** 165, 1e-05 | no 65, 1e-02 | no 1120, 1e-02, **217 out** | **yes** 89, 4e-05 |
+| HS25 | no 13, 4e-01 | **yes** 219, 4e-15 | no 6001, 1e-08, **1000 out** | **yes** 70, 4e-09 | no 4, 1e-08 | no 22, 5e-01 | **yes** 139, 1e-13, **18 out** | **yes** 83, 4e-15 |
+| propane x_s | **yes** 61, 7e-15 | **yes** 62, 1e-14 | **yes** 274, 1e-12 | **yes** 228, 4e-10 | **yes** 60, 1e-13 | **yes** 64, 3e-12 | **yes** 387, 4e-13 | **yes** 61, 7e-15 |
+| propane 10x_s | **yes** 109, 1e-14 | **yes** 62, 2e-14 | no 1592, 7e-01 | **yes** 180, 3e-12 | **yes** 60, 2e-13 | **yes** 100, 2e-13 | **yes** 595, 6e-11 | **yes** 618, 3e-13 |
+| Kojima-Shindo x=2 | **yes** 164, 2e-16 | **yes** 83, 3e-15 | no 27770, 5e-03 | no 189, 4e-05 | **yes** 90, 9e-12 | **yes** 2735, 1e-11 | no 1403, 2e-02 | **yes** 151, 8e-15 |
+| Kojima-Shindo x=(1,0,0,1) | **yes** 102, 4e-15 | **yes** 65, 2e-14 | no 26588, 5e-04 | no 144, 3e-05 | **yes** 72, 1e-10 | **yes** 193, 3e-12 | no 1374, 7e-07 | **yes** 85, 6e-15 |
+| M-T seed 1 | **yes** 187, 7e-07 | **yes** 250, 3e-08 | **yes** 20027, 2e-09, **2531 out** | **yes** 558, 2e-05 | **yes** 279, 5e-09 | no 36597, 2e-04 | no 3104, 2e-01, **361 out** | **yes** 280, 2e-08 |
+| M-T seed 2 | **yes** 1117, 6e-09 | **yes** 1552, 9e-09 | **yes** 12898, 7e-09, **1746 out** | **yes** 496, 1e-07 | no 93000, 4e-02 | no 35, 2e-02 | no 3172, 1e-01, **518 out** | **yes** 652, 5e-09 |
+| M-T seed 3 | **yes** 931, 3e-05 | **yes** 560, 5e-06 | **yes** 17212, 2e-10, **1623 out** | **yes** 558, 5e-06 | **yes** 1023, 2e-04 | no 13325, 1e-04 | no 2925, 9e-02, **138 out** | **yes** 466, 3e-05 |
+| M-T seed 4 | **yes** 869, 8e-10 | **yes** 1339, 1e-09 | no 35854, 1e-02, **8246 out** | **yes** 930, 1e-05 | no 248, 7e-04 | no 2132, 1e-02 | no 4086, 5e-02, **1005 out** | **yes** 652, 5e-10 |
+| M-T seed 5 | **yes** 5891, 1e-08 | **yes** 2110, 2e-08 | no 33399, 9e-02, **6613 out** | **yes** 1364, 2e-07 | no 279, 6e-05 | **yes** 5617, 5e-06 | no 4779, 3e-01, **1153 out** | **yes** 4868, 4e-08 |
+
+**Summary** over the 14 runs, with the settings above (`mode` 1). "Solved" and "Stationarity $`\le 10^{-6}`$" are numbers of runs, of 14, higher is better; stationary runs are counted whether solved or not (so levmar `bc_der` has 9 stationary runs and 7 solved), and the counts use the unrounded values, while the tables above round them to one digit (SciPy `trf`'s "1e-06" on NONSCOMP $`n = 25`$ is above $`10^{-6}`$ and not counted); "Runs calling outside the box" is a number of runs, with the number of such calls in parentheses, lower is better; the last column is the cost summed over the 6 runs that cminpack, cmpfit and both SciPy methods all solve (GENROSEB $`n = 5`$ and 10, propane from both starts, M-T seeds 1 and 3), in evaluations, lower is better, and "—" for a solver that fails one of them. Only propane from $`x_s`$ is solved by every solver.
+
+| Solver | Solved (of 14, higher is better) | Stationarity $`\le 10^{-6}`$ (higher is better) | Runs calling outside the box (calls; lower is better) | Cost on the 6 common runs (evaluations, lower is better) |
+|---|---|---|---|---|
+| `lmder_bc` | 12 | 10 | 0 | 1477 |
+| `lmstr_bc` | 12 | 10 | 0 | 1570 |
+| cmpfit (analytic) | **14** | **13** | 0 | **1263** |
+| levmar `bc_der` | 7 | 9 | 0 | — |
+| SciPy `trf` (analytic) | 10 | 7 | 0 | 1717 |
+| SciPy `dogbox` (analytic) | 9 | 7 | 0 | 1622 |
+| Ceres (analytic) | 4 | 6 | 0 | — |
+| `lmdif_bc` | 12 | 10 | 0 | 1465 |
+| cmpfit (differences) | **14** | **13** | 0 | **1264** |
+| levmar `bc_dif` | 7 | 7 | **8 (21840 calls)** | — |
+| SciPy `trf` (`2-point`) | 10 | 7 | 0 | 1717 |
+| SciPy `dogbox` (`2-point`) | 10 | 8 | 0 | 1653 |
+| lmfit-py (`leastsq`) | 6 | 6 | 0 | — |
+| Ceres (forward differences) | 4 | 6 | **8 (3667 calls)** | — |
+
+**Performance profiles** [[DM02]](#ref-dm02): $`\pi(r)`$ is the fraction of the 14 runs that a solver solves within a factor $`r`$ of the cheapest successful solver in its group; dimensionless, higher is better.
+
+| Analytic Jacobian | $`r = 1`$ | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| `lmder_bc` | 0.21 | 0.57 | 0.79 | 0.79 | 0.86 |
+| `lmstr_bc` | 0.14 | 0.50 | 0.79 | 0.79 | 0.86 |
+| cmpfit | 0.21 | **0.79** | **0.93** | **0.93** | **1.00** |
+| levmar | 0.00 | 0.00 | 0.00 | 0.07 | 0.14 |
+| SciPy `trf` | **0.36** | 0.50 | 0.71 | 0.71 | 0.71 |
+| SciPy `dogbox` | 0.21 | 0.57 | 0.64 | 0.64 | 0.64 |
+| Ceres | 0.00 | 0.07 | 0.07 | 0.14 | 0.21 |
+
+| Finite differences | $`r = 1`$ | 2 | 4 | 8 | 16 |
+|---|---|---|---|---|---|
+| `lmdif_bc` | 0.21 | 0.64 | 0.71 | 0.79 | 0.86 |
+| cmpfit | 0.21 | **0.71** | **0.93** | **0.93** | **1.00** |
+| levmar | 0.00 | 0.00 | 0.00 | 0.07 | 0.14 |
+| SciPy `trf` | **0.36** | 0.50 | 0.71 | 0.71 | 0.71 |
+| SciPy `dogbox` | 0.21 | 0.64 | 0.64 | 0.71 | 0.71 |
+| lmfit-py | 0.00 | 0.14 | 0.21 | 0.29 | 0.29 |
+| Ceres | 0.00 | 0.07 | 0.07 | 0.14 | 0.21 |
+
+**Notable cases.**
+- **cmpfit does better than cminpack here:** it solves all 14 runs and is cheaper on the 6 common ones (1263 against 1477 for `lmder_bc`). cminpack solves more than SciPy (9 or 10), levmar (7), lmfit-py (6) and Ceres (4), and never calls outside the box (levmar `bc_dif` and Ceres's differences do).
+- **HS25 ([6.5](#65-known-limitations) item 5, #246):** cminpack's three solvers stop at $`(100, 25.6, 2.83)`$; cmpfit, SciPy `trf` and Ceres solve it. With `ftol` = `xtol` = `gtol` = $`10^{-10}`$, cmpfit's defaults, cminpack solves it too (`lmder_bc` 183, `lmdif_bc` 185), and `mode` 2 solves it with the default tolerances (83). With cminpack's $`\sqrt{\varepsilon}`$, cmpfit makes the same `xtol` stop (`info` 2 after a cost of 5, $`\|f\| = 5.71`$; from the traced analysis below).
+- **NONSCOMP with $`n = 25`$ (item 4, #247):** only cmpfit, SciPy `dogbox` and `lmdif_bc` with `mode` 2 reach $`x^*`$; SciPy `trf`, levmar, Ceres and lmfit-py also stop far from it. As in [6.5](#65-known-limitations) item 4, the bounds lead cminpack's iterates into the valley, and the stall itself is MINPACK's constant-radius rule. cmpfit's radius $`\Delta = 2\|Ds\|`$ after the first, shortened, step raises $`\lambda`$, so its later steps fit in the box; cminpack's radius rule after a shortened step ([5.6](#56-the-trust-region-radius)) keeps $`\Delta`$ large, so its LM steps (with $`\lambda`$ close to 0) are cut to a tiny $`\alpha`$ and replaced by Cauchy steps, which lead into the valley. cmpfit's rule is the one [5.6](#56-the-trust-region-radius) departs from for the theory's sake ($`\Delta^+ \ge \Delta`$ after a very successful step), so it is not by itself a fix.
+- **Moré-Toraldo seed 5 (item 1, #230):** cminpack converges at 2.5 to 4.3 times the cost of cmpfit and SciPy `trf`. The whole-step $`\alpha`$ scaling cuts the steps (the cause of [6.5](#65-known-limitations) item 1), and since the radius stays large after shortened steps, $`\lambda`$ stays near 0, so the next LM steps again point out of the box and are cut again or replaced by the Cauchy step; 110 of its 139 Cauchy replacements come from the active-bound condition of the safeguard ([5.5](#55-the-safeguard-the-cauchy-step)), not from insufficient decrease.
+- **Others:** SciPy `dogbox` fails M-T seeds 2, 4 and 5; Ceres stops on its parameter tolerance at non-stationary points on GENROSEB, Kojima-Shindo and the M-T runs; levmar reaches its iteration limit on most runs; lmfit-py fails M-T seeds 1 to 4 and solves seed 5 at a cost of 5617.
+
+The mechanisms of NONSCOMP $`n = 25`$, seed 5 and cmpfit's HS25 stop come from a later analysis, not from this comparison: traced with print statements in `lmcore`/`lmbc_step` and in cmpfit's `mpfit.c` (96b39e1), in a build not in the repository, on the same platform, at 85a8eac.
+
+**Not verified:** costs count an analytic Jacobian as $`n`$ evaluations even where a solver gets $`f`$ in the same call (cmpfit with `side` = 3, Ceres); Ceres's extra Jacobian evaluations were not traced; SciPy's `2-point` costs are counted in the callbacks here, which gives the same numbers as the convention of the comparison above ($`n`$ evaluations per difference Jacobian); the results are from one platform and compiler, and several runs change with the compiler and multiply-add contraction ([10.1](#101-tlmbcc)).
+
 ## 12. Decisions
 
 1. **Names:** `lmder_bc`, `lmdif_bc`, `lmstr_bc` ("bound-constrained").
@@ -850,7 +965,7 @@ The same profiles for the finite-difference solvers ($`\pi(r)`$, fraction of the
 - **The exact first minimizer of the model along the projected path** for the Cauchy point, instead of backtracking. It is cheap for bounds ([[CGT00]](#ref-cgt00), section 17.3), and is what LANCELOT does.
 - **Scaling refinements:** a stateful scaling, which replaces the provisional $`d_j = 1`$ of [5.7](#57-the-scaling) by the column norm when $`x_j`$ leaves its bound (also for the variables frozen at the first iteration), and more generally ignoring the columns of variables on a bound when computing the scaling. The dropped Cauchy-start experiment ([section 13](#13-tried-and-dropped)) points in that direction.
 - **A written convergence proof** for this exact variant, covering the departures of [section 6.4](#64-what-this-gives-and-the-gaps): the open case of condition (3.4) of [[Mor88]](#ref-mor88) for the boundary start of the Cauchy search, and the identification of the active bounds with this Cauchy point and radius rule.
-- **Where cminpack is slower** than SciPy's `dogbox` ([section 11](#11-a-one-time-comparison-with-other-solvers)), for example on combustion and Meyer.
+- **Where cminpack is slower** than SciPy's `dogbox` ([section 11](#11-a-one-time-comparison-with-other-solvers)), for example on combustion and Meyer. On the hard problems, cmpfit solves all 14 runs and is cheaper ([11.1](#111-the-hard-bound-constrained-problems-problems-12-to-17)); see #230, #246 and #247.
 
 ## 15. References
 
