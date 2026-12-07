@@ -361,15 +361,19 @@ if (BUILD_EXAMPLES)
 
   # BLAS calls must pass __cminpack_blasint__ (here long), not int: compile only
   if (CMAKE_C_COMPILER_ID MATCHES "GNU|Clang")
+    # a target, so that CMake passes the SDK and flags, as for the libraries
     file (GLOB CMINPACK_C_SOURCES ${CMINPACK_SOURCE_DIR}/src/*.c)
-    if (CMAKE_OSX_SYSROOT)
-      set (BLASINT_SYSROOT -isysroot ${CMAKE_OSX_SYSROOT})
-    endif ()
+    add_library (blasint_types OBJECT EXCLUDE_FROM_ALL ${CMINPACK_C_SOURCES})
+    target_compile_definitions (blasint_types PRIVATE
+      USE_BLAS __cminpack_blasint__=long CMINPACK_NO_DLL)
+    target_compile_features (blasint_types PRIVATE c_std_99)
+    target_compile_options (blasint_types PRIVATE
+      -Werror=incompatible-pointer-types)
+    target_include_directories (blasint_types PRIVATE
+      ${CMINPACK_SOURCE_DIR}/include ${CMINPACK_SOURCE_DIR}/src)
     add_test (NAME blasint_types
-      COMMAND ${CMAKE_C_COMPILER} ${BLASINT_SYSROOT} -fsyntax-only
-        -DUSE_BLAS -D__cminpack_blasint__=long -Werror=incompatible-pointer-types
-        -I${CMINPACK_SOURCE_DIR}/include -I${CMINPACK_SOURCE_DIR}/src
-        ${CMINPACK_C_SOURCES})
+      COMMAND ${CMAKE_COMMAND} --build ${CMAKE_BINARY_DIR}
+        --target blasint_types --config $<CONFIG>)
   endif ()
 
   # checks the test helpers with double precision reference values

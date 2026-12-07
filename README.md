@@ -300,6 +300,9 @@ History
     Imath's `half.h`, and stops with an error if `__cminpack_half__` is
     compiled as C; the half build of `lmdif_bc` is fixed
     [#234](https://github.com/devernay/cminpack/issues/234)
+  - Fix the `blasint_types` test with the CMake Xcode generator: it is
+    built as a target, so CMake passes the SDK
+    [#240](https://github.com/devernay/cminpack/issues/240)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
