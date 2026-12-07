@@ -237,9 +237,11 @@ if (BUILD_EXAMPLES)
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue76>)
 
     # Self-checking test for the branch order of enorm (#210): enorm and
-    # enorm_ must give exactly the result of the previous three-bucket loop,
-    # bit for bit, on random, boundary and special vectors. With USE_BLAS,
-    # enorm is nrm2 and only enorm_ is checked. See tenormfast.c.
+    # enorm_ must give the result of the previous three-bucket loop on
+    # random, boundary and special vectors, within the rounding differences
+    # that FMA contraction can cause (#235), and exactly where no rounding
+    # can differ. With USE_BLAS, enorm is nrm2 and only enorm_ is checked.
+    # See tenormfast.c.
     add_cminpack_executable (${p}tenormfast ${lib} tenormfast.c)
     if (cminpack_use_blas_${lib})
       target_compile_definitions (${p}tenormfast PRIVATE USE_BLAS)
