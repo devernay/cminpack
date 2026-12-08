@@ -254,7 +254,9 @@ History
   - C++ wrapper: add the six bounded functions
   - Document them in the `lmder_bc(3)` man page, and the method, its
     convergence, the tests and a comparison with other solvers in
-    `docs/box-constraints.md`
+    `docs/box-constraints.md`, and a proof of global convergence of
+    `lmder_bc` and `lmstr_bc`, under stated assumptions, in
+    `docs/box-constraints-proof.md`
   - The C solvers stop with `info = 0` when the function value at the
     starting point, or a Jacobian at any iterate, is not finite (NaN or
     infinite), instead of iterating on NaN; at a zero residual, they return

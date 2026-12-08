@@ -381,7 +381,7 @@ The change is compared with the *largest* residual, not with $`|f_i|`$: a residu
 
 ## 6. Convergence
 
-There is no proof written for this exact method. It is built instead to meet the hypotheses of published theorems for trust-region methods with bounds, and this section goes through them one by one, including the points where it departs from them.
+The method is built to meet the hypotheses of published theorems for trust-region methods with bounds, and this section goes through them one by one, including the points where it departs from them. A direct proof of global convergence, for the variant R of #252, is in [docs/box-constraints-proof.md](box-constraints-proof.md) ([6.4](#64-what-this-gives-and-the-gaps)).
 
 ### 6.1 What is known for MINPACK
 
@@ -454,6 +454,8 @@ One caveat: for a variable on a bound that is not frozen, the column norm is not
 
 ### 6.4 What this gives, and the gaps
 
+[docs/box-constraints-proof.md](box-constraints-proof.md) proves, for the variant R of #252, that `lmder_bc` and `lmstr_bc` with the stopping tests off either stop at a stationary point or make the stationarity measure $`\|P(x_k - g_k) - x_k\|`$ tend to 0, so that every limit point is stationary. It assumes exact arithmetic (A0), $`\|Dp\| \le 1.1\Delta`$ for the step of `lmpar`, which its 10th exit can break (A1), and that every step decreases the model and the Cauchy search, limited to 60 values of $`t`$, fails only finitely often away from stationarity (A3); the implementation of R in #255 enforces A1 and A3, so that in exact arithmetic only A0 remains. The open case of (3.4), the $`\lambda = 0`$ radius rule and the short steps of `lmpar`'s other exits need no assumption there. The list below describes the method as it is now, without R; it changes when R lands.
+
 For `lmder_bc` and `lmstr_bc`, up to the departures listed below:
 - **every limit point is stationary** for the bounded problem, if $`f`$ is continuously differentiable and $`J`$ is bounded on a bounded level set ([[BMT90]](#ref-bmt90), Theorem 5.4, and H5);
 - **at a non-degenerate limit point, the active bounds are expected to be identified** after finitely many iterations, after which the iteration is MINPACK's Levenberg-Marquardt iteration on the free variables. The theorems that give this ([[CGT88a]](#ref-cgt88a), Theorem 14; [[CGT00]](#ref-cgt00), Theorem 12.3.8) need more: $`f`$ twice continuously differentiable, a compact level set with a nonempty interior, strict complementarity at every limit point (AS.1 to AS.7 in [6.2](#62-the-theory-for-bounds)), and their own Cauchy point and radius rule. [[BMT90]](#ref-bmt90), Theorem 7.2 fits the Cauchy point used here, but needs the iterates to converge and the residuals to vanish (or be linear) at the limit.
@@ -470,7 +472,7 @@ What this does not give:
 - **Degenerate limit points** (a zero gradient component on an active bound) may not be identified [[BM88]](#ref-bm88); only stationarity is then guaranteed.
 - **`lmdif_bc`** is covered only approximately (finite differences, above).
 - **Where the solver stops.** Stationarity of the limit points says nothing about the point where MINPACK's `ftol` or `xtol` test (`info` 1 to 3) stops the iteration. With blocked steps, with huge Jacobians on a face ([6.5](#65-known-limitations)), or with large residuals (Freudenstein-Roth), it can stop far from stationarity.
-- **A written proof for this exact variant**, including the departures, does not exist. [[CKPRS13]](#ref-ckprs13) give a short, self-contained proof of this kind, which can serve as a template.
+- **A written proof** exists for the variant R of #252, not for the method as it is now: [docs/box-constraints-proof.md](box-constraints-proof.md), above. [[CKPRS13]](#ref-ckprs13) give a short, self-contained proof of this kind.
 
 ### 6.5 Known limitations
 
@@ -964,7 +966,7 @@ The mechanisms of NONSCOMP $`n = 25`$, seed 5 and cmpfit's HS25 stop come from a
 - **The false stop at the start** ([6.5](#65-known-limitations), item 2): the active-bound test of the safeguard could ignore the bounds on which the gradient is zero, where the Cauchy path does not move; the scaling refinement below may help too. Neither has been tried.
 - **The exact first minimizer of the model along the projected path** for the Cauchy point, instead of backtracking. It is cheap for bounds ([[CGT00]](#ref-cgt00), section 17.3), and is what LANCELOT does.
 - **Scaling refinements:** a stateful scaling, which replaces the provisional $`d_j = 1`$ of [5.7](#57-the-scaling) by the column norm when $`x_j`$ leaves its bound (also for the variables frozen at the first iteration), and more generally ignoring the columns of variables on a bound when computing the scaling. The dropped Cauchy-start experiment ([section 13](#13-tried-and-dropped)) points in that direction.
-- **A written convergence proof** for this exact variant, covering the departures of [section 6.4](#64-what-this-gives-and-the-gaps): the open case of condition (3.4) of [[Mor88]](#ref-mor88) for the boundary start of the Cauchy search, and the identification of the active bounds with this Cauchy point and radius rule.
+- **Identification of the active bounds** with this Cauchy point and radius rule, in writing. The proof of global convergence for the variant R of #252 ([docs/box-constraints-proof.md](box-constraints-proof.md)) covers the open case of condition (3.4) of [[Mor88]](#ref-mor88) for the boundary start of the Cauchy search, but not identification.
 - **Where cminpack is slower** than SciPy's `dogbox` ([section 11](#11-a-one-time-comparison-with-other-solvers)), for example on combustion and Meyer. On the hard problems, cmpfit solves all 14 runs and is cheaper ([11.1](#111-the-hard-bound-constrained-problems-problems-12-to-17)); see #230, #246 and #247.
 
 ## 15. References
