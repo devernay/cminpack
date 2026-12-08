@@ -82,15 +82,23 @@ static real lmbc_decrease(int n, const real *fjac, int ldfjac,
    1e18) */
 #define LMBC_MAXHALF 60
 
+/* the last try of lmbc_cauchy is t = min(t0, LMBC_LASTT/beta): the decrease
+   condition holds for t <= 2 (1 - 0.1) / beta */
+#define LMBC_LASTT 1.8
+
 /* the generalized Cauchy point xc = P(x - t D^-2 g), the projection on the
    box of the scaled steepest-descent path, for the first t = t0, t0/2, ...
    with m(xc - x) - m(0) <= 0.1 g'(xc - x), where t0 = delta/|D^-1 g| keeps
-   |D (xc - x)| <= delta. Stores xc and sc = xc - x, and returns the scaled
-   model decrease of sc, with gc = g'sc/fnorm^2. The condition holds for
-   every small enough t if the projected path moves, so the search fails
-   only if it does not (g = 0 on the variables that are not frozen) or by
-   rounding: then there is no Cauchy point, xc = x, sc = 0, gc = 0, and the
-   return value is 0. wa: work array of length n. */
+   |D (xc - x)| <= delta. If the LMBC_MAXHALF values fail (by rounding, or
+   under a huge column with a small scale), t = min(t0, LMBC_LASTT/beta) is
+   tried last, with beta = |R P' D^-1|_F^2 = |J D^-1|_F^2 >= |J D^-1|^2, for
+   which the condition holds in exact arithmetic (docs/box-constraints.md,
+   5.5). Stores xc and sc = xc - x, and returns the scaled model decrease of sc,
+   with gc = g'sc/fnorm^2. The condition holds for every small enough t if
+   the projected path moves, so the search fails only if it does not (g = 0
+   on the variables that are not frozen) or by rounding: then there is no
+   Cauchy point, xc = x, sc = 0, gc = 0, and the return value is 0. wa: work
+   array of length n. */
 __cminpack_attr__
 static real lmbc_cauchy(int n, const real *x, const real *lb, const real *ub,
 	const real *diag, const real *g, real delta, const real *fjac,
@@ -98,15 +106,29 @@ static real lmbc_cauchy(int n, const real *x, const real *lb, const real *ub,
 	real *wa)
 {
     int j, k;
-    real t, xj, dec;
+    real t, t0, xj, dec, beta, temp;
 
     for (j = 0; j < n; ++j) {
         wa[j] = g[j] / diag[j];
     }
     t = __cminpack_func__(enorm)(n, wa);
     if (t > 0.) {
-        t = delta / t;
-        for (k = 0; k < LMBC_MAXHALF; ++k, t *= (real).5) {
+        t0 = delta / t;
+        for (k = 0, t = t0; k <= LMBC_MAXHALF; ++k, t *= (real).5) {
+            if (k == LMBC_MAXHALF) {
+                /* the last try: t = min(t0, LMBC_LASTT/beta). column j of */
+                /* R is column ipvt[j] of J P. */
+                beta = 0.;
+                for (j = 0; j < n; ++j) {
+                    temp = __cminpack_func__(enorm)(j + 1, &fjac[j * ldfjac])
+                        / diag[ipvt[j]-1];
+                    beta += temp * temp;
+                }
+                t = t0;
+                if (beta > 0. && (real)LMBC_LASTT / beta < t0) {
+                    t = (real)LMBC_LASTT / beta;
+                }
+            }
             for (j = 0; j < n; ++j) {
                 xj = x[j] - t * ((g[j] / diag[j]) / diag[j]);
                 if (lb != NULL && xj < lb[j]) {

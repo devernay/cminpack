@@ -47,7 +47,7 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
     int iflag;
     real delta = 0.;
     real ratio;
-    real fnorm, gnorm, pnorm, xnorm = 0., fnorm1, actred, dirder, 
+    real fnorm, gnorm, pnorm = 0., xnorm = 0., fnorm1, actred, dirder, 
 	    epsmch, prered;
     int info;
     const int bounded = (lb != NULL || ub != NULL);
@@ -56,7 +56,7 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
     /* with bounds, the LM step uses the radius min(delta, deltal), and */
     /* deltal is binding when it is the smaller one and par > 0 */
     real deltal = 0.;
-    int binding = 0;
+    int binding = 0, pscaled = 0;
 
 /*     ********** */
 
@@ -510,6 +510,24 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
             }
             pnorm = __cminpack_func__(enorm)(n, wa3);
 
+/*           with bounds, a step longer than LMBC_PMAX = 1.1 times its */
+/*           radius (only after the 10 iterations of lmpar) is scaled */
+/*           back to that length, and counts as shortened. */
+
+            pscaled = 0;
+            if (bounded) {
+                temp = (real)LMBC_PMAX * min(delta,deltal);
+                if (pnorm > temp) {
+                    temp /= pnorm;
+                    for (j = 0; j < n; ++j) {
+                        wa1[j] *= temp;
+                        wa2[j] = x[j] + wa1[j];
+                    }
+                    pnorm *= temp;
+                    pscaled = 1;
+                }
+            }
+
 /*           on the first iteration, adjust the initial step bound. */
 
             if (iter == 1) {
@@ -525,6 +543,9 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
                 pnorm = __cminpack_func__(lmbc_step)(n, x, lb, ub, diag, delta, fjac, ldfjac,
                                   ipvt, fnorm, epsmch, wa1, wa2, &prered_bc,
                                   &dirder_bc, &shortened, wab, wa3);
+                if (pscaled) {
+                    shortened = 1;
+                }
             }
 
 /*           evaluate the function at x + p and calculate its norm. */
