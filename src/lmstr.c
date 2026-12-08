@@ -42,6 +42,10 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
     const int bounded = (lb != NULL || ub != NULL);
     real prered_bc = 0., dirder_bc = 0.;
     int shortened = 0;
+    /* with bounds, the LM step uses the radius min(delta, deltal), and */
+    /* deltal is binding when it is the smaller one and par > 0 */
+    real deltal = 0.;
+    int binding = 0;
 
 /*     ********** */
 
@@ -412,6 +416,23 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
             if (delta == 0.) {
                 delta = factor;
             }
+
+/*        with bounds, the radius of the LM step starts at delta, and with */
+/*        mode 1, the norm of the scaled x in the xtol test leaves out the */
+/*        variables whose scale is 1, the provisional scale of a variable */
+/*        on a bound (but delta above uses the whole norm). */
+
+            if (bounded) {
+                deltal = delta;
+                if (mode != 2) {
+                    for (j = 0; j < n; ++j) {
+                        if (diag[j] == 1.) {
+                            wa3[j] = 0.;
+                        }
+                    }
+                    xnorm = __cminpack_func__(enorm)(n, wa3);
+                }
+            }
         }
 
 /*        compute the norm of the scaled gradient. */
@@ -456,16 +477,36 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 d1 = diag[j], d2 = wa2[j];
                 diag[j] = max(d1,d2);
             }
+
+/*           with bounds, if diag grew, scale the radii by the growth of */
+/*           |D s|, where s (in wab + n) is the last step and pnorm its */
+/*           |D s| with the previous diag. this keeps the trust region */
+/*           as large along s in the units of x. */
+
+            if (bounded && iter > 1 && pnorm > 0.) {
+                for (j = 0; j < n; ++j) {
+                    wa3[j] = diag[j] * wab[n + j];
+                }
+                temp = __cminpack_func__(enorm)(n, wa3) / pnorm;
+                if (temp > 1.) {
+                    delta *= temp;
+                    deltal *= temp;
+                    par /= temp * temp;
+                }
+            }
         }
 
 /*        beginning of the inner loop. */
 
         do {
 
-/*           determine the levenberg-marquardt parameter. */
+/*           determine the levenberg-marquardt parameter (with bounds, */
+/*           for the radius min(delta, deltal)). */
 
-            __cminpack_func__(lmpar)(n, fjac, ldfjac, ipvt, diag, qtf, delta,
+            __cminpack_func__(lmpar)(n, fjac, ldfjac, ipvt, diag, qtf,
+                  bounded ? min(delta,deltal) : delta,
                   &par, wa1, wa2, wa3, wa4);
+            binding = bounded && deltal < delta && par > 0.;
 
 /*           store the direction p and x + p. calculate the norm of p. */
 
@@ -480,6 +521,9 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
 
             if (iter == 1) {
                 delta = min(delta,pnorm);
+                if (bounded) {
+                    deltal = min(deltal,pnorm);
+                }
             }
 
 /*           with bounds, take a step that stays in the box (lmbc_step). */
@@ -555,17 +599,37 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 }
                 /* Computing MIN */
                 d1 = pnorm / p1;
+                /* with bounds, the same rule for deltal */
+                if (bounded) {
+                    deltal = temp * min(deltal,d1);
+                }
                 delta = temp * min(delta,d1);
                 par /= temp;
             } else {
                 if (par == 0. || ratio >= p75) {
-                    /* with bounds, a step shortened by lmbc_step must */
-                    /* not shrink delta */
-                    if (!(bounded && shortened) || pnorm / p5 > delta) {
+                    if (!bounded) {
                         delta = pnorm / p5;
+                    } else if (shortened) {
+                        /* a step shortened by lmbc_step must not shrink */
+                        /* delta, but deltal follows the step, so that the */
+                        /* next LM step is more likely to fit in the box */
+                        if (pnorm / p5 > delta) {
+                            delta = pnorm / p5;
+                        }
+                        deltal = max(pnorm / p5, p5 * deltal);
+                    } else if (binding) {
+                        /* deltal limited the step: keep delta */
+                        deltal = pnorm / p5;
+                    } else {
+                        delta = pnorm / p5;
+                        deltal = delta;
                     }
                     par = p5 * par;
                 }
+                /* otherwise, delta and deltal are kept */
+            }
+            if (bounded && deltal > delta) {
+                deltal = delta;
             }
 
 /*           test for successful iteration. */
@@ -577,6 +641,18 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 for (j = 0; j < n; ++j) {
                     x[j] = wa2[j];
                     wa2[j] = diag[j] * x[j];
+                }
+
+/*              with bounds, keep the step for the scaling of the radii, */
+/*              and leave the provisional scales out of xnorm (above). */
+
+                if (bounded) {
+                    for (j = 0; j < n; ++j) {
+                        wab[n + j] = wa1[j];
+                        if (mode != 2 && diag[j] == 1.) {
+                            wa2[j] = 0.;
+                        }
+                    }
                 }
                 for (i = 0; i < m; ++i) {
                     fvec[i] = wa4[i];

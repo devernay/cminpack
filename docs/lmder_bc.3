@@ -91,10 +91,13 @@ The iteration is MINPACK's Levenberg-Marquardt iteration, changed only when
 some bound is finite: the variables on a bound that the gradient pushes
 outward are frozen; the step is shortened to stay in the box and snapped onto
 the bounds; the predicted reduction is computed for the step actually taken;
-the step is replaced by the Cauchy step (a projected scaled-gradient step,
-found by backtracking) when it decreases the model much less, or drops a
-bound active at the Cauchy point; and a successful shortened step does not
-shrink the trust-region radius.
+a step that drops a bound active at the Cauchy point (a projected
+scaled-gradient step, found by backtracking) has those components put back
+on their bound, and the step is replaced by the Cauchy step when it
+decreases the model much less; a successful shortened step does not shrink
+the trust-region radius, while the Levenberg-Marquardt step uses a radius of
+its own, which follows the steps that fit in the box; and with mode = 1,
+the radii grow with the scaling.
 .B lmdif_bc
 takes each forward-difference step towards the inside of the box, and spends
 no function evaluation on a fixed variable.
@@ -155,19 +158,24 @@ that is very large near a face can still slow the solver, or stop it at a
 wrong point. mode = 2 can help, though not in every case; otherwise, move
 the bound off the singularity.
 .IP \(bu 2
-Known limitation: when a variable is very close to a bound but not on it,
-the step is scaled as a whole to stay in the box, and progress can be very
-slow; the solver may then stop on
-.I maxfev
-or with
+With mode = 1, the
+.I xtol
+test (\fIinfo\fR = 2 or 3), and the test for
 .I info
-= 1 at a point that is not stationary (HATFLDB from x2 = 0, for example).
+= 7, compare the radius with the norm of diag*x without the variables whose
+scale diag[j] is exactly 1: the provisional scale of a variable that starts
+on a bound (or of a zero column), as long as its column norm has not
+exceeded 1. So a variable that stays on its bound does not stop the solver
+early. If every diag[j] is 1, these tests cannot stop the solver, unless
+the radius drops to 0. The
+initial radius, factor times the norm of diag*x, uses all the variables.
+With mode = 2, the tests are those of the unbounded functions.
 .IP \(bu 2
-Known limitation: with a Jacobian that is huge on a face, the solver can
-stop at once at a wrong point, with
+Known limitation: when a variable is left very close to a bound, but not on
+it, where the Jacobian is huge (sqrt(x[j]) near lb[j] = 0, for example),
+the linear model can be far off there, and the solver can stop with
 .I info
-= 2, with mode = 1 or 2 (HATFLDB from x3 = x4 = 0 with a derivative of
-about 1e15 at 0, for example).
+= 2 at a point that is not stationary.
 .IP \(bu 2
 If no bound is finite, the results are exactly those of the unbounded
 function.

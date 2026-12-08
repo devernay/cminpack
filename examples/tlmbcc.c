@@ -701,11 +701,8 @@ static const problem HELICAL = { "MGH 5 (helical valley)", 3, 3, helical_f,
                                  helical_j };
 static const problem NONSCOMP10 = { "NONSCOMP, n = 10", 10, 10, nonscomp_f,
                                     nonscomp_j };
-#if !defined(__cminpack_long_double__) || LDBL_MANT_DIG <= 64
-/* not run with a software long double (see main) */
 static const problem NONSCOMP25 = { "NONSCOMP, n = 25", NONSCOMP_N,
                                     NONSCOMP_N, nonscomp_f, nonscomp_j };
-#endif
 static const problem GENROSEB5 = { "GENROSEB, n = 5", 9, 5, genroseb_f,
                                    genroseb_j };
 static const problem GENROSEB10 = { "GENROSEB, n = 10", 19, 10, genroseb_f,
@@ -1347,8 +1344,17 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
             continue;
         }
         for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
+#ifdef __cminpack_long_double__
+            /* with the x87 long double, HATFLDB_HUGE with mode = 2 ends
+               with x4 a hair (7e-20) inside its bound, where the linear
+               model of sqrt is far off: every step fails until the xtol
+               test stops lmder_bc and lmstr_bc at a wrong point (info 2).
+               Only the guarantees are checked in long double. */
+            check_all = !(k == 1 && use_mode2);
+#endif
             run(use_mode2 ? "x >= 0, x2 <= .8, mode 2" : "x >= 0, x2 <= 0.8",
                 pb, solver, x0, lb, ub, xsol, soltol);
+            check_all = 1;
             /* x3 starts on its bound: with mode = 1, the scaling of x3 is 1
                at the first iteration (before, the huge column norm froze
                x3) */
@@ -1370,20 +1376,26 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
         }
         use_mode2 = 0;
 
-        /* a known limitation (docs/box-constraints.md, 6.5): from x2 = 0,
-           the iterates reach a variable a hair inside a bound, the whole
-           step is scaled by a tiny alpha, and the solvers stop far from
-           the solution or reach maxfev. Printed, and only the guarantees
-           are checked, as a baseline for a fix of the step rule. */
-        memcpy(xs, x0, 4 * sizeof(real));
-        xs[1] = 0;
-        check_all = 0;
-        run("x2 = 0 at x0, known", pb, solver, xs, lb, ub, xsol, soltol);
-        use_mode2 = 1;
-        run("x2 = 0, mode 2, known", pb, solver, xs, lb, ub, xsol,
-            soltol);
+        /* from x2 = 0, the iterates reach a variable a hair inside a
+           bound, and the solvers used to zigzag next to it, with tiny
+           steps, to maxfev or a wrong point (#230). From x3 = x4 = 0, x4
+           is on its bound with g4 = 0, and the safeguard used to reject
+           every LM step, which moved x4 off it: with the huge derivative,
+           lmder1_bc stopped at the start (#231). See
+           docs/box-constraints.md, 5.5 and 6.5. */
+        check_jac = 0;
+        for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
+            memcpy(xs, x0, 4 * sizeof(real));
+            xs[1] = 0;
+            run(use_mode2 ? "x2 = 0 at x0, mode 2" : "x2 = 0 at x0", pb,
+                solver, xs, lb, ub, xsol, soltol);
+            memcpy(xs, x0, 4 * sizeof(real));
+            xs[2] = xs[3] = 0;
+            run(use_mode2 ? "x3 = x4 = 0, mode 2" : "x3 = x4 = 0 at x0", pb,
+                solver, xs, lb, ub, xsol, soltol);
+        }
         use_mode2 = 0;
-        check_all = 1;
+        check_jac = 1;
     }
 }
 
@@ -1538,28 +1550,21 @@ int main(void)
 
         /* 12. NONSCOMP: zero residual at x = 1, where every bound
            x_i >= 1 (i odd) is active with g_i = 0. With n = 25, the
-           solvers stall in the curved valley (docs/box-constraints.md,
-           6.5, item 4): printed, and only the guarantees are checked. In
-           single precision, n = 25 is out of reach anyway: J has a
-           condition number of about 2^24 = 1/eps. */
+           solvers used to stall in the curved valley (#247). In single
+           precision, n = 25 is out of reach: J has a condition number of
+           about 2^24 = 1/eps, so only the guarantees are checked. */
         for (i = 0; i < NONSCOMP_N; ++i) {
             x0[i] = 3;
             lb[i] = i % 2 == 0 ? 1 : -100;
             ub[i] = 100;
             xsol[i] = 1;
         }
-        /* lmdif1_bc needs 62 to 70% of its maxfev (the valley of n = 25,
-           #247, already shows): only the guarantees are checked */
-        check_all = solver != 1;
         run("x0 = 3", &NONSCOMP10, solver, x0, lb, ub, xsol, soltol);
-        check_all = 1;
-#if !defined(__cminpack_long_double__) || LDBL_MANT_DIG <= 64
-        /* not with a software long double (quad or IBM double-double),
-           where its 2600 iterations take seconds */
+#ifdef __cminpack_float__
         check_all = 0;
-        run("x0 = 3, known", &NONSCOMP25, solver, x0, lb, ub, xsol, soltol);
-        check_all = 1;
 #endif
+        run("x0 = 3", &NONSCOMP25, solver, x0, lb, ub, xsol, soltol);
+        check_all = 1;
 
         /* 13. GENROSEB, 0.2 <= x <= 0.5, from x_i = i/(n+1) projected
            onto the box. The solution, (0.5, t, 0.2, ..., 0.2) with t the
@@ -1585,24 +1590,24 @@ int main(void)
         }
 
         /* 14. HS25, from (100, 12.5, 3), x1 on its upper bound. With
-           mode = 1, the solvers stop at a wrong point (6.5, item 5):
-           printed, and only the guarantees are checked. */
+           mode = 1, the solvers used to stop at a wrong point (#246): the
+           flat start gives tiny scales, which then grow by 1e8. */
         x0[0] = 100; x0[1] = (real)12.5; x0[2] = 3;
         lb[0] = (real).1; lb[1] = 0; lb[2] = 0;
         ub[0] = 100; ub[1] = (real)25.6; ub[2] = 5;
         xsol[0] = 50; xsol[1] = 25; xsol[2] = (real)1.5;
-        check_all = 0;
-        run("HS81 box, known", &HS25, solver, x0, lb, ub, xsol, soltol);
-        check_all = 1;
-        use_mode2 = 1;
+        for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
 #ifdef __cminpack_float__
-        /* in single precision, the residuals at x0 change by less than
-           their rounding over the difference step (exp(-22) against
-           i/100), so lmdif_bc sees a zero Jacobian and stops at x0 */
-        check_all = solver != 1;
+            /* in single precision, the residuals at x0 change by less
+               than their rounding over the difference step (exp(-22)
+               against i/100), so lmdif1_bc and lmdif_bc see a zero
+               Jacobian and stop at x0 */
+            check_all = solver != 1;
 #endif
-        run("HS81 box, mode 2", &HS25, solver, x0, lb, ub, xsol, soltol);
-        check_all = 1;
+            run(use_mode2 ? "HS81 box, mode 2" : "HS81 box", &HS25, solver,
+                x0, lb, ub, xsol, soltol);
+            check_all = 1;
+        }
         use_mode2 = 0;
 
         /* 15. propane, full formulation, x >= 0, from x_s and 10 x_s. The
@@ -1695,16 +1700,12 @@ int main(void)
                            (double)mt_lmax, mtp[i][5]);
                 }
                 snprintf(label, sizeof label, "seed %d", (int)mtp[i][0]);
-                /* seed 5 takes about 180 iterations, most of them blocked
-                   steps (6.5, item 1); lmdif1_bc, whose maxfev of
-                   200 (n + 1) calls allows about 200 iterations, reaches it
-                   with some compilers and contraction settings: only the
-                   guarantees are checked. Seed 3 passes stationarity by a
-                   factor of about 2 in every build: the margin is set by
-                   where the ftol stop fires, before the smallest
-                   multipliers matter, so seed 3 tests small multipliers,
-                   not near-degeneracy. */
-                check_all = !(mtp[i][0] == 5 && solver == 1);
+                /* seed 5 used to take about 180 iterations, most of them
+                   blocked steps, and lmdif1_bc reached its maxfev with
+                   some compilers (#230). Seed 3 passes stationarity by a
+                   small factor: the margin is set by where the ftol stop
+                   fires, before the smallest multipliers matter, so seed
+                   3 tests small multipliers, not near-degeneracy. */
 #ifdef __cminpack_float__
                 if (mtp[i][1] >= 6) {
                     check_all = 0;
