@@ -324,7 +324,9 @@ int CMINPACK_EXPORT __cminpack_func__(lmder)( __cminpack_decl_fcnder_mn__
    lwa >= m*n + 8*n + m for lmdif1_bc, lwa >= 8*n + m for lmder1_bc.
    The function is never evaluated outside the box, and the iterates may be
    exactly on a bound, so the Jacobian must be finite there (e.g. for
-   sqrt(x[j]) with lb[j] = 0, return a large finite derivative at 0). With
+   sqrt(x[j]) with lb[j] = 0, return a derivative with a moderate cap,
+   such as 1/(2*sqrt(max(x[j], sqrt(eps)))) with eps the machine precision;
+   lmdif_bc needs no cap). With
    mode = 1, the scaling of x[j] does not grow while x[j] is on a bound, and
    is 1 at the first iteration if x[j] starts on a bound, but a Jacobian
    that is very large near a face can still slow the solver, or stop it at

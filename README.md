@@ -20,7 +20,9 @@ libraries built, as a list of variants: `s` (float, `cminpacks`), `d` (double,
 as C++ with the `half` type of Imath or OpenEXR 2), `l` (double with BLAS
 and LAPACK, `cminpackl`), or `all` (the default: `s`, `d`, and `ld` where long
 double is wider than double), e.g. `cmake -B build "-DCMINPACK_PRECISION=s;d;ld;l"`.
-`USE_BLAS` and `USE_LAPACK` make the plain libraries use BLAS and LAPACK. See
+`USE_BLAS` and `USE_LAPACK` make the plain libraries use BLAS and LAPACK. On
+macOS, a non-CMake build of single precision with `USE_BLAS` against a BLAS
+other than Accelerate (e.g. OpenBLAS) needs `-DCMINPACK_BLAS_F2C=0`. See
 the project home page for the other build options (shared libraries...). A plain
 `Makefile` is also provided for backward compatibility: type `make` to compile
 and `make install` to install in /usr/local, or modify the Makefile to suit
@@ -355,6 +357,12 @@ History
     instead of 12, and `lmder_bc` at 72% of cmpfit's cost; `tlmbcc` gates
     these runs. Without a finite bound, the results are unchanged
     [#252](https://github.com/devernay/cminpack/issues/252)
+  - Fix single precision with `USE_BLAS` and a BLAS other than Accelerate on
+    macOS (OpenBLAS): `sdot` and `snrm2` were declared as returning double,
+    Accelerate's f2c convention, on every Apple platform. CMake now defines
+    `CMINPACK_BLAS_F2C` to 1 only for Accelerate, and CI tests OpenBLAS on
+    macOS
+    [#245](https://github.com/devernay/cminpack/issues/245)
   - `tlmbcc` runs seven more problems that are hard because of the bounds
     [#256](https://github.com/devernay/cminpack/issues/256): DECONVB,
     LINVERSE and PALMER1 (CUTEst), the human heart dipole of MINPACK-2,
@@ -367,6 +375,13 @@ History
     whether `lmder_bc` and `lmstr_bc` reach the zero residual depends on
     the build [#262](https://github.com/devernay/cminpack/issues/262), so
     `tlmbcc` checks only stationarity there
+  - CI runs `make checklapack` with the reference BLAS and LAPACK (the
+    CMake jobs keep OpenBLAS)
+    [#249](https://github.com/devernay/cminpack/issues/249)
+  - `make check`: in the `ctest` step, a test that fails to build no longer
+    stops the informational float, long double and half runs before any test
+    runs; the other tests still run, and the summary lists it as `name(build)`
+    [#250](https://github.com/devernay/cminpack/issues/250)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

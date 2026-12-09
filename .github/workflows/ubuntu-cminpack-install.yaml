@@ -93,14 +93,17 @@ jobs:
       - name: Test the Makefile route (make check, make checklapack)
         if: ${{ matrix.MAKE_CHECK == 'ON' }}
         run: |
-          sudo apt-get install -y liblapack-dev libopenblas-dev
+          sudo apt-get install -y liblapack-dev libblas-dev
+          # the reference (netlib) BLAS and LAPACK, even if OpenBLAS is
+          # installed; the CMake jobs test OpenBLAS (#249)
+          sudo update-alternatives --set libblas.so.3-x86_64-linux-gnu /usr/lib/x86_64-linux-gnu/blas/libblas.so.3
+          sudo update-alternatives --set liblapack.so.3-x86_64-linux-gnu /usr/lib/x86_64-linux-gnu/lapack/liblapack.so.3
+          readlink -f /usr/lib/x86_64-linux-gnu/libblas.so.3 /usr/lib/x86_64-linux-gnu/liblapack.so.3
           cd cminpack
           # the documented default: tests at -O0, library at -O3 (tenormfast
           # tolerates the FMA contraction differences between them, #235)
           make check
-          # OpenBLAS, as in the CMake jobs: with the reference BLAS (-lblas),
-          # ltlmbcc fails on MGH problem 2, n=5, m=50, x1 <= mid (#249)
-          make checklapack LDADD_L="-llapack -lopenblas"
+          make checklapack LDADD_L="-llapack -lblas"
           make veryclean
           git status --short --ignored
           test -z "$(git status --short --ignored)"

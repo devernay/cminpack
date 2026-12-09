@@ -14,8 +14,18 @@
 #ifndef __cminpack_blasint__
 #define __cminpack_blasint__ int
 #endif
-#if defined(__APPLE__) && defined(__cminpack_float__)
-/* Accelerate's Fortran BLAS returns double from single precision functions */
+/* sdot and snrm2 return double in Accelerate's Fortran BLAS (the f2c
+   convention) and float in the others (OpenBLAS, reference BLAS, ...).
+   CMake defines CMINPACK_BLAS_F2C to 1 for Accelerate and to 0 otherwise;
+   without it, the f2c convention is assumed on Apple platforms (#245). */
+#ifndef CMINPACK_BLAS_F2C
+#ifdef __APPLE__
+#define CMINPACK_BLAS_F2C 1
+#else
+#define CMINPACK_BLAS_F2C 0
+#endif
+#endif
+#if CMINPACK_BLAS_F2C && defined(__cminpack_float__)
 #define __cminpack_blasreal__ double
 #else
 #define __cminpack_blasreal__ __cminpack_real__
