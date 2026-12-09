@@ -16,6 +16,8 @@ INCLUDES = -Iinclude -Isrc
 #LIBSUFFIX=l
 #CFLAGS="-O3 -g -Wall -Wextra -DUSE_BLAS -DUSE_LAPACK"
 CFLAGS_L=$(CFLAGS) -DUSE_BLAS -DUSE_LAPACK
+# Single precision with -DUSE_BLAS on macOS and a BLAS other than Accelerate
+# (e.g. OpenBLAS) also needs -DCMINPACK_BLAS_F2C=0 in CFLAGS (issue #245)
 LDADD_L=-framework Accelerate
 
 ### configuration for the long double version:

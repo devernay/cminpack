@@ -20,7 +20,9 @@ libraries built, as a list of variants: `s` (float, `cminpacks`), `d` (double,
 as C++ with the `half` type of Imath or OpenEXR 2), `l` (double with BLAS
 and LAPACK, `cminpackl`), or `all` (the default: `s`, `d`, and `ld` where long
 double is wider than double), e.g. `cmake -B build "-DCMINPACK_PRECISION=s;d;ld;l"`.
-`USE_BLAS` and `USE_LAPACK` make the plain libraries use BLAS and LAPACK. See
+`USE_BLAS` and `USE_LAPACK` make the plain libraries use BLAS and LAPACK. On
+macOS, a non-CMake build of single precision with `USE_BLAS` against a BLAS
+other than Accelerate (e.g. OpenBLAS) needs `-DCMINPACK_BLAS_F2C=0`. See
 the project home page for the other build options (shared libraries...). A plain
 `Makefile` is also provided for backward compatibility: type `make` to compile
 and `make install` to install in /usr/local, or modify the Makefile to suit
