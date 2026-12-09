@@ -46,8 +46,7 @@ FMINPACK=../fortran/libminpack.a
 #LIBSUFFIX=l
 #CFLAGS="-O3 -g -Wall -Wextra -DUSE_BLAS -DUSE_LAPACK"
 CFLAGS_L=$(CFLAGS) -DUSE_BLAS -DUSE_LAPACK
-# On Linux, override it with OpenBLAS: make checklapack LDADD_L="-llapack -lopenblas"
-# (with the reference BLAS, -lblas, ltlmbcc fails: issue #249)
+# On Linux, override it: make checklapack LDADD_L="-llapack -lblas" (or -lopenblas)
 LDADD_L=-framework Accelerate
 
 ### configuration for the long double version:
