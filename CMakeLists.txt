@@ -165,20 +165,27 @@ if (USE_LAPACK OR cminpackl IN_LIST cminpack_libs)
   endif ()
 endif ()
 
-# Half precision: the half type of OpenEXR 2 (OpenEXR/half.h, libHalf) or of
-# Imath 3 (Imath/half.h, libImath). The sources are compiled as C++.
+# Half precision: the half type of Imath 3 (Imath/half.h, the Imath::Imath
+# target of its CMake package) or of OpenEXR 2 (OpenEXR/half.h, libHalf).
+# The sources are compiled as C++.
 if (cminpackh IN_LIST cminpack_libs)
   enable_language (CXX)
   # same preference as cminpack.h: OpenEXR 2 first, so that the header and
   # the library come from the same install
-  find_path (HALF_INCLUDE_DIR NAMES OpenEXR/half.h Imath/half.h)
-  find_library (HALF_LIBRARY NAMES Half Half-2_5 Half-2_4 Half-2_3
-    Imath Imath-3_2 Imath-3_1 Imath-3_0)
-  if (NOT HALF_INCLUDE_DIR OR NOT HALF_LIBRARY)
-    message (FATAL_ERROR "CMINPACK_PRECISION contains h (half precision) but "
-      "neither Imath nor OpenEXR 2 was found (HALF_INCLUDE_DIR=${HALF_INCLUDE_DIR}, "
-      "HALF_LIBRARY=${HALF_LIBRARY}). Install Imath (e.g. libimath-dev) or "
-      "set HALF_INCLUDE_DIR and HALF_LIBRARY.")
+  find_path (HALF_INCLUDE_DIR NAMES OpenEXR/half.h)
+  if (NOT HALF_INCLUDE_DIR)
+    find_package (Imath CONFIG QUIET)
+  endif ()
+  if (NOT Imath_FOUND)
+    find_path (HALF_INCLUDE_DIR NAMES OpenEXR/half.h Imath/half.h)
+    find_library (HALF_LIBRARY NAMES Half Half-2_5 Half-2_4 Half-2_3
+      Imath Imath-3_2 Imath-3_1 Imath-3_0)
+    if (NOT HALF_INCLUDE_DIR OR NOT HALF_LIBRARY)
+      message (FATAL_ERROR "CMINPACK_PRECISION contains h (half precision) but "
+        "neither Imath nor OpenEXR 2 was found (HALF_INCLUDE_DIR=${HALF_INCLUDE_DIR}, "
+        "HALF_LIBRARY=${HALF_LIBRARY}). Install Imath (e.g. libimath-dev), "
+        "set Imath_DIR, or set HALF_INCLUDE_DIR and HALF_LIBRARY.")
+    endif ()
   endif ()
   CMINPACK_CXX_SOURCES (cminpackh_srcs ${cminpack_srcs})
 endif ()
@@ -207,7 +214,11 @@ foreach (cminpack_lib ${cminpack_libs})
     set(PC_CMINPACK_CFLAGS "-D${cminpack_define}")
   endif ()
   set (pc_libs)
-  if (cminpack_lib STREQUAL cminpackh)
+  set (PC_CMINPACK_REQUIRES)
+  if (cminpack_lib STREQUAL cminpackh AND Imath_FOUND)
+    target_link_libraries (${cminpack_lib} PUBLIC Imath::Imath)
+    set (PC_CMINPACK_REQUIRES " Imath")
+  elseif (cminpack_lib STREQUAL cminpackh)
     target_include_directories (${cminpack_lib} PUBLIC ${HALF_INCLUDE_DIR})
     target_link_libraries (${cminpack_lib} PUBLIC ${HALF_LIBRARY})
     string (APPEND PC_CMINPACK_CFLAGS " -I${HALF_INCLUDE_DIR}")
@@ -316,6 +327,18 @@ foreach (cminpack_lib ${cminpack_libs})
 
 endforeach ()
 
-install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::)
+if (cminpackh IN_LIST cminpack_libs AND Imath_FOUND)
+  # the exported targets need Imath::Imath: load it before them
+  install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::
+    FILE CMinpackTargets.cmake)
+  file (WRITE ${CMAKE_CURRENT_BINARY_DIR}/CMinpackConfig.cmake
+    "include (CMakeFindDependencyMacro)\n"
+    "find_dependency (Imath CONFIG)\n"
+    "include (\"\${CMAKE_CURRENT_LIST_DIR}/CMinpackTargets.cmake\")\n")
+  install (FILES ${CMAKE_CURRENT_BINARY_DIR}/CMinpackConfig.cmake
+    DESTINATION share/cminpack)
+else ()
+  install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::)
+endif ()
 
 add_subdirectory (examples)

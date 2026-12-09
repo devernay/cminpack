@@ -7,6 +7,6 @@ includedir=${prefix}/@CMINPACK_INCLUDE_INSTALL_DIR@
 Name: CMinPack
 Description: CMinPack
 Version: @CMINPACK_VERSION@
-Requires:
+Requires:@PC_CMINPACK_REQUIRES@
 Libs: -L${libdir} -l@cminpack_lib@@cminpack_suffix@ @PC_CMINPACK_LIBM@ @PC_CMINPACK_LIBBLAS@ @PC_CMINPACK_LDFLAGS@
 Cflags: -I${includedir} @PC_CMINPACK_CFLAGS@ @CMINPACK_CFLAGS@

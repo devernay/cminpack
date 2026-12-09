@@ -318,6 +318,12 @@ History
     multiply-adds differently in the two versions of `enorm` and in the test
     (gcc 16 on arm64)
     [#235](https://github.com/devernay/cminpack/issues/235)
+  - CMake finds Imath for the half library `cminpackh` with
+    `find_package(Imath CONFIG)` and links `Imath::Imath`; the installed
+    `CMinpackConfig.cmake` loads Imath with `find_dependency`, and
+    `cminpackh.pc` requires `Imath`, instead of recording absolute paths.
+    OpenEXR 2 is still found by its header and library
+    [#237](https://github.com/devernay/cminpack/issues/237)
   - `tlmbcc` runs six problems that are hard because of the bounds
     [#241](https://github.com/devernay/cminpack/issues/241): NONSCOMP and
     GENROSEB (CUTEst), HS25, the full propane combustion of MINPACK-2,
