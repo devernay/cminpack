@@ -349,6 +349,18 @@ History
     instead of 12, and `lmder_bc` at 72% of cmpfit's cost; `tlmbcc` gates
     these runs. Without a finite bound, the results are unchanged
     [#252](https://github.com/devernay/cminpack/issues/252)
+  - `tlmbcc` runs seven more problems that are hard because of the bounds
+    [#256](https://github.com/devernay/cminpack/issues/256): DECONVB,
+    LINVERSE and PALMER1 (CUTEst), the human heart dipole of MINPACK-2,
+    four instances of a least-squares adaptation of the
+    Facchinei-Júdice-Soares generator, EX14_1_3 (MINLPLib) and Mathiesen's
+    equilibrium (MCPLIB), each checked against an independent
+    transcription. The study describes them, and compares
+    [#255](https://github.com/devernay/cminpack/pull/255) with the code
+    before it and with other solvers on 32 such runs. On DECONVB,
+    whether `lmder_bc` and `lmstr_bc` reach the zero residual depends on
+    the build [#262](https://github.com/devernay/cminpack/issues/262), so
+    `tlmbcc` checks only stationarity there
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
