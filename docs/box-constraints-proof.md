@@ -382,7 +382,7 @@ Theorem 6.6 and Corollary 6.7 of [[BMT90]](box-constraints.md#ref-bmt90) (pp. 33
 - **`lmdif_bc`.** Its model uses a forward-difference Jacobian, whose error, of order $`\sqrt{\varepsilon_{\mathrm M}}`$, does not tend to 0 with $`\Delta_k`$, while Lemma 7 needs the exact gradient. The theorem does not apply to it, as for the unbounded `lmdif`.
 - **Where the solver stops.** The theorem is about the infinite sequence. The `ftol` and `xtol` tests and the tests of `info` 6 to 8 can stop the solver anywhere; `info` 1 to 4 does not imply stationarity ([§7 of the study](box-constraints.md#7-current-limitations)). The `xtol` test's omission of the variables with $`d_j = 1`$ is not invariant under the change of scaling of Lemma 2, which is harmless here, since the stopping tests are off.
 - **Rates**, and convergence of the whole sequence without (10.1) and an isolated limit point.
-- **The other Cauchy points that were tried**, the generalized Cauchy point of [[CGT88a]](box-constraints.md#ref-cgt88a) with or without the repair ([§14 of the study](box-constraints.md#14-open-questions-and-future-work)): Lemma 3 is about the backtracking point.
+- **The other Cauchy points that were tried**, the generalized Cauchy point of [[CGT88a]](box-constraints.md#ref-cgt88a) with the repair ([§14 of the study](box-constraints.md#14-open-questions-and-future-work)): Lemma 3 is about the backtracking point.
 
 What the proof uses from the implementation:
 - the Cauchy step at the full radius $`\Delta_k`$, not $`\hat\Delta_k`$;
