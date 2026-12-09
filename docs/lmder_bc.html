@@ -121,8 +121,13 @@
   <li>The function is never evaluated outside the box.</li>
   <li>The iterates can be exactly on a bound, so the Jacobian must be finite
       there: a NaN or infinite Jacobian column, also on a bound, stops the
-      solver with <i>info</i> = 0 unless the residual is zero (for sqrt(x[j])
-      with lb[j] = 0, return a large finite derivative at 0). With mode = 1, the scaling of x[j] does not grow while x[j] is on a
+      solver with <i>info</i> = 0 unless the residual is zero. The solver cannot
+      use a non-finite derivative even when its sign is known: a NaN has no
+      sign, and an infinite slope into the box leaves no finite step. For
+      sqrt(x[j]) with lb[j] = 0, return a finite derivative below a moderate
+      cap, such as the derivative at sqrt(eps) for x[j] &lt; sqrt(eps), where
+      eps is the machine precision. <b>lmdif_bc</b> needs no cap: its forward
+      differences stay in the box, and are finite for sqrt(x[j]) at 0. With mode = 1, the scaling of x[j] does not grow while x[j] is on a
       bound, and is 1 at the first iteration if x[j] starts on a bound, but a
       Jacobian that is very large near a face can still slow the solver, or stop
       it at a wrong point. mode = 2 can help, though not in every case;
