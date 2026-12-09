@@ -367,6 +367,9 @@ History
     whether `lmder_bc` and `lmstr_bc` reach the zero residual depends on
     the build [#262](https://github.com/devernay/cminpack/issues/262), so
     `tlmbcc` checks only stationarity there
+  - CI runs `make checklapack` with the reference BLAS and LAPACK (the
+    CMake jobs keep OpenBLAS)
+    [#249](https://github.com/devernay/cminpack/issues/249)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
