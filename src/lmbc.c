@@ -86,7 +86,7 @@ static real lmbc_decrease(int n, const real *fjac, int ldfjac,
    condition holds for t <= 2 (1 - 0.1) / beta */
 #define LMBC_LASTT 1.8
 
-/* the generalized Cauchy point xc = P(x - t D^-2 g), the projection on the
+/* the backtracking Cauchy point xc = P(x - t D^-2 g), the projection on the
    box of the scaled steepest-descent path, for the first t = t0, t0/2, ...
    with m(xc - x) - m(0) <= 0.1 g'(xc - x), where t0 = delta/|D^-1 g| keeps
    |D (xc - x)| <= delta. If the LMBC_MAXHALF values fail (by rounding, or
@@ -231,7 +231,7 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
     }
     dec = lmbc_decrease(n, fjac, ldfjac, ipvt, g, fnorm, s, &gv, wa);
 
-/*     the safeguard: compare with the generalized Cauchy step. */
+/*     the safeguard: compare with the backtracking Cauchy step. */
 
     decc = lmbc_cauchy(n, x, lb, ub, diag, g, delta, fjac, ldfjac, ipvt,
                        fnorm, xc, sc, &gc, wa);

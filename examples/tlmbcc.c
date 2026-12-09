@@ -13,7 +13,7 @@
       is stationary (|P(x - g) - x|_inf <= eps^(1/4) (1 + |g|_inf), with g
       the gradient and P the projection on the box; see run() for that
       tolerance), x matches the solution where it is known (published,
-      exact, or computed and checked: docs/box-constraints.md, 10.1), and
+      exact, or computed and checked: docs/box-constraints.md, 2.3), and
       the function was never called outside the box. lmstr1_bc must also
       reach the |f| of lmder1_bc. A few runs from a known failure are
       printed but only the guarantees (see 4.) are checked. Problems 12 to
@@ -1383,7 +1383,7 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
            is on its bound with g4 = 0, and the safeguard used to reject
            every LM step, which moved x4 off it: with the huge derivative,
            lmder1_bc stopped at the start (#231). See
-           docs/box-constraints.md, 5.5 and 6.5. */
+           docs/box-constraints.md, 5.5 and appendix A. */
         check_jac = 0;
         for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
 #if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
@@ -1578,7 +1578,7 @@ int main(void)
         /* 13. GENROSEB, 0.2 <= x <= 0.5, from x_i = i/(n+1) projected
            onto the box. The solution, (0.5, t, 0.2, ..., 0.2) with t the
            real root of 200 t^3 + 61 t - 26 = 0, was computed (see
-           docs/box-constraints.md, 10.1). */
+           docs/box-constraints.md, 2.3). */
         for (i = 0; i < 2; ++i) {
             const problem *pb = i == 0 ? &GENROSEB5 : &GENROSEB10;
             int j;
@@ -1620,7 +1620,8 @@ int main(void)
         use_mode2 = 0;
 
         /* 15. propane, full formulation, x >= 0, from x_s and 10 x_s. The
-           solution, all positive, was computed (10.1). */
+           solution, all positive, was computed (docs/box-constraints.md,
+           2.3). */
         for (i = 0; i < 2; ++i) {
             static const real prop_sol[11] = {
                 (real)2.915725423895224214171L, (real)3.960942810808877310163L,
