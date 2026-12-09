@@ -272,7 +272,9 @@ CSELFPGM=$(filter-out $(HALFSKIP),$(CSELFALL))
 # ctest builds and runs every standard test and every self-check even if one
 # fails to build or fails, then lists the failures (a build failure as
 # name(build)) and fails: a caller that ignores the failure (the informational
-# float, long double and half runs) still sees every test run.
+# float, long double and half runs) still sees every test run. The continue
+# keeps a stale program whose rebuild failed from running. Because the recipe
+# contains $(MAKE), make -n runs it for real.
 ctest: $(MINPACK) | cmpfiles
 	@echo "*** Running standard tests (calling CMINPACK from C using $(MINPACK))"
 	@failed=; \

@@ -370,9 +370,9 @@ History
   - CI runs `make checklapack` with the reference BLAS and LAPACK (the
     CMake jobs keep OpenBLAS)
     [#249](https://github.com/devernay/cminpack/issues/249)
-  - `make check`: a test that fails to build no longer stops the
-    informational float, long double and half runs before any test runs;
-    the other tests still run, and the summary lists it as `name(build)`
+  - `make check`: in the `ctest` step, a test that fails to build no longer
+    stops the informational float, long double and half runs before any test
+    runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
 
 * version 1.3.16 (27/11/2026):
