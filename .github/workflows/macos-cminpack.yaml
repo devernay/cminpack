@@ -42,3 +42,50 @@ jobs:
           make veryclean
           git status --short --ignored
           test -z "$(git status --short --ignored)"
+
+  # one job per configuration that the job above does not cover (#239)
+  cminpack-macos-cmake:
+    name: cminpack (macOS, ${{ matrix.NAME }})
+    runs-on: macos-latest
+
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # the l (BLAS + LAPACK from Accelerate) and h (Homebrew Imath)
+          # variants, installed and used through their pkg-config files; no
+          # ld: long double is double on arm64
+          - { NAME: 'd, l and h variants', GENERATOR: 'Unix Makefiles', CONFIG: 'Release', CMINPACK_PRECISION: 'd;l;h', PKG_CONFIG: 'ON' }
+          # the Xcode generator, a multi-configuration one: the blasint_types
+          # check failed only there (#240)
+          - { NAME: 'Xcode', GENERATOR: 'Xcode', CONFIG: 'Debug', CMINPACK_PRECISION: 'all' }
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install Imath
+        if: ${{ matrix.PKG_CONFIG == 'ON' }}
+        run: brew install imath pkgconf
+
+      - name: Configure
+        run: cmake -G "${{ matrix.GENERATOR }}" -DCMAKE_BUILD_TYPE=${{ matrix.CONFIG }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" --install-prefix $RUNNER_TEMP/install -S . -B $RUNNER_TEMP/build
+
+      - name: Build
+        run: cmake --build $RUNNER_TEMP/build --config ${{ matrix.CONFIG }} -j4
+
+      - name: Test
+        run: ctest --test-dir $RUNNER_TEMP/build -C ${{ matrix.CONFIG }} -j4 --no-tests=error --output-on-failure
+
+      - name: Build and run programs with the installed pkg-config files, compare their output with the references
+        if: ${{ matrix.PKG_CONFIG == 'ON' }}
+        run: |
+          cmake --install $RUNNER_TEMP/build
+          export PKG_CONFIG_PATH=$RUNNER_TEMP/install/lib/pkgconfig
+          cc examples/tlmderc.c $(pkg-config --cflags --libs cminpack) -o tlmderc
+          cc examples/tlmderc.c $(pkg-config --cflags --libs cminpackl) -o ltlmderc
+          c++ -x c++ examples/tlmderc.c -x none $(pkg-config --cflags --libs cminpackh) -o htlmderc
+          for p in tlmderc ltlmderc htlmderc; do
+            ./$p > $p.out
+            $RUNNER_TEMP/build/examples/cmpfiles $p.out examples/ref/$p.ref
+          done

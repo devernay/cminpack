@@ -22,11 +22,11 @@ jobs:
           - { OS: 'ubuntu-24.04-arm', BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF' }
           # BLAS + LAPACK, pkg-config
           - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'RelWithDebInfo', CMINPACK_PRECISION: 'd', USE_BLAS: 'ON', USE_LAPACK: 'ON', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF', C_FLAGS: '-Werror=comment' }
-          # AddressSanitizer + UndefinedBehaviorSanitizer, all precisions: any
-          # finding fails the test (#212)
           # every library variant of the Makefile, with BLAS, LAPACK and Imath:
           # float, double, long double, double with BLAS and LAPACK, half (#234)
           - { NAME: 'all variants', BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 's;d;ld;l;h', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF', PACKAGES: 'libopenblas-dev liblapack-dev libimath-dev' }
+          # AddressSanitizer + UndefinedBehaviorSanitizer, all precisions: any
+          # finding fails the test (#212)
           - { NAME: 'ASan+UBSan', BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF', C_FLAGS: '-fsanitize=address,undefined -fno-sanitize-recover=all -fno-omit-frame-pointer', LD_FLAGS: '-fsanitize=address,undefined' }
     
     env:
@@ -115,21 +115,24 @@ jobs:
       - name: Install cminpack
         run: cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMAKE_BUILD_TYPE }}
       
-      - name: Build and run a program with the installed pkg-config file
+      - name: Build and run a program with the installed pkg-config file, compare its output with the reference
         if: ${{ matrix.USE_LAPACK == 'ON' }}
         run: |
           export PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib/pkgconfig
           cc cminpack/examples/tlmderc.c $(pkg-config --cflags --libs cminpack) -o tlmderc
-          LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./tlmderc
+          LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./tlmderc > tlmderc.out
+          ${{ env.CMINPACK_BUILD_DIR }}/examples/cmpfiles tlmderc.out cminpack/examples/ref/tlmderc.ref
 
-      - name: Build and run programs with the installed pkg-config files of the l and h variants
+      - name: Build and run programs with the installed pkg-config files of the l and h variants, compare their output with the references
         if: ${{ matrix.PACKAGES }}
         run: |
           export PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib/pkgconfig
           cc cminpack/examples/tlmderc.c $(pkg-config --cflags --libs cminpackl) -o ltlmderc
-          LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./ltlmderc
           c++ -x c++ cminpack/examples/tlmderc.c -x none $(pkg-config --cflags --libs cminpackh) -o htlmderc
-          LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./htlmderc
+          for p in ltlmderc htlmderc; do
+            LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./$p > $p.out
+            ${{ env.CMINPACK_BUILD_DIR }}/examples/cmpfiles $p.out cminpack/examples/ref/$p.ref
+          done
 
       - name: Build and run a program with the pkg-config file of an install moved with --prefix
         if: ${{ matrix.USE_LAPACK == 'ON' }}
@@ -138,7 +141,8 @@ jobs:
           cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMAKE_BUILD_TYPE }} --prefix $RUNNER_TEMP/elsewhere
           export PKG_CONFIG_PATH=$RUNNER_TEMP/elsewhere/lib/pkgconfig
           cc cminpack/examples/tlmderc.c $(pkg-config --cflags --libs cminpack) -o tlmderc
-          LD_LIBRARY_PATH=$RUNNER_TEMP/elsewhere/lib ./tlmderc
+          LD_LIBRARY_PATH=$RUNNER_TEMP/elsewhere/lib ./tlmderc > tlmderc.out
+          ${{ env.CMINPACK_BUILD_DIR }}/examples/cmpfiles tlmderc.out cminpack/examples/ref/tlmderc.ref
 
       - name: Delete checkout directory
         run: rm -rf $RUNNER_TEMP/cminpack
