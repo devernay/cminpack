@@ -16,8 +16,10 @@
       exact, or computed and checked: docs/box-constraints.md, 2.3), and
       the function was never called outside the box. lmstr1_bc must also
       reach the |f| of lmder1_bc. A few runs from a known failure are
-      printed but only the guarantees (see 4.) are checked. Problems 12 to
-      17 are hard because of the bounds (issue #241).
+      printed but only the guarantees (see 4.) are checked, and others
+      check only stationarity or |f|, as explained where they are run.
+      Problems 12 to 17 (issue #241) and 18 to 24 (issue #256) are hard
+      because of the bounds.
    3. Regression tests for lmdif_bc: the forward differences must still
       give the Jacobian after a step onto a bound leaves variables within
       rounding of 0 (linear MGH problem 1, also in part 2, and the helical
@@ -42,6 +44,8 @@
 #define SQRT sqrtl
 #define FABS fabsl
 #define ATAN atanl
+#define SIN sinl
+#define COS cosl
 #define EXP expl
 #define LOG logl
 #define POW powl
@@ -56,6 +60,8 @@
 #define SQRT sqrtf
 #define FABS fabsf
 #define ATAN atanf
+#define SIN sinf
+#define COS cosf
 #define EXP expf
 #define LOG logf
 #define POW powf
@@ -64,6 +70,8 @@
 #define SQRT sqrt
 #define FABS fabs
 #define ATAN atan
+#define SIN sin
+#define COS cos
 #define EXP exp
 #define LOG log
 #define POW pow
@@ -676,6 +684,419 @@ static void mt_j(int n, const real *x, real *fj, int ld)
     }
 }
 
+/* DECONVB (CUTEst SIF, a deconvolution problem of J. P. Rasson):
+   f_k = sum_{i=1..11} SG_i C_{k-i+1} - TR_k, k = 1..40, with C_j = 0 for
+   j <= 0 (the SIF fixes C(-10..0) at 0, so they are left out), in
+   x = (C_1..C_40, SG_1..SG_11), n = 51. MINPACK needs m >= n, so the 40
+   residuals are padded with 11 zeros. */
+#define DCV_TR 40
+#define DCV_SG 11
+#define DCV_N (DCV_TR + DCV_SG)
+static const real dcv_tr[DCV_TR] = {
+    0, 0, (real)1.6e-3, (real)5.4e-3, (real)7.02e-2, (real).1876,
+    (real).332, (real).764, (real).932, (real).812, (real).3464,
+    (real).2064, (real)8.3e-2, (real)3.4e-2, (real)6.179999e-2, (real)1.2,
+    (real)1.8, (real)2.4, 9, (real)2.4, (real)1.801, (real)1.325,
+    (real)7.62e-2, (real).2104, (real).268, (real).552, (real).996,
+    (real).36, (real).24, (real).151, (real)2.48e-2, (real).2432,
+    (real).3602, (real).48, (real)1.8, (real).48, (real).36, (real).264,
+    (real)6e-3, (real)6e-3 };
+static const real dcv_ssg[DCV_SG] = { (real)1e-2, (real)2e-2, (real).4,
+                                      (real).6, (real).8, 3, (real).8,
+                                      (real).6, (real).44, (real)1e-2,
+                                      (real)1e-2 };   /* the SIF start */
+static void deconvb_f(int n, const real *x, real *f)
+{
+    const real *sg = x + DCV_TR;
+    int k, i;
+    for (k = 0; k < DCV_TR; ++k) {
+        real s = -dcv_tr[k];
+        for (i = 0; i < DCV_SG && i <= k; ++i) {
+            s += sg[i] * x[k - i];
+        }
+        f[k] = s;
+    }
+    for (k = DCV_TR; k < n; ++k) {
+        f[k] = 0;
+    }
+}
+static void deconvb_j(int n, const real *x, real *fj, int ld)
+{
+    const real *sg = x + DCV_TR;
+    int k, i;
+    zero_jac(n, n, fj, ld);
+    for (k = 0; k < DCV_TR; ++k) {
+        for (i = 0; i < DCV_SG && i <= k; ++i) {
+            fj[k + (k - i) * ld] = sg[i];
+            fj[k + (DCV_TR + i) * ld] = x[k - i];
+        }
+    }
+}
+
+/* LINVERSE (CUTEst SIF) with its parameter N = LINV_N: x = (A_1, B_1,
+   A_2, B_2, ..., B_{N-1}, A_N), n = 2N - 1, and T(i,j) = sin(i) cos(j).
+   The residuals are the SIF groups, in the SIF's order (for J = 1..N-2:
+   O(J,J), O(J+1,J), O(J+2,J); then O(N-1,N-1), O(N,N-1), O(N,N)),
+   m = 3N - 3, with the SIF's element uses:
+     O(I,I-2) = T(I,I-2) A_I A_{I-2} + T(I-1,I-2) B_{I-1} A_{I-2},
+     O(I,J) = T(I,J) A_I A_J + T(I,J-1) A_I B_{J-1} + T' B_{I-1} A_J
+              + T(I-1,J-1) B_{I-1} B_{J-1} for J = I - 1 and J = I,
+   with T' = T(I-1,I-1) for J = I - 1 and T(I,I-1) for J = I, the terms
+   in B_0 left out, and the constant 1 subtracted from O(I,I). The
+   off-diagonal groups have the SIF scale 0.5, so their residuals are
+   multiplied by sqrt(2). */
+#define LINV_N 10
+#define LINV_NV (2 * LINV_N - 1)
+#define LINV_M (3 * LINV_N - 3)
+static int linv_a(int i) { return 2 * (i - 1); }   /* 1-based i */
+static int linv_b(int i) { return 2 * (i - 1) + 1; }
+static int linv_row(int i, int j)
+{
+    return j < LINV_N ? 3 * (j - 1) + (i - j) : LINV_M - 1;
+}
+/* adds c x_p x_q to f[r], and its derivatives to the Jacobian if fj */
+static void linv_add(const real *x, real *f, real *fj, int ld, int r,
+                     real c, int p, int q)
+{
+    f[r] += c * x[p] * x[q];
+    if (fj != NULL) {
+        fj[r + p * ld] += c * x[q];
+        fj[r + q * ld] += c * x[p];
+    }
+}
+static void linv_eval(const real *x, real *f, real *fj, int ld)
+{
+    const real s2 = SQRT((real)2);
+    int i, j, r;
+#define T(i, j) (SIN((real)(i)) * COS((real)(j)))
+    for (r = 0; r < LINV_M; ++r) {
+        f[r] = 0;
+    }
+    if (fj != NULL) {
+        zero_jac(LINV_M, LINV_NV, fj, ld);
+    }
+    for (i = 1; i <= LINV_N; ++i) {
+        if (i >= 3) {   /* O(I,I-2) */
+            r = linv_row(i, i - 2);
+            linv_add(x, f, fj, ld, r, T(i, i - 2), linv_a(i), linv_a(i - 2));
+            linv_add(x, f, fj, ld, r, T(i - 1, i - 2), linv_b(i - 1),
+                     linv_a(i - 2));
+        }
+        for (j = i - 1 > 1 ? i - 1 : 1; j <= i; ++j) {   /* O(I,I-1), O(I,I) */
+            /* the terms S = A_I A_J, U = A_I B_{J-1}, V = B_{I-1} A_J and
+               W = B_{I-1} B_{J-1} */
+            r = linv_row(i, j);
+            linv_add(x, f, fj, ld, r, T(i, j), linv_a(i), linv_a(j));
+            if (j >= 2) {
+                linv_add(x, f, fj, ld, r, T(i, j - 1), linv_a(i),
+                         linv_b(j - 1));
+            }
+            if (i >= 2) {
+                linv_add(x, f, fj, ld, r, j == i ? T(i, i - 1)
+                                                 : T(i - 1, i - 1),
+                         linv_b(i - 1), linv_a(j));
+            }
+            if (i >= 2 && j >= 2) {
+                linv_add(x, f, fj, ld, r, T(i - 1, j - 1), linv_b(i - 1),
+                         linv_b(j - 1));
+            }
+        }
+    }
+#undef T
+    for (i = 1; i <= LINV_N; ++i) {
+        f[linv_row(i, i)] -= 1;
+    }
+    for (i = 2; i <= LINV_N; ++i) {
+        for (j = i - 2 > 1 ? i - 2 : 1; j < i; ++j) {
+            r = linv_row(i, j);
+            f[r] *= s2;
+            if (fj != NULL) {
+                int k;
+                for (k = 0; k < LINV_NV; ++k) {
+                    fj[r + k * ld] *= s2;
+                }
+            }
+        }
+    }
+}
+static void linverse_f(int n, const real *x, real *f)
+{
+    (void)n;
+    linv_eval(x, f, NULL, 0);
+}
+static void linverse_j(int n, const real *x, real *fj, int ld)
+{
+    static real f[LINV_M];
+    (void)n;
+    linv_eval(x, f, fj, ld);
+}
+
+/* the human heart dipole (MINPACK-2, Averick, Carter, More and Xue 1992,
+   section 2.6, dhhdfj.f), data sets 1 and 3 (dhhdfj.f's DHHD1 and
+   DHHD3): x = (a, b, c, d, t, u, v, w), n = m = 8 */
+static const real hhd_sums[2][8] = {   /* summx, summy, suma..sumf */
+    { (real).485, (real)-.0019, (real)-.0581, (real).015, (real).105,
+      (real).0406, (real).167, (real)-.399 },
+    { (real)-.816, (real)-.017, (real)-1.826, (real)-.754, (real)-4.839,
+      (real)-3.259, (real)-14.023, (real)15.467 } };
+static const real hhd_xs[2][8] = {   /* dhhdfj.f's task XS */
+    { (real).299, (real).186, (real)-.0273, (real).0254, (real)-.474,
+      (real).474, (real)-.0892, (real).0892 },
+    { (real)-.041, (real)-.775, (real).03, (real)-.047, (real)-2.565,
+      (real)2.565, (real)-.754, (real).754 } };
+/* the solution of set 1, interior, with a zero residual: computed with
+   lmder1_bc and refined by Newton's method in 60-digit arithmetic, which
+   converges quadratically from it */
+static const real hhd1_sol[8] = {
+    (real)-6.3213490247209054027274e-3L, (real)4.9132134902472090540273e-1L,
+    (real)-1.9981564083969609128448e-3L, (real)9.8156408396960912844760e-5L,
+    (real)1.2265697549775914439127e-1L, (real)-1.0031532045809468807420e-1L,
+    (real)-4.0235175928776637982975L, (real)-2.0717855266622390621979e-2L };
+static int hhd_set;   /* 0: set 1, 1: set 3 */
+static void hhd_f(int n, const real *x, real *f)
+{
+    const real *s = hhd_sums[hhd_set];
+    const real a = x[0], b = x[1], c = x[2], d = x[3];
+    const real t = x[4], u = x[5], v = x[6], w = x[7];
+    const real tsvs = t * t - v * v, ts3vs = t * t - 3 * v * v;
+    const real vs3ts = v * v - 3 * t * t, usws = u * u - w * w;
+    const real us3ws = u * u - 3 * w * w, ws3us = w * w - 3 * u * u;
+    (void)n;
+    f[0] = a + b - s[0];
+    f[1] = c + d - s[1];
+    f[2] = t * a + u * b - v * c - w * d - s[2];
+    f[3] = v * a + w * b + t * c + u * d - s[3];
+    f[4] = a * tsvs - 2 * c * t * v + b * usws - 2 * d * u * w - s[4];
+    f[5] = c * tsvs + 2 * a * t * v + d * usws + 2 * b * u * w - s[5];
+    f[6] = a * t * ts3vs + c * v * vs3ts + b * u * us3ws + d * w * ws3us
+        - s[6];
+    f[7] = c * t * ts3vs - a * v * vs3ts + d * u * us3ws - b * w * ws3us
+        - s[7];
+}
+static void hhd_j(int n, const real *x, real *fj, int ld)
+{
+    const real a = x[0], b = x[1], c = x[2], d = x[3];
+    const real t = x[4], u = x[5], v = x[6], w = x[7];
+    const real tv = t * v, uw = u * w;
+    const real tsvs = t * t - v * v, ts3vs = t * t - 3 * v * v;
+    const real vs3ts = v * v - 3 * t * t, usws = u * u - w * w;
+    const real us3ws = u * u - 3 * w * w, ws3us = w * w - 3 * u * u;
+#define FJ(i, j) fj[((i) - 1) + ((j) - 1) * ld]   /* 1-based, as dhhdfj.f */
+    (void)n;
+    zero_jac(8, 8, fj, ld);
+    FJ(1, 1) = 1; FJ(1, 2) = 1;
+    FJ(2, 3) = 1; FJ(2, 4) = 1;
+    FJ(3, 1) = t; FJ(3, 2) = u; FJ(3, 3) = -v; FJ(3, 4) = -w;
+    FJ(3, 5) = a; FJ(3, 6) = b; FJ(3, 7) = -c; FJ(3, 8) = -d;
+    FJ(4, 1) = v; FJ(4, 2) = w; FJ(4, 3) = t; FJ(4, 4) = u;
+    FJ(4, 5) = c; FJ(4, 6) = d; FJ(4, 7) = a; FJ(4, 8) = b;
+    FJ(5, 1) = tsvs; FJ(5, 2) = usws; FJ(5, 3) = -2 * tv;
+    FJ(5, 4) = -2 * uw; FJ(5, 5) = 2 * (a * t - c * v);
+    FJ(5, 6) = 2 * (b * u - d * w); FJ(5, 7) = -2 * (a * v + c * t);
+    FJ(5, 8) = -2 * (b * w + d * u);
+    FJ(6, 1) = 2 * tv; FJ(6, 2) = 2 * uw; FJ(6, 3) = tsvs;
+    FJ(6, 4) = usws; FJ(6, 5) = 2 * (c * t + a * v);
+    FJ(6, 6) = 2 * (d * u + b * w); FJ(6, 7) = 2 * (a * t - c * v);
+    FJ(6, 8) = 2 * (b * u - d * w);
+    FJ(7, 1) = t * ts3vs; FJ(7, 2) = u * us3ws; FJ(7, 3) = v * vs3ts;
+    FJ(7, 4) = w * ws3us; FJ(7, 5) = 3 * (a * tsvs - 2 * c * tv);
+    FJ(7, 6) = 3 * (b * usws - 2 * d * uw);
+    FJ(7, 7) = -3 * (c * tsvs + 2 * a * tv);
+    FJ(7, 8) = -3 * (d * usws + 2 * b * uw);
+    FJ(8, 1) = -v * vs3ts; FJ(8, 2) = -w * ws3us; FJ(8, 3) = t * ts3vs;
+    FJ(8, 4) = u * us3ws; FJ(8, 5) = 3 * (c * tsvs + 2 * a * tv);
+    FJ(8, 6) = 3 * (d * usws + 2 * b * uw);
+    FJ(8, 7) = 3 * (a * tsvs - 2 * c * tv);
+    FJ(8, 8) = 3 * (b * usws - 2 * d * uw);
+#undef FJ
+}
+
+/* Our least-squares adaptation of the generator of Facchinei, Judice and
+   Soares (1997): a base residual r of MGH (1981) with a unique zero xbar
+   in the box gets, for each active bound k of xbar with a multiplier
+   beta_k > 0, one more residual e_k = 1 + s_k beta_k (x_i - xbar_i), with
+   s_k = 1 on a lower bound and -1 on an upper bound. In the box,
+   s_k (x_i - xbar_i) >= 0, so |f|^2 >= the number of the e_k, with
+   equality only at xbar: xbar is the unique global minimizer, and the
+   gradient there is s_k beta_k on the active bounds (0 on the degenerate
+   ones, which get no residual). The base problems, written here in the
+   precision of real: 0, extended Rosenbrock (MGH 21, n = 10),
+   r_{2i-1} = 10 (x_{2i} - x_{2i-1}^2), r_{2i} = 1 - x_{2i-1}, xbar = 1;
+   1, Brown badly scaled (MGH 4), r = (x1 - 1e6, x2 - 2e-6, x1 x2 - 2),
+   xbar = (1e6, 2e-6); 2, Powell singular (MGH 13),
+   r = (x1 + 10 x2, sqrt(5) (x3 - x4), (x2 - 2 x3)^2, sqrt(10) (x1 - x4)^2),
+   xbar = 0. */
+#define FJS_MAXE 8
+static int fjs_base, fjs_ne, fjs_nr;   /* base problem, e_k count, size of r */
+static int fjs_var[FJS_MAXE];
+static real fjs_sb[FJS_MAXE];   /* s_k beta_k */
+static real fjs_xbar[NMAX];
+static void fjs_f(int n, const real *x, real *f)
+{
+    int i, k;
+    switch (fjs_base) {
+    case 0:
+        for (i = 0; i < n / 2; ++i) {
+            f[2 * i] = 10 * (x[2 * i + 1] - x[2 * i] * x[2 * i]);
+            f[2 * i + 1] = 1 - x[2 * i];
+        }
+        break;
+    case 1:
+        f[0] = x[0] - (real)1e6;
+        f[1] = x[1] - (real)2e-6;
+        f[2] = x[0] * x[1] - 2;
+        break;
+    default:
+        f[0] = x[0] + 10 * x[1];
+        f[1] = SQRT((real)5) * (x[2] - x[3]);
+        f[2] = (x[1] - 2 * x[2]) * (x[1] - 2 * x[2]);
+        f[3] = SQRT((real)10) * (x[0] - x[3]) * (x[0] - x[3]);
+        break;
+    }
+    for (k = 0; k < fjs_ne; ++k) {
+        f[fjs_nr + k] = 1 + fjs_sb[k] * (x[fjs_var[k]] - fjs_xbar[fjs_var[k]]);
+    }
+}
+static void fjs_j(int n, const real *x, real *fj, int ld)
+{
+    int i, k;
+    zero_jac(fjs_nr + fjs_ne, n, fj, ld);
+    switch (fjs_base) {
+    case 0:
+        for (i = 0; i < n / 2; ++i) {
+            fj[2 * i + 2 * i * ld] = -20 * x[2 * i];
+            fj[2 * i + (2 * i + 1) * ld] = 10;
+            fj[(2 * i + 1) + 2 * i * ld] = -1;
+        }
+        break;
+    case 1:
+        fj[0] = 1;
+        fj[1 + ld] = 1;
+        fj[2] = x[1];
+        fj[2 + ld] = x[0];
+        break;
+    default:
+        fj[0] = 1;
+        fj[ld] = 10;
+        fj[1 + 2 * ld] = SQRT((real)5);
+        fj[1 + 3 * ld] = -SQRT((real)5);
+        fj[2 + ld] = 2 * (x[1] - 2 * x[2]);
+        fj[2 + 2 * ld] = -4 * (x[1] - 2 * x[2]);
+        fj[3] = 2 * SQRT((real)10) * (x[0] - x[3]);
+        fj[3 + 3 * ld] = -2 * SQRT((real)10) * (x[0] - x[3]);
+        break;
+    }
+    for (k = 0; k < fjs_ne; ++k) {
+        fj[(fjs_nr + k) + fjs_var[k] * ld] = fjs_sb[k];
+    }
+}
+
+/* PALMER1 (CUTEst SIF): f_i = A X_i^2 + B / (C + X_i^2 / D) - Y_i,
+   i = 1..31, x = (A, B, C, D) */
+#define PALMER_M 31
+static const real palmer_x[PALMER_M] = {
+    (real)-1.788963, (real)-1.745329, (real)-1.658063, (real)-1.570796,
+    (real)-1.483530, (real)-1.396263, (real)-1.308997, (real)-1.218612,
+    (real)-1.134464, (real)-1.047198, (real)-.872665, (real)-.698132,
+    (real)-.523599, (real)-.349066, (real)-.174533, 0, (real)1.788963,
+    (real)1.745329, (real)1.658063, (real)1.570796, (real)1.483530,
+    (real)1.396263, (real)1.308997, (real)1.218612, (real)1.134464,
+    (real)1.047198, (real).872665, (real).698132, (real).523599,
+    (real).349066, (real).174533 };
+static const real palmer_y[PALMER_M] = {
+    (real)78.596218, (real)65.77963, (real)43.96947, (real)27.038816,
+    (real)14.6126, (real)6.2614, (real)1.538330, 0, (real)1.188045,
+    (real)4.6841, (real)16.9321, (real)33.6988, (real)52.3664,
+    (real)70.1630, (real)83.4221, (real)88.3995, (real)78.596218,
+    (real)65.77963, (real)43.96947, (real)27.038816, (real)14.6126,
+    (real)6.2614, (real)1.538330, 0, (real)1.188045, (real)4.6841,
+    (real)16.9321, (real)33.6988, (real)52.3664, (real)70.1630,
+    (real)83.4221 };
+static void palmer1_f(int n, const real *x, real *f)
+{
+    int i;
+    (void)n;
+    for (i = 0; i < PALMER_M; ++i) {
+        const real x2 = palmer_x[i] * palmer_x[i];
+        f[i] = x[0] * x2 + x[1] / (x[2] + x2 / x[3]) - palmer_y[i];
+    }
+}
+static void palmer1_j(int n, const real *x, real *fj, int ld)
+{
+    int i;
+    (void)n;
+    for (i = 0; i < PALMER_M; ++i) {
+        const real x2 = palmer_x[i] * palmer_x[i];
+        const real den = 1 / (x[2] + x2 / x[3]);
+        fj[i] = x2;
+        fj[i + ld] = den;
+        fj[i + 2 * ld] = -x[1] * den * den;
+        fj[i + 3 * ld] = x[1] * x2 * (den / x[3]) * (den / x[3]);
+    }
+}
+
+/* ex14_1_3 of MINLPLib (Floudas et al. 1999, problem 14.1.3, from
+   Bullard and Biegler): the GAMS model minimizes objvar subject to
+   -objvar <= e_i(x) <= objvar, so it solves the square system e(x) = 0:
+   e = (10000 x1 x2 - 1, exp(-x1) + exp(-x2) - 1.001) */
+static void ex1413_f(int n, const real *x, real *f)
+{
+    (void)n;
+    f[0] = 10000 * x[0] * x[1] - 1;
+    f[1] = EXP(-x[0]) + EXP(-x[1]) - (real)1.001;
+}
+static void ex1413_j(int n, const real *x, real *fj, int ld)
+{
+    (void)n;
+    fj[0] = 10000 * x[1];
+    fj[ld] = 10000 * x[0];
+    fj[1] = -EXP(-x[0]);
+    fj[1 + ld] = -EXP(-x[1]);
+}
+
+/* Mathiesen's Walrasian equilibrium (MCPLIB mathinum.gms, Mathiesen
+   1987), with the numeraire p3 = 3 fixed, as in the GAMS file: the
+   complementarity problem x = (y, p1, p2) >= 0, F(x) >= 0, x'F(x) = 0,
+   with F = (p2 + p3 - p1, y - 0.9 (5 p2 + 3 p3) / p1,
+   5 - y - 0.1 (5 p2 + 3 p3) / p2), in the least-squares form of
+   Kojima-Shindo above, z = (x, w) */
+static void mat_F(const real *x, real *F)
+{
+    const real ep = 5 * x[2] + 9;   /* e'p, with p3 = 3 */
+    F[0] = x[2] + 3 - x[1];
+    F[1] = x[0] - (real).9 * ep / x[1];
+    F[2] = 5 - x[0] - (real).1 * ep / x[2];
+}
+static void mat_f(int n, const real *z, real *f)
+{
+    int i;
+    (void)n;
+    mat_F(z, f);
+    for (i = 0; i < 3; ++i) {
+        f[i] -= z[3 + i];
+        f[3 + i] = z[i] * z[3 + i];
+    }
+}
+static void mat_j(int n, const real *z, real *fj, int ld)
+{
+    const real *x = z;
+    int i;
+    (void)n;
+    zero_jac(6, 6, fj, ld);
+    fj[ld] = -1;
+    fj[2 * ld] = 1;
+    fj[1] = 1;
+    fj[1 + ld] = (real).9 * (5 * x[2] + 9) / (x[1] * x[1]);
+    fj[1 + 2 * ld] = (real)-4.5 / x[1];
+    fj[2] = -1;
+    fj[2 + 2 * ld] = (real).9 / (x[2] * x[2]);
+    for (i = 0; i < 3; ++i) {
+        fj[i + (3 + i) * ld] = -1;
+        fj[(3 + i) + i * ld] = z[3 + i];
+        fj[(3 + i) + (3 + i) * ld] = z[i];
+    }
+}
+
 /* the MGH least-squares problems of ssqfcn.c, for part 4 */
 static int mgh_nprob, mgh_m;
 static void mgh_f(int n, const real *x, real *f)
@@ -712,6 +1133,20 @@ static const problem PROPANE = { "propane (full)", 11, 11, propane_f,
                                  propane_j };
 static const problem KOJSHIN = { "Kojima-Shindo", 8, 8, ks_f, ks_j };
 static const problem MORETOR = { "More-Toraldo", MT_N, MT_N, mt_f, mt_j };
+static const problem DECONVB = { "DECONVB", DCV_N, DCV_N, deconvb_f,
+                                 deconvb_j };
+static const problem LINVERSE = { "LINVERSE, N = 10", LINV_M, LINV_NV,
+                                  linverse_f, linverse_j };
+static const problem HHD1 = { "heart dipole, set 1", 8, 8, hhd_f, hhd_j };
+static const problem HHD3 = { "heart dipole, set 3", 8, 8, hhd_f, hhd_j };
+static const problem FJS_EXTROS_A = { "FJS_EXTROS_A", 15, 10, fjs_f, fjs_j };
+static const problem FJS_BROWNBS_A = { "FJS_BROWNBS_A", 4, 2, fjs_f, fjs_j };
+static const problem FJS_BROWNBS_B = { "FJS_BROWNBS_B", 4, 2, fjs_f, fjs_j };
+static const problem FJS_POWSING_B = { "FJS_POWSING_B", 5, 4, fjs_f, fjs_j };
+static const problem PALMER1 = { "PALMER1", PALMER_M, 4, palmer1_f,
+                                 palmer1_j };
+static const problem EX1413 = { "EX14_1_3", 2, 2, ex1413_f, ex1413_j };
+static const problem MATHIESEN = { "Mathiesen", 6, 6, mat_f, mat_j };
 
 /* the user function: counts the calls and checks that x is in the box */
 typedef struct {
@@ -789,8 +1224,11 @@ static int nfail = 0;
    outside the box, x in the box, info > 0; then the analytic Jacobian is
    not checked, and the error to the solution is only printed */
 static int check_all = 1;
-/* with check_all = 0, the stationarity tolerance, or 0 for none */
+/* the stationarity tolerance, or 0 for the default: eps^(1/4) with
+   check_all = 1, none with check_all = 0 */
 static real stat_gate = 0;
+/* if positive, |f| must be at most fnorm_gate (with either check_all) */
+static real fnorm_gate = 0;
 /* 0: run() does not check the analytic Jacobian at x0 (where central
    differences would leave the domain of sqrt) */
 static int check_jac = 1;
@@ -798,7 +1236,7 @@ static int check_jac = 1;
 static int use_mode2 = 0;
 /* the |f| reached by lmder1_bc on each problem of part 2, for the parity
    check of lmstr1_bc (indexed by run_index) */
-#define NRUNS 64
+#define NRUNS 96
 static real fnorm_der[NRUNS];
 static int run_index = -1;
 static real fjac[NMAX * NMAX], wa[NMAX * NMAX + 8 * NMAX + NMAX];
@@ -960,7 +1398,7 @@ static void run(const char *label, const problem *pb, int solver,
     /* the ftol test (tol about sqrt(eps)) stops nonzero-residual problems
        with a gradient of order sqrt(tol), so the stationarity tolerance is
        eps^(1/4), not eps */
-    const real stattol = check_all ? SQRT(SQRT(EPS)) : stat_gate;
+    const real stattol = stat_gate > 0 ? stat_gate : SQRT(SQRT(EPS));
     const char *const sname = use_mode2 ? solver_name_long[solver]
                                         : solver_name[solver];
     real fnorm, fnorm0;
@@ -987,8 +1425,9 @@ static void run(const char *label, const problem *pb, int solver,
             }
         }
     }
-    printf("%-22s %-24s %s info %d calls %4d stationarity %.1e",
-           pb->name, label, sname, info, d.ncalls, (double)crit);
+    printf("%-22s %-24s %s info %d calls %4d |f| %.2e stationarity %.1e",
+           pb->name, label, sname, info, d.ncalls, (double)fnorm,
+           (double)crit);
     if (xsol != NULL) {
         printf(" error %.1e", (double)err);
     }
@@ -1017,6 +1456,10 @@ static void run(const char *label, const problem *pb, int solver,
         fail(what);
         printf("      x is not the solution\n");
     }
+    if (fnorm_gate > 0 && !(fnorm <= fnorm_gate)) {
+        fail(what);
+        printf("      |f| above %g\n", (double)fnorm_gate);
+    }
     if (run_index >= 0 && run_index < NRUNS) {
         if (solver == 0) {
             fnorm_der[run_index] = fnorm;
@@ -1030,6 +1473,8 @@ static void run(const char *label, const problem *pb, int solver,
                    (double)fnorm_der[run_index]);
         }
         ++run_index;
+    } else if (run_index >= NRUNS) {
+        fail("NRUNS is too small");
     }
 }
 
@@ -1726,6 +2171,294 @@ int main(void)
                 check_all = 1;
             }
             check_jac = 1;
+        }
+
+        /* 18. DECONVB: C >= 0 (the SIF default bound), 0 <= SG <= 3,
+           from the SIF start: C = 0 and SG_6 = 3, 41 variables on a bound.
+           A zero residual, not unique, and minimizers on faces: where the
+           solvers stop depends on the path. In double precision with
+           Apple clang's default multiply-add contraction, lmder1_bc and
+           lmstr1_bc reach |f| = 3e-8 and 1e-7 (2e-6 before #255, issue
+           #252), but without contraction, with gcc or at -O0, they stop on
+           ftol at |f| = 1e-6 to 5e-5, where the progress is slow, and so
+           does lmder1_bc with the x87 long double, at 8e-7 (issue #262).
+           lmdif1_bc makes an xtol stop at |f| = 1e-6 with Apple clang,
+           and reaches maxfev (info 5) at |f| = 2e-5 with gcc. Mode 2
+           stops at a face minimizer (|f| = 0.058). So only stationarity
+           is checked; |f| is printed. At the start C = 0, where the
+           columns of SG in J are zero, so J is also checked at a point
+           with C > 0. */
+        for (i = 0; i < DCV_N; ++i) {
+            x0[i] = i < DCV_TR ? 0 : dcv_ssg[i - DCV_TR];
+            xsol[i] = i < DCV_TR ? 1 + (real)i / DCV_TR : x0[i];
+            lb[i] = 0;
+            ub[i] = i < DCV_TR ? INF : 3;
+        }
+        if (solver == 0) {
+            check_jacobian(&DECONVB, x0);
+            check_jacobian(&DECONVB, xsol);
+        }
+        check_all = 0;
+        stat_gate = SQRT(SQRT(EPS));
+#if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
+        /* With a long double wider than x87's (quad, LDBL_MANT_DIG 113,
+           or double-double, 106), the slow progress of issue #262 lasts
+           until maxfev or nearly: lmder1_bc takes about 10000 calls,
+           lmdif1_bc and lmstr1_bc reach maxfev, lmstr1_bc after 270000
+           calls. lmstr1_bc then ends stationary (info 5, stationarity
+           2.4e-11), so the runs are skipped for time only: they took
+           most of the 36 s of ldtlmbcc on aarch64 and of its 13 min on
+           an emulated ppc64le. Mode 2 is fast and still checked. */
+        printf("%-22s %-24s %s skipped: too slow in this precision\n",
+               DECONVB.name, "SIF box and start", solver_name[solver]);
+#else
+        run("SIF box and start", &DECONVB, solver, x0, lb, ub, NULL, 0);
+#endif
+        use_mode2 = 1;
+        run("SIF box, mode 2", &DECONVB, solver, x0, lb, ub, NULL, 0);
+        use_mode2 = 0;
+        stat_gate = 0;
+        check_all = 1;
+
+        /* 19. LINVERSE, N = 10: A_i >= 1e-8, from -1 projected, so every
+           A_i starts on its bound. |f|^2 = 6 at the solutions, which are
+           not unique, with A_i on their bounds with multipliers of 2e-10
+           to 5e-8 (issue #252): nearly degenerate. The ftol test then
+           stops with a gradient of order sqrt(tol) |f| |J|: the
+           stationarity reaches 9e-4 with lmdif1_bc in double precision,
+           and 8e-3 in single precision, where |f| exceeds sqrt(6) by up to
+           7e-6. So the gates are 30 sqrt(tol) on stationarity and
+           sqrt(6) (1 + 100 tol) on |f|. In single precision, the central
+           differences of check_jacobian next to the bounds A_i = 1e-8 are
+           rounding noise. */
+        for (i = 0; i < LINV_NV; ++i) {
+            lb[i] = i % 2 == 0 ? (real)1e-8 : -INF;
+            x0[i] = i % 2 == 0 ? lb[i] : -1;
+        }
+#ifdef __cminpack_float__
+        check_jac = 0;
+#endif
+        stat_gate = 30 * SQRT(RUN_TOL);
+        fnorm_gate = SQRT((real)6) * (1 + 100 * RUN_TOL);
+        run("A >= 1e-8, x0 = -1", &LINVERSE, solver, x0, lb, NULL, NULL, 0);
+        stat_gate = fnorm_gate = 0;
+        check_jac = 1;
+
+        /* 20. the heart dipole, sets 1 and 3, with the bounds of
+           dhhdfj.f's tasks XL and XU (-20 <= x <= 20, x1 <= 0), from its
+           start XS projected (x1 = 0.299 becomes 0 for set 1). Set 1: a
+           zero residual in the interior, x1 = -0.0063; with mode 1 the
+           solvers reach it, with mode 2 a stationary point with x1 = 0
+           and x5 = -20, |f| = 0.10204604536. Set 3: no zero residual in
+           the box; the solution has x8 = -20 active with a multiplier of
+           2e-5 (issue #252), and from XS the solvers stop, in both modes,
+           at a local minimizer with x1 = 0 and x7 = -20,
+           |f| = 0.10078580457. These stationary points are checked by
+           their |f|: an ftol stop leaves a stationarity of order
+           sqrt(tol) |J| |f|, up to 0.1 here, with no tighter guarantee.
+           Not set 3 in single precision, where lmdif_bc, mode 2, can stop
+           at |f| = 0.51 (gcc). */
+        for (i = 0; i < 2; ++i) {
+            static const double hhd_fmin[2] = { .1020461, .1007859 };
+            const problem *pb = i == 0 ? &HHD1 : &HHD3;
+            int j;
+            hhd_set = i;
+            for (j = 0; j < 8; ++j) {
+                lb[j] = -20;
+                ub[j] = j == 0 ? 0 : 20;
+                x0[j] = hhd_xs[i][j] < ub[j] ? hhd_xs[i][j] : ub[j];
+            }
+            if (i == 1) {
+                if (solver == 0) {
+                    check_jacobian(pb, x0);
+                }
+                check_all = 0;
+#ifndef __cminpack_float__
+                fnorm_gate = (real)hhd_fmin[i] * (1 + 100 * RUN_TOL);
+#endif
+            }
+            run("XL <= x <= XU, from XS", pb, solver, x0, lb, ub,
+                i == 0 ? hhd1_sol : NULL, soltol);
+            check_all = 0;
+            fnorm_gate = (real)hhd_fmin[i] * (1 + 100 * RUN_TOL);
+#ifdef __cminpack_float__
+            if (i == 1) {
+                fnorm_gate = 0;
+            }
+#endif
+            use_mode2 = 1;
+            run("XL <= x <= XU, mode 2", pb, solver, x0, lb, ub, NULL, 0);
+            use_mode2 = 0;
+            fnorm_gate = 0;
+            check_all = 1;
+        }
+
+        /* 21. our least-squares adaptation of Facchinei, Judice and
+           Soares (see fjs_f), from the MGH starts projected onto the box */
+        for (i = 0; i < 4; ++i) {
+            /* per variable: the bound active at xbar (-1 lower, 1 upper,
+               0 free) and its multiplier beta */
+            static const int act[4][10] = {
+                { -1, -1, 0, 1, 1, 1, 1, 0, -1, -1 },
+                { 1, -1 }, { 1, -1 }, { -1, 1, 0, 0 } };
+            static const double beta[4][10] = {
+                { 1, 0, 0, 0, 1e-3, .1, 1e-6, 0, 0, 1e-4 },
+                { 1, 0 }, { 0, 1e-2 }, { 1e-6, 0, 0, 0 } };
+            static const double xstart[4][10] = {
+                { -1.2, 1, -1.2, 1, -1.2, 1, -1.2, 1, -1.2, 1 },
+                { 1, 1 }, { 1, 1 }, { 3, -1, 0, 1 } };
+            static const problem *const pbs[4] = {
+                &FJS_EXTROS_A, &FJS_BROWNBS_A, &FJS_BROWNBS_B,
+                &FJS_POWSING_B };
+            const problem *pb = pbs[i];
+            const int n = pb->n;
+            int j;
+            fjs_base = i == 0 ? 0 : (i < 3 ? 1 : 2);
+            fjs_ne = 0;
+            fjs_nr = fjs_base == 1 ? 3 : n;
+            for (j = 0; j < n; ++j) {
+                fjs_xbar[j] = fjs_base == 0 ? 1 : 0;
+            }
+            if (fjs_base == 1) {
+                fjs_xbar[0] = (real)1e6;
+                fjs_xbar[1] = (real)2e-6;
+            }
+            for (j = 0; j < n; ++j) {
+                /* the box: xbar_j +- w, except on the side of the active
+                   bound */
+                const real w = fjs_base == 0 ? 3 : (fjs_base == 1 ? INF : 4);
+                lb[j] = act[i][j] == -1 ? fjs_xbar[j] : fjs_xbar[j] - w;
+                ub[j] = act[i][j] == 1 ? fjs_xbar[j] : fjs_xbar[j] + w;
+                if (act[i][j] != 0 && beta[i][j] > 0) {
+                    fjs_var[fjs_ne] = j;
+                    fjs_sb[fjs_ne] = (real)(-act[i][j] * beta[i][j]);
+                    ++fjs_ne;
+                }
+                x0[j] = (real)xstart[i][j];
+                x0[j] = x0[j] < lb[j] ? lb[j]
+                                      : (x0[j] > ub[j] ? ub[j] : x0[j]);
+                xsol[j] = fjs_xbar[j];
+            }
+            if (fjs_nr + fjs_ne != pb->m) {
+                fail("FJS: wrong m");
+            }
+            /* FJS_EXTROS_A: eight active bounds with the multipliers 1,
+               0, 0, 1e-3, 0.1, 1e-6, 0 and 1e-4, and six variables that
+               start on their bounds. The ftol test can stop it with
+               stationarity 1e-4 (single precision here, double precision
+               in issue #252), so the gate is 1e-3. FJS_BROWNBS_A and _B:
+               J'J is about 1e12 on x2; in single precision, f1 and f4, of
+               order 1e6, change by less than their rounding over the
+               difference step of x1, so lmdif1_bc is only reported, and
+               the central differences of check_jacobian are rounding
+               noise. FJS_POWSING_B: the free subspace (x3, x4) is
+               singular, as for Powell singular without bounds, so x stops
+               about 1e-3 from xbar, and only stationarity and
+               |f| <= |f(xbar)| (1 + 100 tol) are checked, as for
+               LINVERSE. The stationarity gates of FJS_EXTROS_A and
+               FJS_POWSING_B have no worst-case guarantee (an ftol stop
+               allows about 6e-3 and 1e-3 here); their margins, of
+               at least 10 in every build tried, are empirical. */
+            if (i == 0) {
+                stat_gate = (real)1e-3;
+            }
+#ifdef __cminpack_float__
+            if (fjs_base == 1) {
+                check_jac = 0;
+                check_all = solver != 1;
+            }
+#endif
+            if (i == 3) {
+                if (solver == 0) {
+                    check_jacobian(pb, x0);
+                }
+                check_all = 0;
+                stat_gate = SQRT(SQRT(EPS));
+                fnorm_gate = 1 + 100 * RUN_TOL;
+            }
+            run("bounds at xbar", pb, solver, x0, lb, ub, xsol, soltol_res);
+            stat_gate = fnorm_gate = 0;
+            check_all = 1;
+            check_jac = 1;
+        }
+
+        /* 22. PALMER1: B, C, D >= 1e-5, from 1. f depends only on B D
+           and C D, so J has rank 3 and the solutions form a curve that
+           ends on C = 1e-5; every solver but levmar stops non-stationary
+           (issue #252), but all of them reach the optimal
+           |f| = 108.418645 (108.41865 in single precision): the
+           guarantees and |f| are checked. */
+        x0[0] = x0[1] = x0[2] = x0[3] = 1;
+        lb[0] = -INF;
+        lb[1] = lb[2] = lb[3] = (real)1e-5;
+        if (solver == 0) {
+            check_jacobian(&PALMER1, x0);
+        }
+        check_all = 0;
+        fnorm_gate = (real)108.4187 * (1 + 100 * RUN_TOL);
+        run("B, C, D >= 1e-5", &PALMER1, solver, x0, lb, NULL, NULL, 0);
+        fnorm_gate = 0;
+        check_all = 1;
+
+        /* 23. EX14_1_3 (Bullard and Biegler), with the bounds of the GAMS
+           model, from the midpoint of the box and from its lower corner.
+           The root (1.45067e-5, 6.89335) is interior, but the solvers
+           stop at stationary points on bounds: from the middle, at
+           |f| = 1e-3 next to the corner (5.49e-6, 18.21), and from the
+           lower corner at a local minimizer on x2 = 0.0021961, with
+           |f| = 0.95139385. From the middle, only stationarity is
+           checked (an empirical margin), and not for lmdif1_bc in single
+           precision: there f2 = exp(-x1) + exp(-x2) - 1.001 changes by
+           less than its rounding over the difference step of x2, and
+           lmdif1_bc stops at stationarity 0.3 (info 2). From the lower
+           corner, |f| is checked: an ftol stop allows a stationarity of
+           2.5e-3 there. */
+        for (i = 0; i < 2; ++i) {
+            lb[0] = (real)5.49e-6; ub[0] = (real)4.553;
+            lb[1] = (real).0021961; ub[1] = (real)18.21;
+            x0[0] = i == 0 ? (lb[0] + ub[0]) / 2 : lb[0];
+            x0[1] = i == 0 ? (lb[1] + ub[1]) / 2 : lb[1];
+            if (solver == 0 && i == 0) {
+                check_jacobian(&EX1413, x0);
+            }
+            check_all = 0;
+            if (i == 0) {
+                stat_gate = SQRT(SQRT(EPS));
+#ifdef __cminpack_float__
+                if (solver == 1) {
+                    stat_gate = 0;
+                }
+#endif
+            } else {
+                fnorm_gate = (real).9513939 * (1 + 100 * RUN_TOL);
+            }
+            run(i == 0 ? "GAMS box, from the middle"
+                       : "GAMS box, lower corner",
+                &EX1413, solver, x0, lb, ub, NULL, 0);
+            stat_gate = fnorm_gate = 0;
+            check_all = 1;
+        }
+
+        /* 24. Mathiesen, z = (y, p1, p2, w) >= 0 with p >= 1e-3, so that
+           F is defined in the box (it has poles at p = 0), from the GAMS
+           runs 1 and 3 with w = max(F, 0): the solution
+           x* = (3, 3.6, 0.6), w* = 0 */
+        for (i = 0; i < 2; ++i) {
+            real F[3];
+            int j;
+            x0[0] = (real)2.5;
+            x0[1] = i == 0 ? (real)5.5 : (real)1.5;
+            x0[2] = (real)1.5;
+            mat_F(x0, F);
+            for (j = 0; j < 3; ++j) {
+                x0[3 + j] = F[j] > 0 ? F[j] : 0;
+                lb[j] = j == 0 ? 0 : (real)1e-3;
+                lb[3 + j] = 0;
+                xsol[3 + j] = 0;
+            }
+            xsol[0] = 3; xsol[1] = (real)3.6; xsol[2] = (real).6;
+            run(i == 0 ? "GAMS run 1" : "GAMS run 3", &MATHIESEN, solver, x0,
+                lb, NULL, xsol, soltol);
         }
     }
 
