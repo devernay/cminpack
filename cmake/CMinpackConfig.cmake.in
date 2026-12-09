@@ -1,0 +1,4 @@
+# Installed when cminpackh links Imath::Imath: load Imath before the targets.
+include (CMakeFindDependencyMacro)
+find_dependency (Imath CONFIG)
+include ("${CMAKE_CURRENT_LIST_DIR}/CMinpackTargets.cmake")

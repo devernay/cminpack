@@ -171,12 +171,20 @@ endif ()
 if (cminpackh IN_LIST cminpack_libs)
   enable_language (CXX)
   # same preference as cminpack.h: OpenEXR 2 first, so that the header and
-  # the library come from the same install
+  # the library come from the same install. HALF_INCLUDE_DIR or HALF_LIBRARY
+  # set by hand (or cached by an older cminpack: use cmake --fresh) selects
+  # the find_path/find_library route. The route is cminpack_half_imath, not
+  # Imath_FOUND, which a parent project may have set.
+  set (cminpack_half_imath FALSE)
   find_path (HALF_INCLUDE_DIR NAMES OpenEXR/half.h)
-  if (NOT HALF_INCLUDE_DIR)
+  if (NOT HALF_INCLUDE_DIR AND NOT HALF_LIBRARY)
     find_package (Imath CONFIG QUIET)
+    if (Imath_FOUND AND TARGET Imath::Imath)
+      set (cminpack_half_imath TRUE)
+      message (STATUS "Half precision: Imath ${Imath_VERSION} (Imath::Imath)")
+    endif ()
   endif ()
-  if (NOT Imath_FOUND)
+  if (NOT cminpack_half_imath)
     find_path (HALF_INCLUDE_DIR NAMES OpenEXR/half.h Imath/half.h)
     find_library (HALF_LIBRARY NAMES Half Half-2_5 Half-2_4 Half-2_3
       Imath Imath-3_2 Imath-3_1 Imath-3_0)
@@ -186,6 +194,7 @@ if (cminpackh IN_LIST cminpack_libs)
         "HALF_LIBRARY=${HALF_LIBRARY}). Install Imath (e.g. libimath-dev), "
         "set Imath_DIR, or set HALF_INCLUDE_DIR and HALF_LIBRARY.")
     endif ()
+    message (STATUS "Half precision: ${HALF_INCLUDE_DIR} and ${HALF_LIBRARY}")
   endif ()
   CMINPACK_CXX_SOURCES (cminpackh_srcs ${cminpack_srcs})
 endif ()
@@ -215,7 +224,7 @@ foreach (cminpack_lib ${cminpack_libs})
   endif ()
   set (pc_libs)
   set (PC_CMINPACK_REQUIRES)
-  if (cminpack_lib STREQUAL cminpackh AND Imath_FOUND)
+  if (cminpack_lib STREQUAL cminpackh AND cminpack_half_imath)
     target_link_libraries (${cminpack_lib} PUBLIC Imath::Imath)
     set (PC_CMINPACK_REQUIRES " Imath")
   elseif (cminpack_lib STREQUAL cminpackh)
@@ -327,15 +336,14 @@ foreach (cminpack_lib ${cminpack_libs})
 
 endforeach ()
 
-if (cminpackh IN_LIST cminpack_libs AND Imath_FOUND)
-  # the exported targets need Imath::Imath: load it before them
+if (cminpackh IN_LIST cminpack_libs AND cminpack_half_imath)
+  # the exported targets need Imath::Imath: CMinpackConfig.cmake loads it
+  # before them
   install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::
     FILE CMinpackTargets.cmake)
-  file (WRITE ${CMAKE_CURRENT_BINARY_DIR}/CMinpackConfig.cmake
-    "include (CMakeFindDependencyMacro)\n"
-    "find_dependency (Imath CONFIG)\n"
-    "include (\"\${CMAKE_CURRENT_LIST_DIR}/CMinpackTargets.cmake\")\n")
-  install (FILES ${CMAKE_CURRENT_BINARY_DIR}/CMinpackConfig.cmake
+  configure_file (cmake/CMinpackConfig.cmake.in
+    ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfig.cmake @ONLY)
+  install (FILES ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfig.cmake
     DESTINATION share/cminpack)
 else ()
   install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::)

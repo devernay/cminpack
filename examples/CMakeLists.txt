@@ -307,7 +307,7 @@ if (BUILD_EXAMPLES)
       add_library (${p}cminpack_nounwind STATIC EXCLUDE_FROM_ALL ${_srcs})
       target_include_directories (${p}cminpack_nounwind PUBLIC
         ${CMINPACK_SOURCE_DIR}/include PRIVATE ${CMINPACK_SOURCE_DIR}/src)
-      if (half AND HALF_INCLUDE_DIR) # without Imath::Imath
+      if (half AND NOT cminpack_half_imath)
         target_include_directories (${p}cminpack_nounwind PUBLIC
           ${HALF_INCLUDE_DIR})
       endif ()
