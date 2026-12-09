@@ -320,6 +320,12 @@ History
     multiply-adds differently in the two versions of `enorm` and in the test
     (gcc 16 on arm64)
     [#235](https://github.com/devernay/cminpack/issues/235)
+  - CMake finds Imath for the half library `cminpackh` with
+    `find_package(Imath CONFIG)` and links `Imath::Imath`; the installed
+    `CMinpackConfig.cmake` loads Imath with `find_dependency`, and
+    `cminpackh.pc` requires `Imath`, instead of recording absolute paths.
+    OpenEXR 2 is still found by its header and library
+    [#237](https://github.com/devernay/cminpack/issues/237)
   - `tlmbcc` runs six problems that are hard because of the bounds
     [#241](https://github.com/devernay/cminpack/issues/241): NONSCOMP and
     GENROSEB (CUTEst), HS25, the full propane combustion of MINPACK-2,
@@ -357,6 +363,25 @@ History
     `CMINPACK_BLAS_F2C` to 1 only for Accelerate, and CI tests OpenBLAS on
     macOS
     [#245](https://github.com/devernay/cminpack/issues/245)
+  - `tlmbcc` runs seven more problems that are hard because of the bounds
+    [#256](https://github.com/devernay/cminpack/issues/256): DECONVB,
+    LINVERSE and PALMER1 (CUTEst), the human heart dipole of MINPACK-2,
+    four instances of a least-squares adaptation of the
+    Facchinei-Júdice-Soares generator, EX14_1_3 (MINLPLib) and Mathiesen's
+    equilibrium (MCPLIB), each checked against an independent
+    transcription. The study describes them, and compares
+    [#255](https://github.com/devernay/cminpack/pull/255) with the code
+    before it and with other solvers on 32 such runs. On DECONVB,
+    whether `lmder_bc` and `lmstr_bc` reach the zero residual depends on
+    the build [#262](https://github.com/devernay/cminpack/issues/262), so
+    `tlmbcc` checks only stationarity there
+  - CI runs `make checklapack` with the reference BLAS and LAPACK (the
+    CMake jobs keep OpenBLAS)
+    [#249](https://github.com/devernay/cminpack/issues/249)
+  - `make check`: in the `ctest` step, a test that fails to build no longer
+    stops the informational float, long double and half runs before any test
+    runs; the other tests still run, and the summary lists it as `name(build)`
+    [#250](https://github.com/devernay/cminpack/issues/250)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
