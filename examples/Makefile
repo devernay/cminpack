@@ -269,14 +269,17 @@ HALFSKIP += htcppwrap
 endif
 CSELFPGM=$(filter-out $(HALFSKIP),$(CSELFALL))
 
-# ctest runs every standard test and every self-check even if one fails, then
-# lists the failures and fails: a caller that ignores the failure (the
-# informational float and long double runs) still sees every test run.
-ctest: $(MINPACK) $(CPGM) $(CSELFPGM) | cmpfiles
+# ctest builds and runs every standard test and every self-check even if one
+# fails to build or fails, then lists the failures (a build failure as
+# name(build)) and fails: a caller that ignores the failure (the informational
+# float, long double and half runs) still sees every test run. The continue
+# keeps a stale program whose rebuild failed from running. Because the recipe
+# contains $(MAKE), make -n runs it for real.
+ctest: $(MINPACK) | cmpfiles
 	@echo "*** Running standard tests (calling CMINPACK from C using $(MINPACK))"
 	@failed=; \
-	for x in $(CPGM); do echo $$x; $(VALGRIND) ./$$x > $$x.out; $(DIFF) ref/$$x.ref $$x.out || failed="$$failed $$x"; done; \
-	for x in $(CSELFPGM); do echo "*** Running $$x (self-checking)"; $(VALGRIND) ./$$x || failed="$$failed $$x"; done; \
+	for x in $(CPGM); do echo $$x; $(MAKE) --no-print-directory $$x || { failed="$$failed $$x(build)"; continue; }; $(VALGRIND) ./$$x > $$x.out; $(DIFF) ref/$$x.ref $$x.out || failed="$$failed $$x"; done; \
+	for x in $(CSELFPGM); do echo "*** Running $$x (self-checking)"; $(MAKE) --no-print-directory $$x || { failed="$$failed $$x(build)"; continue; }; $(VALGRIND) ./$$x || failed="$$failed $$x"; done; \
 	echo "*** Checking that the C++ wrapper accepts a const functor with a const operator()"; \
 	$(CXX) $(CPPFLAGS) $(CFLAGS) $(CXXFLAGS) -std=c++11 -DCONST_OPERATOR -c -o /dev/null tcppwrap_const.cpp || failed="$$failed tcppwrap_const(accept)"; \
 	echo "*** Checking that it rejects a const functor with a non-const operator() (must not compile)"; \
