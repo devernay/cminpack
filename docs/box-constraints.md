@@ -474,7 +474,7 @@ The rule shrinks $`\Delta`$ after a good unshortened step in two cases: with $`\
 
 With `mode` 1, MINPACK's $`d_j`$ is the largest column norm seen so far, and never decreases. Bounded iterates can be exactly on a bound, where the Jacobian can be huge (e.g. $`d\sqrt{x}/dx`$ at $`x = 0`$, problem 4), and one such norm would make $`x_j`$'s scale huge for the rest of the run, freezing it in practice. So:
 - **$`d_j`$ is not updated while $`x_j`$ is on a bound;**
-- **at the first iteration, $`d_j = 1`$ for a variable that starts on a bound**, as MINPACK does for a zero column (a variable frozen at the start already has a zero column). This value is provisional: once $`x_j`$ leaves the bound, MINPACK's update makes $`d_j`$ the column norm if that is larger. Replacing it by the column norm even when that is smaller changed few runs, and solved none that this rule misses ([appendix C](#appendix-c-tried-and-dropped)).
+- **at the first iteration, $`d_j = 1`$ for a variable that starts on a bound**, as MINPACK does for a zero column (a variable frozen at the start already has a zero column). This value is provisional: once $`x_j`$ leaves the bound, MINPACK's update makes $`d_j`$ the column norm if that is larger. Replacing it by the column norm even when that is smaller changed few runs, and solved or lost no run ([appendix C](#appendix-c-tried-and-dropped)).
 
 With `mode` 2, $`D`$ is the user's and is not changed.
 
@@ -669,7 +669,7 @@ Here `real` stands for the precision's type, and the actual declarations use the
 
 The other cases where `info` is 0 are those of the unbounded functions: $`n \le 0`$, $`m < n`$, a negative tolerance, and so on, and, for the short forms, `lwa` too small.
 
-**The Jacobian on the faces of the box.** The function is never evaluated outside the box, but the iterates can be exactly on a bound, so the Jacobian must be finite there, and moderate. A NaN or infinite function value at the start, or a non-finite Jacobian (also a column on a bound, which is checked before freezing zeroes it), stops the C solvers with `info` = 0, unless the residual is zero; a non-finite value at a trial point is a failed step (issue #215). The solver cannot use a non-finite derivative even when its sign is known: a NaN has no sign, and an infinite slope into the box leaves no finite step. For $`\sqrt{x_j}`$ with $`\ell_j = 0`$, return a finite derivative below a moderate cap, such as the derivative at $`\sqrt\varepsilon`$ below $`x_j = \sqrt\varepsilon`$, $`1/(2\varepsilon^{1/4})`$, as `tlmbcc` does. A Jacobian that is very large near a face can slow the solver, or stop it at a wrong point ([section 7](#7-current-limitations)); `mode` 2 can help, or else move the bound off the singularity. `lmdif_bc` needs no cap: its forward differences stay in the box, and for $`\sqrt{x_j}`$ at 0 they are finite, $`1/\sqrt h`$.
+**The Jacobian on the faces of the box.** The function is never evaluated outside the box, but the iterates can be exactly on a bound, so the Jacobian must be finite there, and moderate. A NaN or infinite function value at the start, or a non-finite Jacobian (also a column on a bound, which is checked before freezing zeroes it), stops the C solvers with `info` = 0, unless the residual is zero; a non-finite value at a trial point is a failed step. The solver does not use a non-finite derivative: a NaN has no sign, and an infinite slope into the box leaves no finite step. For $`\sqrt{x_j}`$ with $`\ell_j = 0`$, return a derivative with a moderate cap, such as $`1/(2\sqrt{\max(x_j, \sqrt\varepsilon)})`$, as `tlmbcc` does: below $`x_j = \sqrt\varepsilon`$, this is the derivative at $`\sqrt\varepsilon`$, $`1/(2\varepsilon^{1/4})`$. A Jacobian that is very large near a face can slow the solver, or stop it at a wrong point ([section 7](#7-current-limitations)); `mode` 2 can help, or else move the bound off the singularity. `lmdif_bc` needs no cap: its forward differences stay in the box, and for $`\sqrt{x_j}`$ at 0 they are finite, $`1/\sqrt h`$.
 
 **Covariance.** `covar` and `covar1` work on the returned `fjac` and `ipvt`.
 - A frozen (or fixed) variable has a zero column, which `covar` treats as singular ([`src/covar.c` L79-85](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c#L79-L85)), so its variance is reported as 0. A zero variance is not an uncertainty estimate.
@@ -959,18 +959,7 @@ $`\pi(r)`$ as in [12.1](#121-the-hard-bound-constrained-problems), over the 37 p
 8. **cmpfit's predicted-reduction error** was reported upstream, with a proposed fix ([section 3.1](#31-cmpfits-method)).
 9. **The repair, not dropping the active-bound condition** of the safeguard, which would cost H6 ([5.5](#55-the-safeguard-the-cauchy-step); [appendix C](#appendix-c-tried-and-dropped)).
 10. **The backtracking Cauchy point, not CGT88a's generalized Cauchy point**, for now: the generalized point remains an open question.
-11. **A non-finite Jacobian column stops the solver, also on a bound** (`info` 0), rather than freezing the variable. Freezing is sound only for an infinite slope pointing out of the box ($`g_j = +\infty`$ at $`\ell_j`$, or $`-\infty`$ at $`u_j`$), where $`x_j`$ is optimal along $`e_j`$. The other cases must stop anyway:
-    - an infinite slope pointing into the box, the usual $`\sqrt{x}`$ case, leaves the model no finite step;
-    - a NaN has no sign, and $`\infty\cdot 0`$ gives one when the residual vanishes on the face;
-    - `lmstr_bc` loses the sign, since one infinite entry makes $`R`$ NaN.
-
-    Freezing would also report a non-finite Jacobian that comes from a bug as a converged run with a zero variance, and the theorem of [6.3](#63-what-the-proof-gives), which assumes $`f`$ continuously differentiable on an open set containing the box, covers neither behaviour. Measured with a prototype of freezing, the capped derivative of [section 8](#8-c-api) solves every run, and freezing solves only part of those with the exact derivative (four problems with a $`\sqrt{x}`$ singularity on a face: HATFLDB from its four starts, and three small ones whose slope on the face points out of the box, into it, or is NaN; each start with the three long forms, in `mode` 1 and 2; macOS arm64, double):
-
-    | Jacobian on the face | runs solved of 84, adopted rule (higher is better) | runs solved of 84, freezing (higher is better) |
-    |---|---|---|
-    | exact (infinite or NaN at the bound) | 28, all with `lmdif_bc` | 52 |
-    | capped at the derivative at $`\sqrt\varepsilon`$ | 84 | 84 (nothing to freeze) |
-    | capped at the derivative at $`\varepsilon^2`$ | 84 | 84 (nothing to freeze) |
+11. **A non-finite Jacobian column stops the solver, also on a bound** (`info` 0), rather than freezing the variable ([section 8](#8-c-api)): freezing would help only an infinite slope pointing out of the box, `lmstr_bc` would need the gradient computed from the rows, since one infinite entry makes $`R`$ NaN, a non-finite Jacobian from a bug would be reported as a converged run, and the theorem of [6.3](#63-what-the-proof-gives) assumes $`f`$ continuously differentiable ([appendix C](#appendix-c-tried-and-dropped)).
 
 ## 14. Open questions and future work
 
@@ -1122,16 +1111,23 @@ During #252, against the method adopted, on the hard set and the MGH probe (cost
 - **$`\Delta^+ = 2\|Ds\|`$ when $`\Delta_L`$ binds**, instead of keeping $`\Delta`$: about 15% cheaper, but the radius could then shrink after a very successful step, a new departure from H4.
 - **The repair only when the unrepaired step passes the decrease test** (a step that fails it is replaced by $`s_C`$ at once): this keeps H6 too, but changes the costs both ways on the Moré-Toraldo seeds (seed 5 in `mode` 1: 1706 against 2822; seed 3: 404 against 311). Repairing first and testing once was kept; it is also the simpler code.
 
-With the method adopted (Apple clang on arm64):
+After the method was adopted, against it (Apple clang on arm64, double unless stated):
 - **The column norm as the scale of a variable that leaves its bound**, $`d_j = \|Je_j\|`$ even below 1 when $`d_j`$ is still the provisional 1, then MINPACK's rule. No run is gained or lost on the hard set, `tlmbcc` or the MGH probe; the changed runs are those where a variable starts on a bound and its column norm is below 1 once it leaves (combustion and HS25). It was dropped because it needs $`n`$ flags that persist between iterations, for which `wab` has no room, and a larger `wab` would change the API and ABI; testing $`d_j = 1`$ exactly instead needs no storage, but a variable whose column norm is exactly 1 could then decrease its scale again, which weakens the bound on $`D`$ that H5 uses. Costs (lower is better):
 
   | Set | runs | changed | cost, adopted rule | cost, column norm |
   |---|---|---|---|---|
   | hard set, `mode` 1, `lmder_bc` / `lmdif_bc` / `lmstr_bc` (evaluations) | 42 | 3 (HS25, 80 → 71 each) | 5668 / 5726 / 5593 | 5659 / 5717 / 5584 |
-  | hard set, `mode` 2 | 42 | 0 | unchanged | unchanged |
+  | hard set, `mode` 2, same order (evaluations) | 42 | 0 ($`D`$ is the user's) | 7099 / 6444 / 7078 | 7099 / 6444 / 7078 |
   | `tlmbcc`, double (function calls) | 205 | 6 | 51555 | 51327 |
   | `tlmbcc`, single (function calls) | 202 | 5 | 35037 | 34694 |
   | MGH probe (evaluations) | 774 | 0 | 408038 | 408038 |
+
+- **Freezing a variable whose Jacobian column is not finite on its bound**, when the infinite slope points out of the box ($`g_j = +\infty`$ at $`\ell_j`$, or $`-\infty`$ at $`u_j`$, where $`x_j`$ is optimal along $`e_j`$), instead of stopping with `info` 0. It would also need `lmstr_bc` to compute $`g_j`$ from the rows, since one infinite entry makes $`R`$ NaN and loses the sign; it would report a non-finite Jacobian that comes from a bug as a converged run with a zero variance; and the theorem of [6.3](#63-what-the-proof-gives), which assumes $`f`$ continuously differentiable on an open set containing the box, covers neither behaviour. A prototype of freezing was run on four problems with a $`\sqrt{x}`$ singularity on a face: HATFLDB from the four starts of `tlmbcc`, where the slope on the face points into the box, and three small ones from ten starts, where it points out of the box, either way (depending on another variable), or is NaN ($`\infty\cdot 0`$ gives a NaN where the residual vanishes on the face). Each start was run with the three long forms in `mode` 1 and 2, 84 runs, 28 of them with `lmdif_bc`, whose differences are finite on the face; the settings were MINPACK's tolerances, in double precision with `-O3`, and the prototype is not in the repository. A run counts as solved if `info` is 1 to 4 and $`\max_j |x_j - x^*_j|/(1 + |x^*_j|) \le 10^{-3}`$. Freezing solved the 24 analytic-Jacobian runs whose slope points out of the box; the capped derivative of [section 8](#8-c-api) solved all 84 runs, also with the huge cap $`1/(2\varepsilon)`$ (the derivative at $`\varepsilon^2`$), so the advice of a moderate cap rests on [section 7](#7-current-limitations), not on these runs. Runs solved (higher is better):
+
+  | Jacobian on the face | `lmder_bc` and `lmstr_bc`, of 56, stopping (adopted) | `lmder_bc` and `lmstr_bc`, of 56, freezing | `lmdif_bc`, of 28, either rule |
+  |---|---|---|---|
+  | exact (infinite or NaN on the face) | 0 | 24 | 28 |
+  | capped at the derivative at $`\sqrt\varepsilon`$ or at $`\varepsilon^2`$ | 56 | 56 (nothing to freeze) | 28 |
 
 ## Appendix D. Comparison details
 
