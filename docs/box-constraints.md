@@ -41,7 +41,7 @@ or $`x = e^{v}`$ for $`x > 0`$, with the Jacobian and the covariance corrected b
 
 cminpack now has bounded versions of the three solvers, `lmdif_bc`, `lmder_bc` and `lmstr_bc` ("bound-constrained"), with short forms `lmdif1_bc`, `lmder1_bc` and `lmstr1_bc`, in every precision and in the C++ header. They take the arguments of the unbounded functions plus the bounds, and keep MINPACK's iteration, changing it only when some bound is finite: steps stay in the box and land exactly on the bounds, as in cmpfit [[Mar09]](#ref-mar09), a C port of MINPACK with bounds; the predicted reduction is computed for the step actually taken; and each step is safeguarded against a projected-gradient step, the standard device of bound-constrained trust-region methods [[CGT88a]](#ref-cgt88a) [[BMT90]](#ref-bmt90). Without finite bounds, their results are bit-identical to those of the unbounded functions.
 
-The safeguard is what gives the method a convergence theory: a companion document, [box-constraints-proof.md](box-constraints-proof.md), proves global convergence of `lmder_bc` and `lmstr_bc` in exact arithmetic. In practice, the self-checking test `tlmbcc` passes in every precision, and on six problems chosen because the bounds make them hard, the bounded solvers solve every run, as cmpfit does, at a lower cost, and more runs than SciPy, levmar, Ceres or lmfit-py.
+The safeguard is what gives the method a convergence theory: a companion document, [box-constraints-proof.md](box-constraints-proof.md), proves global convergence of `lmder_bc` and `lmstr_bc` in exact arithmetic, for continuously differentiable residuals with a bounded level set. In practice, the self-checking test `tlmbcc` passes in every precision, and on six problems chosen because the bounds make them hard, the bounded solvers solve every run, as cmpfit does, at a lower cost, and more runs than SciPy, levmar, Ceres or lmfit-py.
 
 The design was proposed in issue #204 and implemented in #211, #216 and #255 (variant R of issue #252). Citations such as [[KYF04]](#ref-kyf04) link to the [references](#15-references), and links to external code point to exact lines at a fixed commit.
 
@@ -841,7 +841,7 @@ $`\pi(r)`$ as in [12.1](#121-the-hard-bound-constrained-problems), over the 37 p
 7. **No f2c versions** ([section 10](#10-where-the-code-is)).
 8. **cmpfit's predicted-reduction error** was reported upstream, with a proposed fix ([section 3.1](#31-cmpfits-method)).
 9. **The repair, not dropping the active-bound condition** of the safeguard, which would cost H6 ([5.5](#55-the-safeguard-the-cauchy-step); [appendix C](#appendix-c-tried-and-dropped)).
-10. **The backtracking Cauchy point, not CGT88a's generalized Cauchy point**, for now ([section 14](#14-open-questions-and-future-work)).
+10. **The backtracking Cauchy point, not CGT88a's generalized Cauchy point**, for now: the generalized point remains an open question.
 
 ## 14. Open questions and future work
 
