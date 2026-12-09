@@ -2182,38 +2182,37 @@ int main(void)
            #252), but without contraction, with gcc or at -O0, they stop on
            ftol at |f| = 1e-6 to 5e-5, where the progress is slow, and so
            does lmder1_bc with the x87 long double, at 8e-7 (issue #262).
-           lmdif1_bc makes an xtol stop at |f| = 1e-6, and mode 2 stops at
-           a face minimizer (|f| = 0.058). So only stationarity is checked;
-           |f| is printed. */
+           lmdif1_bc makes an xtol stop at |f| = 1e-6 with Apple clang,
+           and reaches maxfev (info 5) at |f| = 2e-5 with gcc. Mode 2
+           stops at a face minimizer (|f| = 0.058). So only stationarity
+           is checked; |f| is printed. At the start C = 0, where the
+           columns of SG in J are zero, so J is also checked at a point
+           with C > 0. */
         for (i = 0; i < DCV_N; ++i) {
             x0[i] = i < DCV_TR ? 0 : dcv_ssg[i - DCV_TR];
+            xsol[i] = i < DCV_TR ? 1 + (real)i / DCV_TR : x0[i];
             lb[i] = 0;
             ub[i] = i < DCV_TR ? INF : 3;
         }
         if (solver == 0) {
             check_jacobian(&DECONVB, x0);
+            check_jacobian(&DECONVB, xsol);
         }
         check_all = 0;
         stat_gate = SQRT(SQRT(EPS));
 #if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
-        /* with a quad long double, lmdif1_bc and lmstr1_bc reach maxfev:
-           lmdif1_bc at stationarity 7e-9, above eps^(1/4) = 4e-9, so it
-           is only reported, and lmstr1_bc after 270298 calls, about 80 s
-           on aarch64, so it is not run with a long double wider than
-           x87's */
-        if (solver == 1) {
-            stat_gate = 0;
-        }
-        if (solver == 2) {
-            printf("%-22s %-24s %s skipped: maxfev, too slow in this "
-                   "precision\n", DECONVB.name, "SIF box and start",
-                   solver_name[solver]);
-            ++run_index;
-        } else
-#endif
+        /* With a long double wider than x87's (quad, LDBL_MANT_DIG 113,
+           or double-double, 106), the slow progress of issue #262 lasts
+           until maxfev or nearly: lmder1_bc takes about 10000 calls,
+           lmdif1_bc and lmstr1_bc reach maxfev, lmstr1_bc after 270000
+           calls. lmstr1_bc then ends stationary (info 5, stationarity
+           2.4e-11), so the runs are skipped for time only: they took
+           most of the 36 s of ldtlmbcc on aarch64 and of its 13 min on
+           an emulated ppc64le. Mode 2 is fast and still checked. */
+        printf("%-22s %-24s %s skipped: too slow in this precision\n",
+               DECONVB.name, "SIF box and start", solver_name[solver]);
+#else
         run("SIF box and start", &DECONVB, solver, x0, lb, ub, NULL, 0);
-#if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
-        stat_gate = SQRT(SQRT(EPS));
 #endif
         use_mode2 = 1;
         run("SIF box, mode 2", &DECONVB, solver, x0, lb, ub, NULL, 0);
@@ -2250,13 +2249,17 @@ int main(void)
            start XS projected (x1 = 0.299 becomes 0 for set 1). Set 1: a
            zero residual in the interior, x1 = -0.0063; with mode 1 the
            solvers reach it, with mode 2 a stationary point with x1 = 0
-           and x5 = -20 (|f| = 0.10), so mode 2 checks only stationarity.
-           Set 3: no zero residual in the box; the solution has x8 = -20
-           active with a multiplier of 2e-5 (issue #252), and from XS the
-           solvers stop at a local minimizer with x1 = 0 and x7 = -20
-           (|f| = 0.10), so only stationarity is checked, and not in single
-           precision, where it ends at 5e-4 to 1e-2. */
+           and x5 = -20, |f| = 0.10204604536. Set 3: no zero residual in
+           the box; the solution has x8 = -20 active with a multiplier of
+           2e-5 (issue #252), and from XS the solvers stop, in both modes,
+           at a local minimizer with x1 = 0 and x7 = -20,
+           |f| = 0.10078580457. These stationary points are checked by
+           their |f|: an ftol stop leaves a stationarity of order
+           sqrt(tol) |J| |f|, up to 0.1 here, with no tighter guarantee.
+           Not set 3 in single precision, where lmdif_bc, mode 2, can stop
+           at |f| = 0.51 (gcc). */
         for (i = 0; i < 2; ++i) {
+            static const double hhd_fmin[2] = { .1020461, .1007859 };
             const problem *pb = i == 0 ? &HHD1 : &HHD3;
             int j;
             hhd_set = i;
@@ -2271,22 +2274,22 @@ int main(void)
                 }
                 check_all = 0;
 #ifndef __cminpack_float__
-                stat_gate = SQRT(SQRT(EPS));
+                fnorm_gate = (real)hhd_fmin[i] * (1 + 100 * RUN_TOL);
 #endif
             }
             run("XL <= x <= XU, from XS", pb, solver, x0, lb, ub,
                 i == 0 ? hhd1_sol : NULL, soltol);
             check_all = 0;
-            stat_gate = SQRT(SQRT(EPS));
+            fnorm_gate = (real)hhd_fmin[i] * (1 + 100 * RUN_TOL);
 #ifdef __cminpack_float__
             if (i == 1) {
-                stat_gate = 0;
+                fnorm_gate = 0;
             }
 #endif
             use_mode2 = 1;
             run("XL <= x <= XU, mode 2", pb, solver, x0, lb, ub, NULL, 0);
             use_mode2 = 0;
-            stat_gate = 0;
+            fnorm_gate = 0;
             check_all = 1;
         }
 
@@ -2332,7 +2335,8 @@ int main(void)
                     ++fjs_ne;
                 }
                 x0[j] = (real)xstart[i][j];
-                x0[j] = x0[j] < lb[j] ? lb[j] : (x0[j] > ub[j] ? ub[j] : x0[j]);
+                x0[j] = x0[j] < lb[j] ? lb[j]
+                                      : (x0[j] > ub[j] ? ub[j] : x0[j]);
                 xsol[j] = fjs_xbar[j];
             }
             if (fjs_nr + fjs_ne != pb->m) {
@@ -2351,7 +2355,10 @@ int main(void)
                singular, as for Powell singular without bounds, so x stops
                about 1e-3 from xbar, and only stationarity and
                |f| <= |f(xbar)| (1 + 100 tol) are checked, as for
-               LINVERSE. */
+               LINVERSE. The stationarity gates of FJS_EXTROS_A and
+               FJS_POWSING_B have no worst-case guarantee (an ftol stop
+               allows about 6e-3 and 1e-3 here); their margins, of
+               at least 10 in every build tried, are empirical. */
             if (i == 0) {
                 stat_gate = (real)1e-3;
             }
@@ -2378,7 +2385,9 @@ int main(void)
         /* 22. PALMER1: B, C, D >= 1e-5, from 1. f depends only on B D
            and C D, so J has rank 3 and the solutions form a curve that
            ends on C = 1e-5; every solver but levmar stops non-stationary
-           (issue #252): only the guarantees are checked. */
+           (issue #252), but all of them reach the optimal
+           |f| = 108.418645 (108.41865 in single precision): the
+           guarantees and |f| are checked. */
         x0[0] = x0[1] = x0[2] = x0[3] = 1;
         lb[0] = -INF;
         lb[1] = lb[2] = lb[3] = (real)1e-5;
@@ -2386,7 +2395,9 @@ int main(void)
             check_jacobian(&PALMER1, x0);
         }
         check_all = 0;
+        fnorm_gate = (real)108.4187 * (1 + 100 * RUN_TOL);
         run("B, C, D >= 1e-5", &PALMER1, solver, x0, lb, NULL, NULL, 0);
+        fnorm_gate = 0;
         check_all = 1;
 
         /* 23. EX14_1_3 (Bullard and Biegler), with the bounds of the GAMS
@@ -2394,11 +2405,14 @@ int main(void)
            The root (1.45067e-5, 6.89335) is interior, but the solvers
            stop at stationary points on bounds: from the middle, at
            |f| = 1e-3 next to the corner (5.49e-6, 18.21), and from the
-           lower corner at a local minimizer on x2 = 0.0021961. Only
-           stationarity is checked, and not for lmdif1_bc from the middle
-           in single precision: there f2 = exp(-x1) + exp(-x2) - 1.001
-           changes by less than its rounding over the difference step of
-           x2, and lmdif1_bc stops at stationarity 0.3 (info 2). */
+           lower corner at a local minimizer on x2 = 0.0021961, with
+           |f| = 0.95139385. From the middle, only stationarity is
+           checked (an empirical margin), and not for lmdif1_bc in single
+           precision: there f2 = exp(-x1) + exp(-x2) - 1.001 changes by
+           less than its rounding over the difference step of x2, and
+           lmdif1_bc stops at stationarity 0.3 (info 2). From the lower
+           corner, |f| is checked: an ftol stop allows a stationarity of
+           2.5e-3 there. */
         for (i = 0; i < 2; ++i) {
             lb[0] = (real)5.49e-6; ub[0] = (real)4.553;
             lb[1] = (real).0021961; ub[1] = (real)18.21;
@@ -2408,15 +2422,20 @@ int main(void)
                 check_jacobian(&EX1413, x0);
             }
             check_all = 0;
-            stat_gate = SQRT(SQRT(EPS));
+            if (i == 0) {
+                stat_gate = SQRT(SQRT(EPS));
 #ifdef __cminpack_float__
-            if (i == 0 && solver == 1) {
-                stat_gate = 0;
-            }
+                if (solver == 1) {
+                    stat_gate = 0;
+                }
 #endif
-            run(i == 0 ? "GAMS box, from the middle" : "GAMS box, lower corner",
+            } else {
+                fnorm_gate = (real).9513939 * (1 + 100 * RUN_TOL);
+            }
+            run(i == 0 ? "GAMS box, from the middle"
+                       : "GAMS box, lower corner",
                 &EX1413, solver, x0, lb, ub, NULL, 0);
-            stat_gate = 0;
+            stat_gate = fnorm_gate = 0;
             check_all = 1;
         }
 
