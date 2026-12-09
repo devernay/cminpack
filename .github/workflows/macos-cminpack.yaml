@@ -52,24 +52,26 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # the l (BLAS + LAPACK from Accelerate) and h (Homebrew Imath)
-          # variants, installed and used through their pkg-config files; no
-          # ld: long double is double on arm64
-          - { NAME: 'd, l and h variants', GENERATOR: 'Unix Makefiles', CONFIG: 'Release', CMINPACK_PRECISION: 'd;l;h', PKG_CONFIG: 'ON' }
-          # the Xcode generator, a multi-configuration one: the blasint_types
-          # check failed only there (#240)
-          - { NAME: 'Xcode', GENERATOR: 'Xcode', CONFIG: 'Debug', CMINPACK_PRECISION: 'all' }
+          # the l (BLAS + LAPACK from Accelerate, required by BLA_VENDOR) and h
+          # (Homebrew Imath) variants, warnings as errors, installed and used
+          # through their pkg-config files; no ld: long double is double on
+          # arm64
+          - { NAME: 'd, l and h variants', GENERATOR: 'Unix Makefiles', CONFIG: 'Release', CMINPACK_PRECISION: 'd;l;h', PKG_CONFIG: 'ON', CMAKE_ARGS: '-DCMAKE_BUILD_TYPE=Release -DBLA_VENDOR=Apple -DCMAKE_C_FLAGS=-Werror -DCMAKE_CXX_FLAGS=-Werror --install-prefix $RUNNER_TEMP/install' }
+          # the Xcode generator, a multi-configuration one (the configuration
+          # is chosen by --config and -C, not CMAKE_BUILD_TYPE): the
+          # blasint_types check failed only there (#240)
+          - { NAME: 'Xcode', GENERATOR: 'Xcode', CONFIG: 'Debug', CMINPACK_PRECISION: 'all', CMAKE_ARGS: '' }
 
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install Imath
+      - name: Install Imath and pkgconf
         if: ${{ matrix.PKG_CONFIG == 'ON' }}
         run: brew install imath pkgconf
 
       - name: Configure
-        run: cmake -G "${{ matrix.GENERATOR }}" -DCMAKE_BUILD_TYPE=${{ matrix.CONFIG }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" --install-prefix $RUNNER_TEMP/install -S . -B $RUNNER_TEMP/build
+        run: cmake -G "${{ matrix.GENERATOR }}" ${{ matrix.CMAKE_ARGS }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -S . -B $RUNNER_TEMP/build
 
       - name: Build
         run: cmake --build $RUNNER_TEMP/build --config ${{ matrix.CONFIG }} -j4
@@ -88,4 +90,5 @@ jobs:
           for p in tlmderc ltlmderc htlmderc; do
             ./$p > $p.out
             $RUNNER_TEMP/build/examples/cmpfiles $p.out examples/ref/$p.ref
+            cat $p.out
           done

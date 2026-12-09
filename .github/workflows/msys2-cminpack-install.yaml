@@ -15,7 +15,8 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # ucrt64 static, optimized, pkg-config
+          # ucrt64 static, optimized, pkg-config; the baseline without the
+          # optional packages (OpenBLAS, Imath) of the d;l;h entry below
           - { CMINPACK_BUILD_SHARED_LIBS: 'OFF', CMINPACK_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd', MSYS2_CONFIG: { sys: ucrt64, env: ucrt-x86_64 } }
           # clang64 DLL, unoptimized
           - { CMINPACK_BUILD_SHARED_LIBS: 'ON', CMINPACK_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'd', MSYS2_CONFIG: { sys: clang64, env: clang-x86_64 } }
@@ -40,7 +41,7 @@ jobs:
       # Installing tools from MSYS2 could fail
       # on a high number of concurrent jobs.
       # So, we keep retrying it for a few times
-      - name: Install C compiler + GNU Make from MSYS2
+      - name: Install the C compiler, GNU Make, pkgconf and the job's extra packages from MSYS2
         shell: pwsh
         run: |
           $install_succeeded = $false;
@@ -68,11 +69,14 @@ jobs:
       - name: Place MSYS2 tools in front of system environment PATH variable
         run: echo C:\msys64\${{ matrix.MSYS2_CONFIG.sys }}\bin;%PATH% >> %GITHUB_PATH%
 
+      # CMAKE_PREFIX_PATH: find_path/find_library do not search the MSYS2
+      # prefix for Imath; find_package(Imath CONFIG) (#237, #259) may make it
+      # unnecessary: whichever of #257 and #259 merges second tries dropping it
       - name: Configure cminpack build
         run: cmake -G "MinGW Makefiles" ${{ matrix.EXTRA_PACKAGES && format('-DCMAKE_PREFIX_PATH=C:/msys64/{0}', matrix.MSYS2_CONFIG.sys) || '' }} -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
       
       - name: Build cminpack
-        run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}
+        run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }} --parallel 4
       
       - name: Test cminpack
         run: ctest --test-dir ${{ env.CMINPACK_BUILD_DIR }} --build-config ${{ matrix.CMINPACK_BUILD_TYPE }} --no-tests=error
@@ -88,6 +92,7 @@ jobs:
           cc cminpack\examples\tlmderc.c %PC_FLAGS% -o tlmderc.exe || exit /b 1
           tlmderc.exe > tlmderc.out || exit /b 1
           ${{ env.CMINPACK_BUILD_DIR }}\examples\cmpfiles.exe tlmderc.out cminpack\examples\ref\tlmderc.ref || exit /b 1
+          type tlmderc.out
 
       - name: Build and run programs with the installed pkg-config files of the l and h variants, compare their output with the references
         if: ${{ matrix.EXTRA_PACKAGES }}
@@ -100,6 +105,7 @@ jobs:
           for %%p in (ltlmderc htlmderc) do (
             %%p.exe > %%p.out || exit /b 1
             ${{ env.CMINPACK_BUILD_DIR }}\examples\cmpfiles.exe %%p.out cminpack\examples\ref\%%p.ref || exit /b 1
+            type %%p.out
           )
       
       - name: Delete checkout directory
