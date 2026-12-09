@@ -349,6 +349,12 @@ History
     instead of 12, and `lmder_bc` at 72% of cmpfit's cost; `tlmbcc` gates
     these runs. Without a finite bound, the results are unchanged
     [#252](https://github.com/devernay/cminpack/issues/252)
+  - Fix single precision with `USE_BLAS` and a BLAS other than Accelerate on
+    macOS (OpenBLAS): `sdot` and `snrm2` were declared as returning double,
+    Accelerate's f2c convention, on every Apple platform. CMake now defines
+    `CMINPACK_BLAS_F2C` to 1 only for Accelerate, and CI tests OpenBLAS on
+    macOS
+    [#245](https://github.com/devernay/cminpack/issues/245)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

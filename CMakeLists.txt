@@ -150,6 +150,13 @@ if (USE_BLAS OR cminpackl IN_LIST cminpack_libs)
         "OpenBLAS) or point CBLAS_LIBRARY at one.")
     endif ()
   endif ()
+  # Accelerate's Fortran BLAS returns double from sdot and snrm2 (the f2c
+  # convention), the others return float (#245); see src/cminpackP.h.
+  if (BLAS_LIBRARIES MATCHES "Accelerate")
+    set (cminpack_blas_f2c 1)
+  else ()
+    set (cminpack_blas_f2c 0)
+  endif ()
 endif ()
 
 if (USE_LAPACK OR cminpackl IN_LIST cminpack_libs)
@@ -249,7 +256,8 @@ foreach (cminpack_lib ${cminpack_libs})
     endif ()
     target_link_libraries (${cminpack_lib} PUBLIC ${BLAS_LIBRARIES})
     set_target_properties (${cminpack_lib} PROPERTIES LINK_FLAGS "${BLAS_LINKER_FLAGS}")
-    target_compile_definitions (${cminpack_lib} PRIVATE USE_BLAS)
+    target_compile_definitions (${cminpack_lib} PRIVATE USE_BLAS
+      CMINPACK_BLAS_F2C=${cminpack_blas_f2c})
     list (APPEND pc_libs ${BLAS_LIBRARIES})
     set (pc_blas_ldflags "${BLAS_LINKER_FLAGS}")
   else ()
