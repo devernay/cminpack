@@ -134,6 +134,23 @@ jobs:
             ${{ env.CMINPACK_BUILD_DIR }}/examples/cmpfiles $p.out cminpack/examples/ref/$p.ref
           done
 
+      - name: Build and run a program with the installed CMake package of the h variant
+        if: ${{ matrix.PACKAGES }}
+        run: |
+          # only the install prefix: CMinpackConfig.cmake finds Imath itself
+          mkdir consumer
+          cp cminpack/examples/tlmderc.c consumer/htlmderc.cpp
+          cat > consumer/CMakeLists.txt <<'EOF'
+          cmake_minimum_required (VERSION 3.13)
+          project (consumer CXX)
+          find_package (CMinpack CONFIG REQUIRED)
+          add_executable (htlmderc htlmderc.cpp)
+          target_link_libraries (htlmderc cminpack::cminpackh)
+          EOF
+          cmake -S consumer -B consumer/build -DCMAKE_PREFIX_PATH=${{ env.CMINPACK_INSTALL_DIR }}
+          cmake --build consumer/build
+          LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./consumer/build/htlmderc
+
       - name: Build and run a program with the pkg-config file of an install moved with --prefix
         if: ${{ matrix.USE_LAPACK == 'ON' }}
         run: |
