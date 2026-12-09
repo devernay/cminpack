@@ -324,10 +324,29 @@ History
     nearly degenerate solutions; the solutions that the sources do not give
     were computed and checked independently. The study describes them, and
     corrects its descriptions of HATFLDB, HATFLDC and the combustion
-    problem. Two weaknesses found are printed, not gated: NONSCOMP with
-    n = 25 stalls [#247](https://github.com/devernay/cminpack/issues/247),
-    and HS25 with `mode` 1 stops at a wrong point
-    [#246](https://github.com/devernay/cminpack/issues/246)
+    problem. The two weaknesses it found, NONSCOMP with n = 25 stalling
+    [#247](https://github.com/devernay/cminpack/issues/247) and HS25 with
+    `mode` 1 stopping at a wrong point
+    [#246](https://github.com/devernay/cminpack/issues/246), are fixed and
+    gated by the change below
+  - Bounded solvers: a step that leaves a bound active at the Cauchy point
+    is repaired, with those components put back on their bound, instead of
+    being replaced by the Cauchy step; the Levenberg-Marquardt step gets a
+    radius of its own, which follows the steps that fit in the box; and with
+    `mode` 1, the radii grow with the scaling, and the `xtol` test (and
+    `info` 7) leaves out the variables whose scale is still the provisional
+    1. This fixes the slow progress next to a bound
+    [#230](https://github.com/devernay/cminpack/issues/230), the false stop
+    at the start with a huge Jacobian on a face
+    [#231](https://github.com/devernay/cminpack/issues/231) and the false
+    stop on HS25 with `mode` 1
+    [#246](https://github.com/devernay/cminpack/issues/246), and NONSCOMP
+    with n = 25 converges
+    [#247](https://github.com/devernay/cminpack/issues/247). On the 14 hard
+    runs of the study, `lmder_bc`, `lmdif_bc` and `lmstr_bc` solve all 14
+    instead of 12, and `lmder_bc` at 72% of cmpfit's cost; `tlmbcc` gates
+    these runs. Without a finite bound, the results are unchanged
+    [#252](https://github.com/devernay/cminpack/issues/252)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

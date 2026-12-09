@@ -82,15 +82,23 @@ static real lmbc_decrease(int n, const real *fjac, int ldfjac,
    1e18) */
 #define LMBC_MAXHALF 60
 
-/* the generalized Cauchy point xc = P(x - t D^-2 g), the projection on the
+/* the last try of lmbc_cauchy is t = min(t0, LMBC_LASTT/beta): the decrease
+   condition holds for t <= 2 (1 - 0.1) / beta */
+#define LMBC_LASTT 1.8
+
+/* the backtracking Cauchy point xc = P(x - t D^-2 g), the projection on the
    box of the scaled steepest-descent path, for the first t = t0, t0/2, ...
    with m(xc - x) - m(0) <= 0.1 g'(xc - x), where t0 = delta/|D^-1 g| keeps
-   |D (xc - x)| <= delta. Stores xc and sc = xc - x, and returns the scaled
-   model decrease of sc, with gc = g'sc/fnorm^2. The condition holds for
-   every small enough t if the projected path moves, so the search fails
-   only if it does not (g = 0 on the variables that are not frozen) or by
-   rounding: then there is no Cauchy point, xc = x, sc = 0, gc = 0, and the
-   return value is 0. wa: work array of length n. */
+   |D (xc - x)| <= delta. If the LMBC_MAXHALF values fail (by rounding, or
+   under a huge column with a small scale), t = min(t0, LMBC_LASTT/beta) is
+   tried last, with beta = |R P' D^-1|_F^2 = |J D^-1|_F^2 >= |J D^-1|^2, for
+   which the condition holds in exact arithmetic (docs/box-constraints.md,
+   5.5). Stores xc and sc = xc - x, and returns the scaled model decrease of sc,
+   with gc = g'sc/fnorm^2. The condition holds for every small enough t if
+   the projected path moves, so the search fails only if it does not (g = 0
+   on the variables that are not frozen) or by rounding: then there is no
+   Cauchy point, xc = x, sc = 0, gc = 0, and the return value is 0. wa: work
+   array of length n. */
 __cminpack_attr__
 static real lmbc_cauchy(int n, const real *x, const real *lb, const real *ub,
 	const real *diag, const real *g, real delta, const real *fjac,
@@ -98,15 +106,29 @@ static real lmbc_cauchy(int n, const real *x, const real *lb, const real *ub,
 	real *wa)
 {
     int j, k;
-    real t, xj, dec;
+    real t, t0, xj, dec, beta, temp;
 
     for (j = 0; j < n; ++j) {
         wa[j] = g[j] / diag[j];
     }
     t = __cminpack_func__(enorm)(n, wa);
     if (t > 0.) {
-        t = delta / t;
-        for (k = 0; k < LMBC_MAXHALF; ++k, t *= (real).5) {
+        t0 = delta / t;
+        for (k = 0, t = t0; k <= LMBC_MAXHALF; ++k, t *= (real).5) {
+            if (k == LMBC_MAXHALF) {
+                /* the last try: t = min(t0, LMBC_LASTT/beta). column j of */
+                /* R is column ipvt[j] of J P. */
+                beta = 0.;
+                for (j = 0; j < n; ++j) {
+                    temp = __cminpack_func__(enorm)(j + 1, &fjac[j * ldfjac])
+                        / diag[ipvt[j]-1];
+                    beta += temp * temp;
+                }
+                t = t0;
+                if (beta > 0. && (real)LMBC_LASTT / beta < t0) {
+                    t = (real)LMBC_LASTT / beta;
+                }
+            }
             for (j = 0; j < n; ++j) {
                 xj = x[j] - t * ((g[j] / diag[j]) / diag[j]);
                 if (lb != NULL && xj < lb[j]) {
@@ -137,15 +159,18 @@ static real lmbc_cauchy(int n, const real *x, const real *lb, const real *ub,
    is in xs. The step is shortened to stay in the box: components that would
    move a variable on a bound outward are zeroed, the rest is scaled by the
    largest alpha <= 1 that keeps x + alpha p in the box, and points within
-   machine precision of a bound are snapped onto it. That step is kept if its
-   model decrease is at least 0.1 times that of the Cauchy step, and if it
-   keeps the bounds active at the Cauchy point; otherwise the Cauchy step is
-   taken (without a Cauchy point, the step is kept if it decreases the
-   model). On output, s is the step, xs = x + s, the scaled predicted
-   reduction and directional derivative are in prered and dirder, and
-   *shortened is 1 if the step is not p (alpha < 1, zeroed components, or
-   the Cauchy step), 0 otherwise. Returns |D s|. wab: g on input, then the
-   Cauchy point and step (length 3*n); wa: work array of length n. */
+   machine precision of a bound are snapped onto it. If that step leaves a
+   bound active at the Cauchy point, it is repaired: those components are
+   put on their bound, as at the Cauchy point, and the rest is kept. The
+   step is then kept if its model decrease is positive and at least 0.1
+   times that of the Cauchy step; otherwise the Cauchy step is taken
+   (without a Cauchy point, there is no repair, and the step is kept if it
+   decreases the model). On output, s is the step, xs = x + s, the scaled
+   predicted reduction and directional derivative are in prered and dirder,
+   and *shortened is 1 if the step is not p (alpha < 1, zeroed components,
+   a repair, or the Cauchy step), 0 otherwise. Returns |D s|. wab: g on
+   input, then the Cauchy point and step (length 3*n); wa: work array of
+   length n. */
 __cminpack_attr__
 real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const real *ub,
 	const real *diag, real delta, const real *fjac, int ldfjac,
@@ -156,7 +181,7 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
     real alpha = 1., a, xj, tol, dec, decc, gv, gc;
     const real *g = wab;
     real *xc = wab + n, *sc = wab + 2 * n;
-    int keep;
+    int keep, repaired;
 
     *shortened = 0;
     for (j = 0; j < n; ++j) {
@@ -206,17 +231,33 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
     }
     dec = lmbc_decrease(n, fjac, ldfjac, ipvt, g, fnorm, s, &gv, wa);
 
-/*     the safeguard: compare with the generalized Cauchy step. */
+/*     the safeguard: compare with the backtracking Cauchy step. */
 
     decc = lmbc_cauchy(n, x, lb, ub, diag, g, delta, fjac, ldfjac, ipvt,
                        fnorm, xc, sc, &gc, wa);
-    keep = dec > 0. && dec >= (real).1 * decc;
-    for (j = 0; keep && decc > 0. && j < n; ++j) {
+
+/*     the repair: every bound active at the Cauchy point must stay active */
+/*     (H6 of docs/box-constraints.md, section 6.2). the components that */
+/*     leave one are set to the Cauchy point's, which is on that bound, */
+/*     and the model decrease is computed again. */
+
+    repaired = 0;
+    for (j = 0; decc > 0. && j < n; ++j) {
         if (((lb != NULL && xc[j] == lb[j]) || (ub != NULL && xc[j] == ub[j]))
             && xs[j] != xc[j]) {
-            keep = 0;
+            xs[j] = xc[j];
+            s[j] = sc[j];
+            repaired = 1;
         }
     }
+    if (repaired) {
+        dec = lmbc_decrease(n, fjac, ldfjac, ipvt, g, fnorm, s, &gv, wa);
+        *shortened = 1;
+    }
+
+/*     the decrease test (the safeguard). */
+
+    keep = dec > 0. && dec >= (real).1 * decc;
     if (!keep) {
         for (j = 0; j < n; ++j) {
             xs[j] = xc[j];

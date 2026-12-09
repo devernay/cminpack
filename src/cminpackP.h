@@ -98,6 +98,10 @@ __cminpack_real__ __cminpack_func__(lmbc_step)(int n,
   __cminpack_real__ *s, __cminpack_real__ *xs, __cminpack_real__ *prered,
   __cminpack_real__ *dirder, int *shortened, __cminpack_real__ *wab,
   __cminpack_real__ *wa);
+/* with bounds, the longest step accepted from lmpar, as a multiple of its
+   radius: a longer one (only after the 10 iterations of lmpar) is scaled
+   back to this length */
+#define LMBC_PMAX 1.1
 
 typedef int (*cminpack_hybcore_fcn)(void *data, int n,
   const __cminpack_real__ *x, __cminpack_real__ *fvec, int iflag);
