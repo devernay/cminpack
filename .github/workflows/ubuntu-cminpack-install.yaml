@@ -51,7 +51,7 @@ jobs:
         if: ${{ matrix.BUILD_EXAMPLES_FORTRAN == 'ON' }}
       
       - name: Checkout repository to cminpack directory
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: cminpack
       
