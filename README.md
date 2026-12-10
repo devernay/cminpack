@@ -382,6 +382,13 @@ History
     stops the informational float, long double and half runs before any test
     runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
+  - The installed CMake package has a version file, so that
+    `find_package(CMinpack 1.3 CONFIG)` works (any 1.x release at least as
+    recent is accepted, as they share the ABI), and components, the installed
+    variants `s`, `d`, `ld`, `l` and `h`: `find_package(CMinpack CONFIG
+    REQUIRED COMPONENTS d)` fails if `cminpack` is not installed, and loads
+    Imath only when `h` is requested (or no component is, as before)
+    [#268](https://github.com/devernay/cminpack/issues/268)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

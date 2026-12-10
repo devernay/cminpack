@@ -137,7 +137,7 @@ jobs:
             ${{ env.CMINPACK_BUILD_DIR }}/examples/cmpfiles $p.out cminpack/examples/ref/$p.ref
           done
 
-      - name: Build and run a program with the installed CMake package of the h variant
+      - name: Build and run a program with the installed CMake package of the h variant, check its version and components
         if: ${{ matrix.PACKAGES }}
         run: |
           # only the install prefix: CMinpackConfig.cmake finds Imath itself
@@ -153,6 +153,23 @@ jobs:
           cmake -S consumer -B consumer/build -DCMAKE_PREFIX_PATH=${{ env.CMINPACK_INSTALL_DIR }}
           cmake --build consumer/build
           LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./consumer/build/htlmderc
+          # version and components: find_package(CMinpack <args>) must succeed
+          # (ok) or fail (fail); CMAKE_DISABLE_FIND_PACKAGE_Imath hides Imath
+          check () {
+            expect=$1; args=$2; shift 2
+            d=$(mktemp -d)
+            printf 'cmake_minimum_required (VERSION 3.13)\nproject (c CXX)\nfind_package (CMinpack %s)\n' "$args" > $d/CMakeLists.txt
+            if cmake -S $d -B $d/build -DCMAKE_PREFIX_PATH=${{ env.CMINPACK_INSTALL_DIR }} "$@" > $d/log 2>&1; then got=ok; else got=fail; fi
+            echo "find_package (CMinpack $args) $*: $got"
+            if [ $got != $expect ]; then cat $d/log; exit 1; fi
+          }
+          check ok "1.3 CONFIG REQUIRED"
+          check ok "1.3 CONFIG REQUIRED COMPONENTS d" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+          check ok "CONFIG REQUIRED COMPONENTS s d ld l h"
+          check fail "CONFIG REQUIRED COMPONENTS h" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+          check fail "1.99 CONFIG REQUIRED"
+          check fail "2.0 CONFIG REQUIRED"
+          check fail "CONFIG REQUIRED COMPONENTS d nosuch"
 
       - name: Build and run a program with the pkg-config file of an install moved with --prefix
         if: ${{ matrix.USE_LAPACK == 'ON' }}
