@@ -42,11 +42,8 @@ jobs:
           %VCPKG_INSTALLATION_ROOT%\vcpkg install ${{ matrix.VCPKG_PACKAGES }} || exit /b 1
           echo %VCPKG_INSTALLATION_ROOT%\installed\x64-windows\bin>> %GITHUB_PATH%
 
-      # CMAKE_PREFIX_PATH: find_path/find_library do not search the vcpkg
-      # prefix for Imath; find_package(Imath CONFIG) (#237, #259) may make it
-      # unnecessary: whichever of #257 and #259 merges second tries dropping it
       - name: Configure cminpack build
-        run: cmake ${{ matrix.VCPKG_PACKAGES && '-DCMAKE_PREFIX_PATH=%VCPKG_INSTALLATION_ROOT%/installed/x64-windows' || '' }} -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF -A ${{ matrix.ARCH }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
+        run: cmake -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF -A ${{ matrix.ARCH }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
       
       - name: Build cminpack
         run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}

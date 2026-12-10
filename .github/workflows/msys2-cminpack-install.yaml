@@ -69,11 +69,8 @@ jobs:
       - name: Place MSYS2 tools in front of system environment PATH variable
         run: echo C:\msys64\${{ matrix.MSYS2_CONFIG.sys }}\bin;%PATH% >> %GITHUB_PATH%
 
-      # CMAKE_PREFIX_PATH: find_path/find_library do not search the MSYS2
-      # prefix for Imath; find_package(Imath CONFIG) (#237, #259) may make it
-      # unnecessary: whichever of #257 and #259 merges second tries dropping it
       - name: Configure cminpack build
-        run: cmake -G "MinGW Makefiles" ${{ matrix.EXTRA_PACKAGES && format('-DCMAKE_PREFIX_PATH=C:/msys64/{0}', matrix.MSYS2_CONFIG.sys) || '' }} -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
+        run: cmake -G "MinGW Makefiles" -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
       
       - name: Build cminpack
         run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }} --parallel 4
