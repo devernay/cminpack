@@ -13,8 +13,8 @@ static void broyden(int n, const real *x, real *f)
 {
     int k;
     for (k = 0; k < n; ++k)
-        f[k] = (3 - 2 * x[k]) * x[k] + 1 - (k > 0 ? x[k-1] : 0)
-               - (k < n - 1 ? 2 * x[k+1] : 0);
+        f[k] = (3 - 2 * x[k]) * x[k] + 1 - (k > 0 ? x[k-1] : (real)0)
+               - (k < n - 1 ? (real)(2 * x[k+1]) : (real)0);
 }
 static int fcn(void *p, int n, const real *x, real *f, int iflag)
 { (void)p; (void)iflag; broyden(n, x, f); return 0; }

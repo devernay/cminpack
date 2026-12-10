@@ -17,7 +17,9 @@
       the function was never called outside the box. lmstr1_bc must also
       reach the |f| of lmder1_bc. A few runs from a known failure are
       printed but only the guarantees (see 4.) are checked, and others
-      check only stationarity or |f|, as explained where they are run.
+      check only stationarity or |f|, as explained where they are run. In
+      half precision, only the guarantees are checked, and the problems
+      that half cannot represent are skipped (see RUN_GATES).
       Problems 12 to 17 (issue #241) and 18 to 24 (issue #256) are hard
       because of the bounds.
    3. Regression tests for lmdif_bc: the forward differences must still
@@ -56,6 +58,18 @@
 #else
 #define EPS LDBL_EPSILON
 #endif
+#elif defined(__cminpack_half__)
+/* half (Imath) converts to float: compute in float, round to half, so that
+   both branches of a conditional expression are half */
+#define SQRT(x) ((real)sqrtf(x))
+#define FABS(x) ((real)fabsf(x))
+#define ATAN(x) ((real)atanf(x))
+#define SIN(x) ((real)sinf(x))
+#define COS(x) ((real)cosf(x))
+#define EXP(x) ((real)expf(x))
+#define LOG(x) ((real)logf(x))
+#define POW(x, y) ((real)powf(x, y))
+#define EPS ((real)HALF_EPSILON)
 #elif defined(__cminpack_float__)
 #define SQRT sqrtf
 #define FABS fabsf
@@ -127,7 +141,7 @@ static real dsqrt(real x)
 }
 static real dsqrt_huge(real x)
 {
-    return 1 / (2 * SQRT(x > EPS * EPS ? x : EPS * EPS));
+    return 1 / (2 * SQRT(x > EPS * EPS ? x : (real)(EPS * EPS)));
 }
 
 /* HATFLDB: f1 = x1 - 1, f_i = x_{i-1} - sqrt(x_i) */
@@ -1385,6 +1399,61 @@ static int solve_mode2(int solver, cbdata *d, int m, int n, real *x,
 #define RUN_TOL SQRT(EPS)
 #endif
 
+/* 0: run() checks only the guarantees (no call outside the box, x in the
+   box, info > 0), whatever check_all, stat_gate and fnorm_gate say, and
+   prints the other results. This is the case in half precision (11 bits,
+   eps = 9.8e-4, so tol = sqrt(eps) = 0.031), where each of the other gates
+   is below what the precision allows:
+   - stationarity, to eps^(1/4) = 0.18: the ftol stop leaves a measure of
+     order sqrt(tol), which is this tolerance, and J'f is computed in half
+     (Rosenbrock with x2 >= 1.5 stops at 0.2 and 0.5);
+   - the error to the solution, to 10 sqrt(eps) = 0.31 or sqrt(tol): x is
+     determined only to about cond(J) eps (combustion, NONSCOMP, GENROSEB,
+     propane, More-Toraldo);
+   - |f| within a relative 100 tol of the known minimum: on the heart
+     dipole the solvers stop on xtol (info 2) before reaching it;
+   - |f| of lmstr1_bc equal to that of lmder1_bc to a relative 1e-6, below
+     eps; with half rounding they can end at different points (NONSCOMP,
+     n = 25: 0.0045 and 58.8);
+   - info <= 4: maxfev (info 5) is a valid outcome when the steps are
+     rounded;
+   - the analytic Jacobian against central differences, whose step
+     eps^(1/4) = 0.18 makes the truncation error too large. */
+#ifdef __cminpack_half__
+#define RUN_GATES 0
+#else
+#define RUN_GATES 1
+#endif
+
+/* 1 if f and J are finite at x0 and the bounds are not NaN: half cannot
+   represent some of the problems (Brown badly scaled, whose solution is
+   1e6, beyond the largest half 65504; the exponentials of HS25 and
+   EX14_1_3; the Hessian of More-Toraldo with ncond = 6), and the solvers
+   then return info = 0 at x0, as documented */
+static int representable(const problem *pb, const real *x0, const real *lb,
+                         const real *ub)
+{
+    int i, n = pb->n, m = pb->m;
+    for (i = 0; i < n; ++i) {
+        if ((lb != NULL && lb[i] != lb[i]) || (ub != NULL && ub[i] != ub[i])) {
+            return 0;
+        }
+    }
+    pb->f(n, x0, fvec2);
+    for (i = 0; i < m; ++i) {
+        if (!(FABS(fvec2[i]) < INF)) {
+            return 0;
+        }
+    }
+    pb->j(n, x0, fjac, m);
+    for (i = 0; i < m * n; ++i) {
+        if (!(FABS(fjac[i]) < INF)) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
 /* solve one problem with lmder1_bc (solver 0), lmdif1_bc (1) or lmstr1_bc
    (2), and check */
 static void run(const char *label, const problem *pb, int solver,
@@ -1404,8 +1473,18 @@ static void run(const char *label, const problem *pb, int solver,
     real fnorm, fnorm0;
     cbdata d;
     char what[200];
+    const int all = RUN_GATES && check_all;
 
-    if (check_all && check_jac) {
+    if (!RUN_GATES && !representable(pb, x0, lb, ub)) {
+        printf("%-22s %-24s %s skipped: f or J not finite at x0 in this "
+               "precision\n", pb->name, label,
+               use_mode2 ? solver_name_long[solver] : solver_name[solver]);
+        if (run_index >= 0 && run_index < NRUNS) {
+            ++run_index;
+        }
+        return;
+    }
+    if (all && check_jac) {
         /* the Jacobians of ssqjac.c are checked by the driver tests */
         check_jacobian(pb, x0);
     }
@@ -1433,7 +1512,7 @@ static void run(const char *label, const problem *pb, int solver,
     }
     printf("\n");
     snprintf(what, sizeof what, "%s %s %s", pb->name, label, sname);
-    if (check_all ? (info < 1 || info > 4) : info < 1) {
+    if (all ? (info < 1 || info > 4) : info < 1) {
         fail(what);
         printf("      info = %d\n", info);
     }
@@ -1448,22 +1527,22 @@ static void run(const char *label, const problem *pb, int solver,
         fail(what);
         printf("      the function was called outside the box\n");
     }
-    if ((check_all || stat_gate > 0) && !(crit <= stattol)) {
+    if (RUN_GATES && (check_all || stat_gate > 0) && !(crit <= stattol)) {
         fail(what);
         printf("      not stationary\n");
     }
-    if (check_all && xsol != NULL && !(err <= soltol)) {
+    if (all && xsol != NULL && !(err <= soltol)) {
         fail(what);
         printf("      x is not the solution\n");
     }
-    if (fnorm_gate > 0 && !(fnorm <= fnorm_gate)) {
+    if (RUN_GATES && fnorm_gate > 0 && !(fnorm <= fnorm_gate)) {
         fail(what);
         printf("      |f| above %g\n", (double)fnorm_gate);
     }
     if (run_index >= 0 && run_index < NRUNS) {
         if (solver == 0) {
             fnorm_der[run_index] = fnorm;
-        } else if (solver == 2 && check_all &&
+        } else if (solver == 2 && all &&
                    !(FABS(fnorm - fnorm_der[run_index]) <=
                      (real)1e-6 * fnorm_der[run_index] +
                      10 * EPS * (1 + fnorm0))) {
@@ -2117,7 +2196,7 @@ int main(void)
             }
             ks_F(x0, F);
             for (j = 0; j < 4; ++j) {
-                x0[4 + j] = F[j] > 0 ? F[j] : 0;
+                x0[4 + j] = F[j] > 0 ? F[j] : (real)0;
                 lb[j] = lb[4 + j] = 0;
                 xsol[j] = xsol[4 + j] = 0;
             }
@@ -2189,10 +2268,10 @@ int main(void)
            columns of SG in J are zero, so J is also checked at a point
            with C > 0. */
         for (i = 0; i < DCV_N; ++i) {
-            x0[i] = i < DCV_TR ? 0 : dcv_ssg[i - DCV_TR];
-            xsol[i] = i < DCV_TR ? 1 + (real)i / DCV_TR : x0[i];
+            x0[i] = i < DCV_TR ? (real)0 : dcv_ssg[i - DCV_TR];
+            xsol[i] = i < DCV_TR ? (real)(1 + (real)i / DCV_TR) : x0[i];
             lb[i] = 0;
-            ub[i] = i < DCV_TR ? INF : 3;
+            ub[i] = i < DCV_TR ? INF : (real)3;
         }
         if (solver == 0) {
             check_jacobian(&DECONVB, x0);
@@ -2233,7 +2312,7 @@ int main(void)
            rounding noise. */
         for (i = 0; i < LINV_NV; ++i) {
             lb[i] = i % 2 == 0 ? (real)1e-8 : -INF;
-            x0[i] = i % 2 == 0 ? lb[i] : -1;
+            x0[i] = i % 2 == 0 ? lb[i] : (real)-1;
         }
 #ifdef __cminpack_float__
         check_jac = 0;
@@ -2326,9 +2405,9 @@ int main(void)
             for (j = 0; j < n; ++j) {
                 /* the box: xbar_j +- w, except on the side of the active
                    bound */
-                const real w = fjs_base == 0 ? 3 : (fjs_base == 1 ? INF : 4);
-                lb[j] = act[i][j] == -1 ? fjs_xbar[j] : fjs_xbar[j] - w;
-                ub[j] = act[i][j] == 1 ? fjs_xbar[j] : fjs_xbar[j] + w;
+                const real w = fjs_base == 0 ? (real)3 : (fjs_base == 1 ? INF : (real)4);
+                lb[j] = act[i][j] == -1 ? fjs_xbar[j] : (real)(fjs_xbar[j] - w);
+                ub[j] = act[i][j] == 1 ? fjs_xbar[j] : (real)(fjs_xbar[j] + w);
                 if (act[i][j] != 0 && beta[i][j] > 0) {
                     fjs_var[fjs_ne] = j;
                     fjs_sb[fjs_ne] = (real)(-act[i][j] * beta[i][j]);
@@ -2416,8 +2495,8 @@ int main(void)
         for (i = 0; i < 2; ++i) {
             lb[0] = (real)5.49e-6; ub[0] = (real)4.553;
             lb[1] = (real).0021961; ub[1] = (real)18.21;
-            x0[0] = i == 0 ? (lb[0] + ub[0]) / 2 : lb[0];
-            x0[1] = i == 0 ? (lb[1] + ub[1]) / 2 : lb[1];
+            x0[0] = i == 0 ? (real)((lb[0] + ub[0]) / 2) : lb[0];
+            x0[1] = i == 0 ? (real)((lb[1] + ub[1]) / 2) : lb[1];
             if (solver == 0 && i == 0) {
                 check_jacobian(&EX1413, x0);
             }
@@ -2451,8 +2530,8 @@ int main(void)
             x0[2] = (real)1.5;
             mat_F(x0, F);
             for (j = 0; j < 3; ++j) {
-                x0[3 + j] = F[j] > 0 ? F[j] : 0;
-                lb[j] = j == 0 ? 0 : (real)1e-3;
+                x0[3 + j] = F[j] > 0 ? F[j] : (real)0;
+                lb[j] = j == 0 ? (real)0 : (real)1e-3;
                 lb[3 + j] = 0;
                 xsol[3 + j] = 0;
             }
