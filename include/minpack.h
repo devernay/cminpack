@@ -29,9 +29,12 @@
 #define __minpack_func__(func) h ## func ## _
 #endif
 
-#ifdef __cplusplus
+/* C linkage, except for half: a function with C linkage cannot return the
+   C++ class half (MSVC C4190), and C cannot call the half variant anyway.
+   Its symbols have C++ linkage (mangled, like the half type itself). */
+#if defined(__cplusplus) && !defined(__cminpack_half__)
 extern "C" {
-#endif /* __cplusplus */
+#endif
 
 #define MINPACK_EXPORT CMINPACK_EXPORT
 
@@ -289,9 +292,9 @@ __minpack_attr__
 void MINPACK_EXPORT __minpack_func__(rwupdt)(const int *n, __minpack_real__ *r, const int *ldr, 
              const __minpack_real__ *w, __minpack_real__ *b, __minpack_real__ *alpha, __minpack_real__ *cos, 
              __minpack_real__ *sin);
-#ifdef __cplusplus
+#if defined(__cplusplus) && !defined(__cminpack_half__)
 }
-#endif /* __cplusplus */
+#endif
 
 
 #endif /* __MINPACK_H__ */

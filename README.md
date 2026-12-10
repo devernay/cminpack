@@ -17,7 +17,9 @@ CMake is the standard build system:
 and `ctest --test-dir build` runs the tests. `CMINPACK_PRECISION` selects the
 libraries built, as a list of variants: `s` (float, `cminpacks`), `d` (double,
 `cminpack`), `ld` (long double, `cminpackld`), `h` (half, `cminpackh`, compiled
-as C++ with the `half` type of Imath or OpenEXR 2), `l` (double with BLAS
+as C++ with the `half` type of Imath or OpenEXR 2; its functions have C++
+linkage, so programs using it are compiled as C++ against the same Imath or
+OpenEXR as the library), `l` (double with BLAS
 and LAPACK, `cminpackl`), or `all` (the default: `s`, `d`, and `ld` where long
 double is wider than double), e.g. `cmake -B build "-DCMINPACK_PRECISION=s;d;ld;l"`.
 `USE_BLAS` and `USE_LAPACK` make the plain libraries use BLAS and LAPACK. On
@@ -382,6 +384,15 @@ History
     stops the informational float, long double and half runs before any test
     runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
+  - The half precision functions (`h` prefix, `cminpackh`) have C++ linkage
+    instead of `extern "C"`, which cannot return the C++ class `half`
+    (`hdpmpar`, `henorm`; about 460 C4190 warnings with MSVC). Their symbols
+    are now C++-mangled and include Imath's version namespace (e.g.
+    `Imath_3_2`): code built against `libcminpackh.a` from an earlier
+    `make half` must be recompiled, with the same Imath as the library. MSVC
+    no longer warns (C4305, C4244) at each double constant or int converted to
+    `half` in the half library and its tests
+    [#265](https://github.com/devernay/cminpack/issues/265)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

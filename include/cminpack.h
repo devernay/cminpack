@@ -45,9 +45,12 @@
 #define __cminpack_real__ half
 #endif
 
-#ifdef __cplusplus
+/* C linkage, except for half: a function with C linkage cannot return the
+   C++ class half (MSVC C4190), and C cannot call the half variant anyway.
+   Its symbols have C++ linkage (mangled, like the half type itself). */
+#if defined(__cplusplus) && !defined(__cminpack_half__)
 extern "C" {
-#endif /* __cplusplus */
+#endif
 
 /* Symbol visibility for Windows DLLs.
 
@@ -493,9 +496,9 @@ __cminpack_attr__
 void CMINPACK_EXPORT __cminpack_func__(rwupdt)(int n, __cminpack_real__ *r, int ldr, 
              const __cminpack_real__ *w, __cminpack_real__ *b, __cminpack_real__ *alpha, __cminpack_real__ *cos, 
              __cminpack_real__ *sin);
-#ifdef __cplusplus
+#if defined(__cplusplus) && !defined(__cminpack_half__)
 }
-#endif /* __cplusplus */
+#endif
 
 
 #endif /* __CMINPACK_H__ */
