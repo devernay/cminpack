@@ -2176,16 +2176,14 @@ int main(void)
         /* 18. DECONVB: C >= 0 (the SIF default bound), 0 <= SG <= 3,
            from the SIF start: C = 0 and SG_6 = 3, 41 variables on a bound.
            A zero residual, not unique, and minimizers on faces: where the
-           solvers stop depends on the path. In double precision with
-           Apple clang's default multiply-add contraction, lmder1_bc and
-           lmstr1_bc reach |f| = 3e-8 and 1e-7 (2e-6 before #255, issue
-           #252), but without contraction, with gcc or at -O0, they stop on
-           ftol at |f| = 1e-6 to 5e-5, where the progress is slow, and so
-           does lmder1_bc with the x87 long double, at 8e-7 (issue #262).
-           lmdif1_bc makes an xtol stop at |f| = 1e-6 with Apple clang,
-           and reaches maxfev (info 5) at |f| = 2e-5 with gcc. Mode 2
-           stops at a face minimizer (|f| = 0.058). So only stationarity
-           is checked; |f| is printed. At the start C = 0, where the
+           solvers stop depends on the rounding errors along the path, so
+           on the build. From starts a rounding error apart, in one build,
+           lmder1_bc and lmstr1_bc reach |f| <= 1.2e-7 in 5 to 17 runs of
+           44, and stop on ftol at up to |f| = 6e-5 in others, where the
+           progress is slow; lmdif1_bc ends at 1e-6 to 5e-5 with xtol or
+           maxfev (info 5) stops (issue #262, docs/box-constraints.md,
+           section 7). Mode 2 stops at a face minimizer (|f| = 0.058).
+           So only stationarity is checked; |f| is printed. At the start C = 0, where the
            columns of SG in J are zero, so J is also checked at a point
            with C > 0. */
         for (i = 0; i < DCV_N; ++i) {
