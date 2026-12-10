@@ -382,6 +382,12 @@ History
     stops the informational float, long double and half runs before any test
     runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
+  - Fix the single precision tests `stlmdifc`, `stlmstrc` and `stlmstr1c`
+    when the library contracts multiply-adds into FMA and the tests do not
+    (`make check`, which builds the tests at -O0, on the x86_64 CI runner):
+    their references accept the exit parameter 2 and the covariance where
+    that build stops
+    [#270](https://github.com/devernay/cminpack/issues/270)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
