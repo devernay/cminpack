@@ -382,6 +382,11 @@ History
     stops the informational float, long double and half runs before any test
     runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
+  - Fix the single precision tests `stlmderc`, `stlmder1c` and `stlmdifc`
+    with OpenBLAS's LAPACK: their references accept the exit parameter 2
+    and the covariance where that build stops, and CI tests OpenBLAS's
+    LAPACK on macOS
+    [#263](https://github.com/devernay/cminpack/issues/263)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
