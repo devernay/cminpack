@@ -6,7 +6,7 @@ It has been derived from the fortran code using f2c and
 some limited manual editing. Note that you need to link
 against libf2c to use this version of minpack. Extern "C"
 linkage permits the package routines to be called from C++.
-Check ftp://netlib.bell-labs.com/netlib/f2c for the latest
+Check http://www.netlib.org/f2c for the latest
 f2c version. For general minpack info and test programs, see
 the accompanying [readme.txt](readme.txt) and http://www.netlib.org/minpack/.
 
@@ -75,9 +75,9 @@ the solver call. A `const` callable is invoked as `const`.
 If the callable throws, the solver is stopped as if it returned -1, the callable
 is not called again, and the exception is rethrown after the solver returns.
 
-The wrapped entry points are [`hybrd1`](src/hybrd1.c)/[`hybrd`](src/hybrd.c) and [`hybrj1`](src/hybrj1.c) (nonlinear
-equations), and [`lmdif1`](src/lmdif1.c)/[`lmdif`](src/lmdif.c), [`lmder1`](src/lmder1.c)/[`lmder`](src/lmder.c), [`lmstr1`](src/lmstr1.c)/[`lmstr`](src/lmstr.c), and the
-bounded [`lmdif1_bc`](src/lmdif1.c)/[`lmdif_bc`](src/lmdif.c), [`lmder1_bc`](src/lmder1.c)/[`lmder_bc`](src/lmder.c) and [`lmstr1_bc`](src/lmstr1.c)/[`lmstr_bc`](src/lmstr.c)
+The wrapped entry points are `hybrd1`/[`hybrd`](src/hybrd.c) and [`hybrj1`](src/hybrj1.c) (nonlinear
+equations), and `lmdif1`/[`lmdif`](src/lmdif.c), `lmder1`/[`lmder`](src/lmder.c), `lmstr1`/[`lmstr`](src/lmstr.c), and the
+bounded `lmdif1_bc`/[`lmdif_bc`](src/lmdif.c), `lmder1_bc`/[`lmder_bc`](src/lmder.c) and `lmstr1_bc`/[`lmstr_bc`](src/lmstr.c)
 (least squares).
 Every argument after the callable is identical to the C function — you just
 drop the `(fcn, p)` pair and pass your callable first:
@@ -222,7 +222,7 @@ The differences do *not* come from the algorithm:
   results. Compiling both sides with `-ffp-contract=off` removes most of the
   divergence.
 
-(The [`enorm`](src/enorm.c) scaling constants `rdwarf`/`rgiant`, which cminpack tunes to the
+(The `enorm` scaling constants `rdwarf`/`rgiant`, which cminpack tunes to the
 IEEE range rather than MINPACK's 1980 values, are a separate and minor effect:
 they only change the norm of out-of-range vectors in the last bit. See
 [`src/enorm.c`](src/enorm.c) for the full explanation.)
@@ -592,7 +592,7 @@ History
     checklapack" to test it (results of the test may depend on the
     underlying LAPACK and BLAS implementations).
     On 64-bits architectures, the preprocessor symbol `__LP64__` must be
-    defined (see [`cminpackP.h`](cminpackP.h)) if the LAPACK library uses the LP64
+    defined (see [`src/cminpackP.h`](src/cminpackP.h)) if the LAPACK library uses the LP64
     interface (i.e. 32-bits integer, vhereas the ILP interface uses 64
     bits integers).
 
