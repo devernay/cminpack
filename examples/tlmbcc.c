@@ -1436,13 +1436,10 @@ static void run(const char *label, const problem *pb, int solver,
         printf(" error %.1e", (double)err);
     }
     if (mgh2_gate) {
-        /* MGH 2, f = a (b'x) - 1 with a_i = i, b_j = j: the relative
-           excess of |f|^2 over its minimum |f*|^2 = m(m - 1)/(2(2m + 1))
-           must be at most 10 tol, plus what the rounding of b'x allows:
-           b'x is computed to about eps sum_j j |x_j| (x can drift far
-           along the hyperplane of the minimizers, which makes this
-           |a|^2 (eps sum_j j |x_j|)^2/|f*|^2 = 8e-4 in float), with
-           |a|^2 = m(m + 1)(2m + 1)/6 */
+        /* MGH 2 (see part 4 in main()): the relative excess
+           (|f|^2 - |f*|^2)/|f*|^2 must be at most
+           10 tol + |a|^2 (eps sum_j j |x_j|)^2/|f*|^2, with
+           |f*|^2 = m(m - 1)/(2(2m + 1)) and |a|^2 = m(m + 1)(2m + 1)/6 */
         const real fs2 = (real)(m * (m - 1)) / (real)(2 * (2 * m + 1));
         const real a2 = (real)(m * (m + 1) * (2 * m + 1) / 6);
         real sx = 0;
@@ -1451,7 +1448,7 @@ static void run(const char *label, const problem *pb, int solver,
         }
         excess = (fnorm * fnorm - fs2) / fs2;
         exctol = 10 * tol + a2 * (EPS * sx) * (EPS * sx) / fs2;
-        printf(" excess %.1e", (double)excess);
+        printf(" excess %.1e (gate %.1e)", (double)excess, (double)exctol);
     }
     printf("\n");
     snprintf(what, sizeof what, "%s %s %s", pb->name, label, sname);
@@ -2505,12 +2502,16 @@ int main(void)
        bounded minimum is the unbounded one, |f*|^2 = m(m - 1)/(2(2m + 1)).
        It is a large-residual rank-1 problem: with c = |a'f|,
        |f|^2 - |f*|^2 = c^2/|a|^2, while the stationarity measure is about
-       5c/(1 + 5c). With m = 50, |a|^2 = 42925, and an ftol stop allows a
-       measure up to about 0.3, with any Jacobian: lmder1_bc stopped at
-       4.8e-2 with |f|^2 a relative 2e-10 above |f*|^2 (#249). So the three
-       solvers are gated on the relative excess of |f|^2 over |f*|^2
-       (<= 10 tol, plus the rounding of b'x, see run()), in every
-       precision, and not on stationarity. */
+       n c/(1 + n c), with n = 5. With m = 50, |a|^2 = 42925, and an ftol
+       stop allows a measure up to about 0.3, with any Jacobian: lmder1_bc
+       stopped at 4.8e-2 with |f|^2 a relative 2e-10 above |f*|^2, with the
+       reference BLAS (#249). So the three solvers are gated on the
+       relative excess of |f|^2 over |f*|^2, in every precision, and not on
+       stationarity: it must be at most 10 tol, plus what the rounding of
+       b'x allows. b'x is computed to about eps sum_j j |x_j|, and x can
+       drift far along the hyperplane, which makes this rounding term
+       |a|^2 (eps sum_j j |x_j|)^2/|f*|^2 up to about 1e-3 in float on
+       some builds (negligible in double and long double). */
     {
         static const int mgh[][3] = {   /* nprob, n, m */
             {1, 5, 10}, {1, 5, 50}, {2, 5, 10}, {2, 5, 50}, {3, 5, 10},
