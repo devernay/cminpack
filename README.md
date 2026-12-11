@@ -420,6 +420,10 @@ History
     no longer warns (C4305, C4244) at each double constant or int converted to
     `half` in the half library and its tests
     [#265](https://github.com/devernay/cminpack/issues/265)
+  - CMake no longer adds `<prefix>/include` for each `CMAKE_PREFIX_PATH` entry
+    to every target; with several prefixes it was wrong, and it could put an
+    installed cminpack's headers ahead of the tree's
+    [#292](https://github.com/devernay/cminpack/issues/292)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
