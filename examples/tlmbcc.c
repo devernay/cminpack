@@ -1380,7 +1380,7 @@ static void check_jacobian(const problem *pb, const real *x0)
         for (i = 0; i < m; ++i) {
             d = FABS((fp[i] - fm[i]) / (2 * h) - fjac[i + j * m]);
             d /= 1 + FABS(fjac[i + j * m]);
-            if (!(d <= err)) {
+            if (d > err || d != d) {   /* a NaN stays */
                 err = d;
             }
         }
