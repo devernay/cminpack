@@ -5,6 +5,12 @@ if (BUILD_EXAMPLES)
   # the test drivers define their own helpers and macros in each file
   set (CMAKE_UNITY_BUILD OFF)
 
+  # MSVC: scanf, fopen, strcpy and strncpy in the test programs are fine
+  # (C4996 deprecation warnings)
+  if (MSVC)
+    add_compile_definitions (_CRT_SECURE_NO_WARNINGS)
+  endif ()
+
   # Make sure the compiler can find include files from our cminpack library.
   include_directories (${CMINPACK_SOURCE_DIR}/include)
 

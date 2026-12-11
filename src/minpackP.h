@@ -63,6 +63,10 @@
 #define ceil(x) ceilf(x)
 #endif
 #endif
+/* MSVC's stdlib.h defines min and max in C (C4005 on redefinition): replace
+   them, as before, with the ones below. */
+#undef min
+#undef max
 /* NOTE: these function-like macros evaluate their arguments more than once, so
    callers must pass side-effect-free, cheap expressions (cminpack's own code
    always passes plain variables or precomputed temporaries such as d1/d2). */

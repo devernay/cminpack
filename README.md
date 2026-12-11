@@ -382,6 +382,9 @@ History
     stops the informational float, long double and half runs before any test
     runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
+  - MSVC builds without warnings C4005 (`min` and `max` redefined) and C4996
+    (`scanf`, `fopen` in the tests), and the double MSVC CI jobs build with
+    `/WX` [#283](https://github.com/devernay/cminpack/issues/283)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
