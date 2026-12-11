@@ -398,6 +398,9 @@ History
     CONFIG REQUIRED COMPONENTS d)` fails if `cminpack` is not installed, and
     Imath is loaded only when `h` is requested (or no component is, as before)
     [#268](https://github.com/devernay/cminpack/issues/268)
+  - MSVC builds without warnings C4005 (`min` and `max` redefined) and C4996
+    (`scanf`, `fopen` in the tests), and the double MSVC CI jobs build with
+    `/WX` [#283](https://github.com/devernay/cminpack/issues/283)
   - CMake no longer adds `<prefix>/include` for each `CMAKE_PREFIX_PATH` entry
     to every target; with several prefixes it was wrong, and it could put an
     installed cminpack's headers ahead of the tree's

@@ -15,10 +15,12 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # WX: '/WX' builds with warnings as errors; not yet on the h job,
+          # which warns C4190, C4305 and C4244 until #284 merges (#294)
           # 64-bit DLL, optimized
-          - { ARCH: 'x64', CMINPACK_BUILD_SHARED_LIBS: 'ON', CMINPACK_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd' }
+          - { ARCH: 'x64', CMINPACK_BUILD_SHARED_LIBS: 'ON', CMINPACK_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd', WX: '/WX' }
           # 32-bit static, unoptimized
-          - { ARCH: 'Win32', CMINPACK_BUILD_SHARED_LIBS: 'OFF', CMINPACK_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'd' }
+          - { ARCH: 'Win32', CMINPACK_BUILD_SHARED_LIBS: 'OFF', CMINPACK_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'd', WX: '/WX' }
           # 64-bit DLL, optimized, the h variant with the vcpkg Imath (#239);
           # the l variant is built by MSYS2: vcpkg would build OpenBLAS and
           # LAPACK from source
@@ -44,7 +46,7 @@ jobs:
           echo %VCPKG_INSTALLATION_ROOT%\installed\x64-windows\bin>> %GITHUB_PATH%
 
       - name: Configure cminpack build
-        run: cmake -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF -A ${{ matrix.ARCH }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
+        run: cmake -DCMAKE_COMPILE_WARNING_AS_ERROR=${{ matrix.WX && 'ON' || 'OFF' }} -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF -A ${{ matrix.ARCH }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
 
       - name: Check that Imath was found through find_package(Imath CONFIG)
         if: ${{ matrix.VCPKG_PACKAGES }}
