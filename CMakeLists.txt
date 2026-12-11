@@ -209,11 +209,17 @@ foreach (cminpack_lib ${cminpack_libs})
   string (REPLACE cminpack "" cminpack_variant ${cminpack_lib})
   if (cminpack_lib STREQUAL cminpackh)
     add_library (${cminpack_lib} ${cminpackh_srcs})
+    CMINPACK_HALF_WARNINGS (${cminpack_lib})
   else ()
     add_library (${cminpack_lib} ${cminpack_srcs})
   endif ()
   # the sources use C99 (// comments, sqrtf/sqrtl); the headers stay C89
   target_compile_features (${cminpack_lib} PRIVATE c_std_99)
+  if (MSVC)
+    # C4190 (C-linkage function returning a C++ class) is an error, so the
+    # half variant cannot get extern "C" back (#265)
+    target_compile_options (${cminpack_lib} PRIVATE /we4190)
+  endif ()
   
   if (OS_WIN AND BUILD_SHARED_LIBS)
     add_custom_command(
