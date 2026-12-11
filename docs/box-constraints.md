@@ -462,19 +462,19 @@ With "poor" and "good" as in [2.2](#22-minpacks-levenberg-marquardt-iteration), 
 \right).
 ```
 
-The two rules follow the same cases, in this order (the boxes marked MINPACK keep its rule for $`\Delta`$, and $`\Delta_L^+`$ is then capped at $`\Delta^+`$):
+The two rules decide their cases in this order, the middle band second (the boxes marked MINPACK keep its rule for $`\Delta`$):
 
 ```mermaid
 flowchart TD
     S["step s, ratio ρ, parameter λ"] --> P{"ρ ≤ 1/4?"}
-    P -- "yes: poor" --> PP["Δ⁺ = τ min(Δ, 10‖Ds‖) (MINPACK)<br/>Δ_L⁺ = τ min(Δ_L, 10‖Ds‖)"]
+    P -- "yes: poor" --> PP["Δ⁺ = τ min(Δ, 10‖Ds‖) (MINPACK)<br/>Δ_L⁺ = min(Δ⁺, τ min(Δ_L, 10‖Ds‖))"]
     P -- no --> G{"λ = 0 or ρ ≥ 3/4?"}
-    G -- "no: middle band" --> MB["Δ⁺ = Δ (MINPACK)<br/>Δ_L⁺ = Δ_L"]
+    G -- "no: middle band" --> MB["Δ⁺ = Δ (MINPACK)<br/>Δ_L⁺ = min(Δ⁺, Δ_L)"]
     G -- "yes: good" --> SH{"shortened?"}
-    SH -- yes --> GS["Δ⁺ = max(Δ, 2‖Ds‖)<br/>Δ_L⁺ = max(2‖Ds‖, Δ_L/2)"]
+    SH -- yes --> GS["Δ⁺ = max(Δ, 2‖Ds‖)<br/>Δ_L⁺ = min(Δ⁺, max(2‖Ds‖, Δ_L/2))"]
     SH -- no --> B{"Δ_L binding?"}
-    B -- yes --> GB["Δ⁺ = Δ<br/>Δ_L⁺ = 2‖Ds‖"]
-    B -- no --> GN["Δ⁺ = 2‖Ds‖ (MINPACK)<br/>Δ_L⁺ = Δ⁺"]
+    B -- yes --> GB["Δ⁺ = Δ<br/>Δ_L⁺ = min(Δ⁺, 2‖Ds‖)"]
+    B -- no --> GN["Δ⁺ = 2‖Ds‖ (MINPACK)<br/>Δ_L⁺ = Δ⁺<br/>(the only good case that can shrink Δ)"]
 ```
 
 On the first iteration, MINPACK reduces the initial radius to the first step's length; the bounded version uses the length of the LM step *before* shortening (after the scale-back), for $`\Delta`$ and for $`\Delta_L`$, which starts equal to $`\Delta`$. So $`0 < \Delta_L \le \Delta`$ at every iteration, unless a zero step makes both radii 0 (and MINPACK's tests then stop the solver). Both radii are scaled by the same factor when the scaling grows ([5.7](#57-the-scaling)).
@@ -894,7 +894,7 @@ With `mode` 2, the three solvers of the current version also solve all 14 runs, 
 config:
   themeVariables:
     xyChart:
-      plotColorPalette: "#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2"
+      plotColorPalette: "#257de0, #cc7711, #444455, #eebb11, #ff44aa, #779955, #6600cc"
 ---
 xychart-beta
     title "Analytic Jacobian, 14 runs (higher is better)"
@@ -909,7 +909,7 @@ xychart-beta
     line [0.00, 0.07, 0.07, 0.14, 0.21]
 ```
 
-Lines: blue `lmder_bc`, orange `lmstr_bc`, aqua cmpfit, yellow levmar, pink SciPy `trf`, green SciPy `dogbox`, violet Ceres, each drawn over the earlier ones where they coincide; $`r`$ doubles from one tick to the next.
+Lines, from top to bottom at $`r = 16`$: blue `lmder_bc`, orange `lmstr_bc` and dark grey cmpfit (all three at 1.00), pink SciPy `trf`, green SciPy `dogbox`, violet Ceres, yellow levmar. `lmder_bc` lies under `lmstr_bc` from $`r = 2`$. The lines join the values at the ticks, where $`r`$ doubles from one tick to the next; $`\pi(r)`$ between the ticks is not measured.
 
 | Finite differences, $`\pi(r)`$ (higher is better) | $`r = 1`$ | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|---|
@@ -926,7 +926,7 @@ Lines: blue `lmder_bc`, orange `lmstr_bc`, aqua cmpfit, yellow levmar, pink SciP
 config:
   themeVariables:
     xyChart:
-      plotColorPalette: "#257de0, #00b894, #f2a600, #ee7fac, #008a17, #f47230, #6a4ce2"
+      plotColorPalette: "#257de0, #444455, #eebb11, #ff44aa, #779955, #771100, #6600cc"
 ---
 xychart-beta
     title "Finite differences, 14 runs (higher is better)"
@@ -941,7 +941,7 @@ xychart-beta
     line [0.00, 0.07, 0.07, 0.14, 0.21]
 ```
 
-Lines: blue `lmdif_bc`, aqua cmpfit, yellow levmar, pink SciPy `trf`, green SciPy `dogbox`, orange lmfit-py, violet Ceres (the other solvers keep their colours of the analytic chart).
+Lines, from top to bottom at $`r = 16`$: blue `lmdif_bc` and dark grey cmpfit (both at 1.00), green SciPy `dogbox` and pink SciPy `trf` (both at 0.71; `trf` lies under `dogbox` at $`r = 8`$ and 16), maroon lmfit-py, violet Ceres, yellow levmar; the other solvers keep their colours of the analytic chart. As above, the lines join the values at the ticks, and $`\pi(r)`$ between the ticks is not measured.
 
 **Notable cases.**
 - **cminpack and cmpfit** solve all 14 runs, and no other solver does. Over the 14 runs, `lmder_bc` costs 72% of cmpfit's analytic total and `lmdif_bc` 72% of cmpfit's with differences, and every cminpack run is within a factor 2 of the cheapest solver (4 for `lmdif_bc`). cmpfit is cheaper on propane from $`10\,x_s`$, on both Kojima-Shindo runs and on the Moré-Toraldo seed 5, and more often stationary to $`10^{-6}`$, because its default `ftol` is tighter ($`10^{-10}`$, instead of $`1.5 \cdot 10^{-8}`$).
