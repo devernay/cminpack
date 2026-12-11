@@ -1301,7 +1301,8 @@ static real stationarity(const problem *pb, int n, const real *x,
 
 /* 0: run() checks only the guarantees (no call outside the box, x in the
    box, info > 0), info <= 4 and the analytic Jacobian (with check_all), and
-   prints the other results, whatever stat_gate and fnorm_gate say. This is
+   prints the other results, whatever stat_gate, fnorm_gate and mgh2_gate
+   say. This is
    the case in half precision (11 bits, eps = 9.8e-4, so
    tol = sqrt(eps) = 0.031), where each of the other gates is below what
    the precision allows:
@@ -1313,6 +1314,8 @@ static real stationarity(const problem *pb, int n, const real *x,
      propane, More-Toraldo);
    - |f| within a relative 100 tol of the known minimum: on the heart
      dipole the solvers stop on xtol (info 2) before reaching it;
+   - the MGH 2 excess over its known minimum: MGH 2 is skipped in half (its
+     lmder1 reference run reaches maxfev), so this gate never runs there;
    - |f| of lmstr1_bc equal to that of lmder1_bc to a relative 1e-6, below
      eps; with half rounding they can end at different points (NONSCOMP,
      n = 25: 0.0045 and 58.8).
@@ -1571,7 +1574,7 @@ static void run(const char *label, const problem *pb, int solver,
         fail(what);
         printf("      |f| above %g\n", (double)fnorm_gate);
     }
-    if (mgh2_gate && !(excess <= exctol)) {
+    if (RUN_GATES && mgh2_gate && !(excess <= exctol)) {
         fail(what);
         printf("      |f|^2 above its minimum by more than %.1e\n",
                (double)exctol);
