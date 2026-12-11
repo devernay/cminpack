@@ -30,7 +30,8 @@
    4. The MGH least-squares problems (ssqfcn.c) with a bound halfway to
       their unbounded solution: no call outside the box, x in the box, and
       info > 0 (the guarantees) are checked, and in double precision
-      stationarity <= 1e-3, except for the runs listed in main().
+      stationarity <= 1e-3, except for the runs listed in main(); MGH 2 is
+      gated on |f| instead, in every precision.
    The program prints one line per run and exits with a nonzero status if a
    check fails. */
 
@@ -1244,6 +1245,9 @@ static int check_all = 1;
 static real stat_gate = 0;
 /* if positive, |f| must be at most fnorm_gate (with either check_all) */
 static real fnorm_gate = 0;
+/* 1: the problem is MGH 2 (part 4), gated on its function value (with
+   either check_all) */
+static int mgh2_gate = 0;
 /* 0: run() does not check the analytic Jacobian at x0 (where central
    differences would leave the domain of sqrt) */
 static int check_jac = 1;
@@ -1478,7 +1482,7 @@ static void run(const char *label, const problem *pb, int solver,
     const real stattol = stat_gate > 0 ? stat_gate : SQRT(SQRT(EPS));
     const char *const sname = use_mode2 ? solver_name_long[solver]
                                         : solver_name[solver];
-    real fnorm, fnorm0;
+    real fnorm, fnorm0, excess = 0, exctol = 0;
     cbdata d;
     char what[200];
     const int gated = RUN_GATES && check_all;
@@ -1522,6 +1526,21 @@ static void run(const char *label, const problem *pb, int solver,
     if (xsol != NULL) {
         printf(" error %.1e", (double)err);
     }
+    if (mgh2_gate) {
+        /* MGH 2 (see part 4 in main()): the relative excess
+           (|f|^2 - |f*|^2)/|f*|^2 must be at most
+           10 tol + |a|^2 (eps sum_j j |x_j|)^2/|f*|^2, with
+           |f*|^2 = m(m - 1)/(2(2m + 1)) and |a|^2 = m(m + 1)(2m + 1)/6 */
+        const real fs2 = (real)(m * (m - 1)) / (real)(2 * (2 * m + 1));
+        const real a2 = (real)(m * (m + 1) * (2 * m + 1) / 6);
+        real sx = 0;
+        for (j = 0; j < n; ++j) {
+            sx += (real)(j + 1) * FABS(x[j]);
+        }
+        excess = (fnorm * fnorm - fs2) / fs2;
+        exctol = 10 * tol + a2 * (EPS * sx) * (EPS * sx) / fs2;
+        printf(" excess %.1e (gate %.1e)", (double)excess, (double)exctol);
+    }
     printf("\n");
     snprintf(what, sizeof what, "%s %s %s", pb->name, label, sname);
     if (nonfinite ? info != 0
@@ -1551,6 +1570,11 @@ static void run(const char *label, const problem *pb, int solver,
     if (RUN_GATES && fnorm_gate > 0 && !(fnorm <= fnorm_gate)) {
         fail(what);
         printf("      |f| above %g\n", (double)fnorm_gate);
+    }
+    if (mgh2_gate && !(excess <= exctol)) {
+        fail(what);
+        printf("      |f|^2 above its minimum by more than %.1e\n",
+               (double)exctol);
     }
     if (run_index >= 0 && run_index < NRUNS) {
         if (solver == 0) {
@@ -2562,11 +2586,27 @@ int main(void)
        found by lmder1 (#204, problem 11). The guarantees are checked: no
        call outside the box, x in the box, info > 0. Stationarity is
        printed, and gated (<= 1e-3) in double precision only, except for
-       the runs of mgh_nogate: the ftol test stops large-residual problems
-       before stationarity (Freudenstein-Roth in float, for example). In
-       long double builds, ssqfcn.c computes in double, so the forward
-       differences of lmdif1_bc are noise when long double is quad, and its
-       results are only reported. */
+       MGH 2 and the runs of mgh_nogate: the ftol test stops large-residual
+       problems before stationarity (Freudenstein-Roth in float, for
+       example). In long double builds, ssqfcn.c computes in double, so the
+       forward differences of lmdif1_bc are noise when long double is quad,
+       and its results are only reported.
+       MGH 2 (linear, rank 1) is f = a (b'x) - 1 with a_i = i, b_j = j. Its
+       minimizers form the hyperplane b'x = 3/(2m + 1), which the bound on
+       x1 does not cut (the side of the bound depends on the build), so the
+       bounded minimum is the unbounded one, |f*|^2 = m(m - 1)/(2(2m + 1)).
+       It is a large-residual rank-1 problem: with c = |a'f|,
+       |f|^2 - |f*|^2 = c^2/|a|^2, while the stationarity measure is about
+       n c/(1 + n c), with n = 5. With m = 50, |a|^2 = 42925, and an ftol
+       stop allows a measure up to about 0.3, with any Jacobian: lmder1_bc
+       stopped at 4.8e-2 with |f|^2 a relative 2e-10 above |f*|^2, with the
+       reference BLAS (#249). So the three solvers are gated on the
+       relative excess of |f|^2 over |f*|^2, in every precision, and not on
+       stationarity: it must be at most 10 tol, plus what the rounding of
+       b'x allows. b'x is computed to about eps sum_j j |x_j|, and x can
+       drift far along the hyperplane, which makes this rounding term
+       |a|^2 (eps sum_j j |x_j|)^2/|f*|^2 up to about 1e-3 in float on
+       some builds (negligible in double and long double). */
     {
         static const int mgh[][3] = {   /* nprob, n, m */
             {1, 5, 10}, {1, 5, 50}, {2, 5, 10}, {2, 5, 50}, {3, 5, 10},
@@ -2576,14 +2616,9 @@ int main(void)
             {15, 9, 9}, {15, 10, 10}, {16, 10, 10}, {16, 30, 30},
             {16, 40, 40}, {17, 5, 33}, {18, 11, 65} };
         /* nprob, m, solver (-1: all) of the runs not gated in double:
-           - MGH 2 (linear, rank 1) with lmdif1_bc: the minimizers form an
-             affine set, the gradient is J'f with J of rank 1, and the
-             stationarity measure of the forward-difference result is
-             ill-conditioned (about 1e-2);
            - MGH 17 (Osborne 1): with x1 >= mid, there is no minimizer in
              the box, and all three solvers reach maxfev (info 5). */
-        static const int mgh_nogate[][3] = { {2, 10, 1}, {2, 50, 1},
-                                             {17, 33, -1} };
+        static const int mgh_nogate[][3] = { {17, 33, -1} };
         const int nmgh = (int)(sizeof mgh / sizeof mgh[0]);
         const int nnogate = (int)(sizeof mgh_nogate / sizeof mgh_nogate[0]);
         run_index = -1;
@@ -2631,6 +2666,10 @@ int main(void)
                         gate = 0;
                     }
                 }
+                if (mgh_nprob == 2) {
+                    gate = 0;
+                    mgh2_gate = 1;
+                }
 #ifdef __cminpack_double__
                 stat_gate = gate ? (real)1e-3 : 0;
 #else
@@ -2638,6 +2677,7 @@ int main(void)
                 stat_gate = 0;
 #endif
                 run(label, &pb, k, x0, lb, ub, NULL, 0);
+                mgh2_gate = 0;
             }
         }
         stat_gate = 0;
