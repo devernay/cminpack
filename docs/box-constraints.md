@@ -462,6 +462,21 @@ With "poor" and "good" as in [2.2](#22-minpacks-levenberg-marquardt-iteration), 
 \right).
 ```
 
+The two rules follow the same cases, in this order (the boxes marked MINPACK keep its rule for $`\Delta`$, and $`\Delta_L^+`$ is then capped at $`\Delta^+`$):
+
+```mermaid
+flowchart TD
+    S["step s, ratio ρ, parameter λ"] --> P{"ρ ≤ 1/4?"}
+    P -- "yes: poor" --> PP["Δ⁺ = τ min(Δ, 10‖Ds‖) (MINPACK)<br/>Δ_L⁺ = τ min(Δ_L, 10‖Ds‖)"]
+    P -- no --> G{"λ = 0 or ρ ≥ 3/4?"}
+    G -- "no: middle band" --> MB["Δ⁺ = Δ (MINPACK)<br/>Δ_L⁺ = Δ_L"]
+    G -- "yes: good" --> SH{"shortened?"}
+    SH -- yes --> GS["Δ⁺ = max(Δ, 2‖Ds‖)<br/>Δ_L⁺ = max(2‖Ds‖, Δ_L/2)"]
+    SH -- no --> B{"Δ_L binding?"}
+    B -- yes --> GB["Δ⁺ = Δ<br/>Δ_L⁺ = 2‖Ds‖"]
+    B -- no --> GN["Δ⁺ = 2‖Ds‖ (MINPACK)<br/>Δ_L⁺ = Δ⁺"]
+```
+
 On the first iteration, MINPACK reduces the initial radius to the first step's length; the bounded version uses the length of the LM step *before* shortening (after the scale-back), for $`\Delta`$ and for $`\Delta_L`$, which starts equal to $`\Delta`$. So $`0 < \Delta_L \le \Delta`$ at every iteration, unless a zero step makes both radii 0 (and MINPACK's tests then stop the solver). Both radii are scaled by the same factor when the scaling grows ([5.7](#57-the-scaling)).
 
 Why each departure from MINPACK:
@@ -857,6 +872,28 @@ With `mode` 2, the three solvers of the current version also solve all 14 runs, 
 | SciPy `dogbox` | 0.21 | 0.50 | 0.57 | 0.64 | 0.64 |
 | Ceres | 0.00 | 0.07 | 0.07 | 0.14 | 0.21 |
 
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#257de0, #f47230, #00b894, #f2a600, #ee7fac, #008a17, #6a4ce2"
+---
+xychart-beta
+    title "Analytic Jacobian, 14 runs (higher is better)"
+    x-axis "r, cost relative to the cheapest successful solver" ["1", "2", "4", "8", "16"]
+    y-axis "π(r), fraction of the runs solved" 0 --> 1
+    line [0.36, 1.00, 1.00, 1.00, 1.00]
+    line [0.43, 1.00, 1.00, 1.00, 1.00]
+    line [0.14, 0.71, 0.93, 0.93, 1.00]
+    line [0.00, 0.00, 0.00, 0.07, 0.14]
+    line [0.21, 0.50, 0.71, 0.71, 0.71]
+    line [0.21, 0.50, 0.57, 0.64, 0.64]
+    line [0.00, 0.07, 0.07, 0.14, 0.21]
+```
+
+Lines: blue `lmder_bc`, orange `lmstr_bc`, aqua cmpfit, yellow levmar, pink SciPy `trf`, green SciPy `dogbox`, violet Ceres, each drawn over the earlier ones where they coincide; $`r`$ doubles from one tick to the next.
+
 | Finite differences, $`\pi(r)`$ (higher is better) | $`r = 1`$ | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|---|
 | `lmdif_bc` | **0.29** | **0.86** | **1.00** | **1.00** | **1.00** |
@@ -866,6 +903,28 @@ With `mode` 2, the three solvers of the current version also solve all 14 runs, 
 | SciPy `dogbox` | 0.21 | 0.57 | 0.64 | 0.71 | 0.71 |
 | lmfit-py | 0.00 | 0.14 | 0.21 | 0.29 | 0.29 |
 | Ceres | 0.00 | 0.07 | 0.07 | 0.14 | 0.21 |
+
+```mermaid
+---
+config:
+  themeVariables:
+    xyChart:
+      plotColorPalette: "#257de0, #00b894, #f2a600, #ee7fac, #008a17, #f47230, #6a4ce2"
+---
+xychart-beta
+    title "Finite differences, 14 runs (higher is better)"
+    x-axis "r, cost relative to the cheapest successful solver" ["1", "2", "4", "8", "16"]
+    y-axis "π(r), fraction of the runs solved" 0 --> 1
+    line [0.29, 0.86, 1.00, 1.00, 1.00]
+    line [0.21, 0.64, 0.93, 0.93, 1.00]
+    line [0.00, 0.00, 0.00, 0.07, 0.14]
+    line [0.29, 0.50, 0.71, 0.71, 0.71]
+    line [0.21, 0.57, 0.64, 0.71, 0.71]
+    line [0.00, 0.14, 0.21, 0.29, 0.29]
+    line [0.00, 0.07, 0.07, 0.14, 0.21]
+```
+
+Lines: blue `lmdif_bc`, aqua cmpfit, yellow levmar, pink SciPy `trf`, green SciPy `dogbox`, orange lmfit-py, violet Ceres (the other solvers keep their colours of the analytic chart).
 
 **Notable cases.**
 - **cminpack and cmpfit** solve all 14 runs, and no other solver does. Over the 14 runs, `lmder_bc` costs 72% of cmpfit's analytic total and `lmdif_bc` 72% of cmpfit's with differences, and every cminpack run is within a factor 2 of the cheapest solver (4 for `lmdif_bc`). cmpfit is cheaper on propane from $`10\,x_s`$, on both Kojima-Shindo runs and on the Moré-Toraldo seed 5, and more often stationary to $`10^{-6}`$, because its default `ftol` is tighter ($`10^{-10}`$, instead of $`1.5 \cdot 10^{-8}`$).

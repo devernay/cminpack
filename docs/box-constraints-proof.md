@@ -372,6 +372,53 @@ where $`T(x^*)`$ is the tangent cone of $`\Omega`$ at $`x^*`$ (for example, $`J(
 
 Theorem 6.6 and Corollary 6.7 of [[BMT90]](box-constraints.md#ref-bmt90) (pp. 330-331) replace (6.5) by the condition of Lemma 4 (d) and assume a non-degenerate $`x^*`$; with (6.5) available, Theorem 6.5 is enough, and it does not need non-degeneracy.
 
+The results and what their proofs use (an arrow from A to B: the proof of B uses A, with the parts used on the arrow; Lemma 2 also defines the constants $`G`$, $`\beta`$, $`c_D`$ and $`\lambda_{\min}`$ of the lemmas it points to):
+
+```mermaid
+flowchart TD
+    P["(P): f continuously differentiable, bounded level set"]
+    A0["A0: exact arithmetic"]
+    L1["Lemma 1: lmpar's step"]
+    L2["Lemma 2: the rescaling is a change of scaling"]
+    L3["Lemma 3: the Cauchy search succeeds, Cauchy decrease"]
+    L4["Lemma 4: the step taken"]
+    L5["Lemma 5: the LM step is not short for small radii"]
+    L6["Lemma 6: the radius rules"]
+    L7["Lemma 7: small radii give very successful steps"]
+    L8["Lemma 8: liminf χ = 0"]
+    T["Theorem: χ(x_k) → 0"]
+    C["Corollary: x_k → x*"]
+    B65["Theorem 6.5 of BMT90, and (10.1)"]
+    A0 --> L1
+    A0 --> L4
+    A0 --> L6
+    P --> L2
+    L1 -- "(a)-(d)" --> L2
+    L1 -- "(c)" --> L3
+    L2 --> L3
+    L1 -- "(e)" --> L4
+    L3 -- "(b), (d)" --> L4
+    L1 -- "(d)" --> L5
+    L2 --> L5
+    L3 -- "(f)" --> L5
+    L4 -- "(c), (e)" --> L6
+    P --> L7
+    L2 --> L7
+    L3 -- "(e), (f)" --> L7
+    L4 -- "(b), (c)" --> L7
+    L3 -- "(e), (g)" --> L8
+    L4 -- "(b)" --> L8
+    L5 --> L8
+    L6 -- "(b)-(d)" --> L8
+    L7 --> L8
+    P --> T
+    L4 -- "(c)" --> T
+    L8 -- "and its (9.1)" --> T
+    T --> C
+    L4 -- "(b), (e)" --> C
+    B65 --> C
+```
+
 ## 11. What is not proved
 
 - **Identification of the active bounds.** The step keeps the bounds active at the Cauchy point exactly (Lemma 4 (d)), but no identification theorem has been checked for this method:
