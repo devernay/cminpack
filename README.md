@@ -382,11 +382,9 @@ History
     stops the informational float, long double and half runs before any test
     runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
-  - CMake no longer adds `<prefix>/include` for `CMAKE_PREFIX_PATH` to every
-    target: with several prefixes it added the first one without `/include`,
-    and it put them before the source `include/`, so headers of an installed
-    cminpack in a prefix could replace those of the tree. The dependencies
-    bring their own include directories
+  - CMake no longer adds `<prefix>/include` for each `CMAKE_PREFIX_PATH` entry
+    to every target; with several prefixes it was wrong, and it could put an
+    installed cminpack's headers ahead of the tree's
     [#292](https://github.com/devernay/cminpack/issues/292)
 
 * version 1.3.16 (27/11/2026):
