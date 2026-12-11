@@ -35,10 +35,6 @@ set (CMINPACK_PRECISION "all" CACHE STRING "Library variants to build: a list of
 
 #set (CMAKE_INSTALL_PREFIX ${PROJECT_SOURCE_DIR}/../build)
 
-if (NOT "${CMAKE_PREFIX_PATH}" STREQUAL "")
-  include_directories (${CMAKE_PREFIX_PATH}/include)
-endif ()
-
 set (cminpack_srcs
   include/cminpack.h src/cminpackP.h
   src/chkder.c  src/enorm.c   src/hybrd1.c  src/hybrj.c   src/lmdif1.c  src/lmstr1.c  src/qrfac.c   src/r1updt.c
@@ -213,11 +209,17 @@ foreach (cminpack_lib ${cminpack_libs})
   string (REPLACE cminpack "" cminpack_variant ${cminpack_lib})
   if (cminpack_lib STREQUAL cminpackh)
     add_library (${cminpack_lib} ${cminpackh_srcs})
+    CMINPACK_HALF_WARNINGS (${cminpack_lib})
   else ()
     add_library (${cminpack_lib} ${cminpack_srcs})
   endif ()
   # the sources use C99 (// comments, sqrtf/sqrtl); the headers stay C89
   target_compile_features (${cminpack_lib} PRIVATE c_std_99)
+  if (MSVC)
+    # C4190 (C-linkage function returning a C++ class) is an error, so the
+    # half variant cannot get extern "C" back (#265)
+    target_compile_options (${cminpack_lib} PRIVATE /we4190)
+  endif ()
   
   if (OS_WIN AND BUILD_SHARED_LIBS)
     add_custom_command(
