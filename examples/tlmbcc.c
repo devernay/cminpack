@@ -18,8 +18,9 @@
       reach the |f| of lmder1_bc. A few runs from a known failure are
       printed but only the guarantees (see 4.) are checked, and others
       check only stationarity or |f|, as explained where they are run. In
-      half precision, only the guarantees are checked, and the problems
-      that half cannot represent are skipped (see RUN_GATES).
+      half precision, only the guarantees, info <= 4 and the analytic
+      Jacobian are checked (see RUN_GATES), and the runs that half cannot
+      represent must return info = 0 (see representable()).
       Problems 12 to 17 (issue #241) and 18 to 24 (issue #256) are hard
       because of the bounds.
    3. Regression tests for lmdif_bc: the forward differences must still
@@ -1294,6 +1295,63 @@ static real stationarity(const problem *pb, int n, const real *x,
     return crit / (1 + gmax);
 }
 
+/* 0: run() checks only the guarantees (no call outside the box, x in the
+   box, info > 0), info <= 4 and the analytic Jacobian (with check_all), and
+   prints the other results, whatever stat_gate and fnorm_gate say. This is
+   the case in half precision (11 bits, eps = 9.8e-4, so
+   tol = sqrt(eps) = 0.031), where each of the other gates is below what
+   the precision allows:
+   - stationarity, to eps^(1/4) = 0.18: the ftol stop leaves a measure of
+     order sqrt(tol), which is this tolerance, and J'f is computed in half
+     (Rosenbrock with x2 >= 1.5 stops at 0.2 and 0.5);
+   - the error to the solution, to 10 sqrt(eps) = 0.31 or sqrt(tol): x is
+     determined only to about cond(J) eps (combustion, NONSCOMP, GENROSEB,
+     propane, More-Toraldo);
+   - |f| within a relative 100 tol of the known minimum: on the heart
+     dipole the solvers stop on xtol (info 2) before reaching it;
+   - |f| of lmstr1_bc equal to that of lmder1_bc to a relative 1e-6, below
+     eps; with half rounding they can end at different points (NONSCOMP,
+     n = 25: 0.0045 and 58.8).
+   The Jacobian check passes in half: its tolerance, 100 sqrt(eps) = 3.1
+   relative, is loose there. */
+#ifdef __cminpack_half__
+#define RUN_GATES 0
+#else
+#define RUN_GATES 1
+#endif
+
+/* 0 if the bounds are not NaN and f and J are finite at x0; 1 if f is not
+   finite at x0; 2 if a bound is NaN; 3 if f is finite but J is not. Half
+   cannot represent some of the problems: the exponentials of HS25 (in J)
+   and EX14_1_3 (in f) and the Hessian of More-Toraldo with ncond = 6
+   overflow at x0 (the solvers that use the non-finite values must then
+   return info = 0 at x0, as documented), and the bounds of FJS_BROWNBS,
+   around its solution 1e6, beyond the largest half 65504, are NaN (the
+   run is skipped). lb or ub can be NULL. */
+static int representable(const problem *pb, const real *x0, const real *lb,
+                         const real *ub)
+{
+    int i, n = pb->n, m = pb->m;
+    for (i = 0; i < n; ++i) {
+        if ((lb != NULL && lb[i] != lb[i]) || (ub != NULL && ub[i] != ub[i])) {
+            return 2;
+        }
+    }
+    pb->f(n, x0, fvec2);
+    for (i = 0; i < m; ++i) {
+        if (!(FABS(fvec2[i]) < INF)) {
+            return 1;
+        }
+    }
+    pb->j(n, x0, fjac, m);
+    for (i = 0; i < m * n; ++i) {
+        if (!(FABS(fjac[i]) < INF)) {
+            return 3;
+        }
+    }
+    return 0;
+}
+
 /* check the analytic Jacobian of the test problem against central
    differences at x, to catch errors in this file */
 static void check_jacobian(const problem *pb, const real *x0)
@@ -1302,6 +1360,11 @@ static void check_jacobian(const problem *pb, const real *x0)
     real x[NMAX], h, d, err = 0;
     static real fp[NMAX], fm[NMAX];
 
+    if (!RUN_GATES && representable(pb, x0, NULL, NULL) != 0) {
+        printf("%-22s Jacobian check skipped: f or J not finite at x in this "
+               "precision\n", pb->name);
+        return;
+    }
     memcpy(x, x0, n * sizeof(real));
     pb->j(n, x, fjac, m);
     for (j = 0; j < n; ++j) {
@@ -1317,7 +1380,7 @@ static void check_jacobian(const problem *pb, const real *x0)
         for (i = 0; i < m; ++i) {
             d = FABS((fp[i] - fm[i]) / (2 * h) - fjac[i + j * m]);
             d /= 1 + FABS(fjac[i + j * m]);
-            if (d > err) {
+            if (!(d <= err)) {
                 err = d;
             }
         }
@@ -1399,61 +1462,6 @@ static int solve_mode2(int solver, cbdata *d, int m, int n, real *x,
 #define RUN_TOL SQRT(EPS)
 #endif
 
-/* 0: run() checks only the guarantees (no call outside the box, x in the
-   box, info > 0), whatever check_all, stat_gate and fnorm_gate say, and
-   prints the other results. This is the case in half precision (11 bits,
-   eps = 9.8e-4, so tol = sqrt(eps) = 0.031), where each of the other gates
-   is below what the precision allows:
-   - stationarity, to eps^(1/4) = 0.18: the ftol stop leaves a measure of
-     order sqrt(tol), which is this tolerance, and J'f is computed in half
-     (Rosenbrock with x2 >= 1.5 stops at 0.2 and 0.5);
-   - the error to the solution, to 10 sqrt(eps) = 0.31 or sqrt(tol): x is
-     determined only to about cond(J) eps (combustion, NONSCOMP, GENROSEB,
-     propane, More-Toraldo);
-   - |f| within a relative 100 tol of the known minimum: on the heart
-     dipole the solvers stop on xtol (info 2) before reaching it;
-   - |f| of lmstr1_bc equal to that of lmder1_bc to a relative 1e-6, below
-     eps; with half rounding they can end at different points (NONSCOMP,
-     n = 25: 0.0045 and 58.8);
-   - info <= 4: maxfev (info 5) is a valid outcome when the steps are
-     rounded;
-   - the analytic Jacobian against central differences, whose step
-     eps^(1/4) = 0.18 makes the truncation error too large. */
-#ifdef __cminpack_half__
-#define RUN_GATES 0
-#else
-#define RUN_GATES 1
-#endif
-
-/* 1 if f and J are finite at x0 and the bounds are not NaN: half cannot
-   represent some of the problems (Brown badly scaled, whose solution is
-   1e6, beyond the largest half 65504; the exponentials of HS25 and
-   EX14_1_3; the Hessian of More-Toraldo with ncond = 6), and the solvers
-   then return info = 0 at x0, as documented */
-static int representable(const problem *pb, const real *x0, const real *lb,
-                         const real *ub)
-{
-    int i, n = pb->n, m = pb->m;
-    for (i = 0; i < n; ++i) {
-        if ((lb != NULL && lb[i] != lb[i]) || (ub != NULL && ub[i] != ub[i])) {
-            return 0;
-        }
-    }
-    pb->f(n, x0, fvec2);
-    for (i = 0; i < m; ++i) {
-        if (!(FABS(fvec2[i]) < INF)) {
-            return 0;
-        }
-    }
-    pb->j(n, x0, fjac, m);
-    for (i = 0; i < m * n; ++i) {
-        if (!(FABS(fjac[i]) < INF)) {
-            return 0;
-        }
-    }
-    return 1;
-}
-
 /* solve one problem with lmder1_bc (solver 0), lmdif1_bc (1) or lmstr1_bc
    (2), and check */
 static void run(const char *label, const problem *pb, int solver,
@@ -1473,18 +1481,22 @@ static void run(const char *label, const problem *pb, int solver,
     real fnorm, fnorm0;
     cbdata d;
     char what[200];
-    const int all = RUN_GATES && check_all;
+    const int gated = RUN_GATES && check_all;
+    const int repr = RUN_GATES ? 0 : representable(pb, x0, lb, ub);
+    /* 1: f, or J for a solver that uses it, is not finite at x0 in this
+       precision, and the solver must return info = 0 without calling f
+       outside the box */
+    const int nonfinite = repr == 1 || (repr == 3 && solver != 1);
 
-    if (!RUN_GATES && !representable(pb, x0, lb, ub)) {
-        printf("%-22s %-24s %s skipped: f or J not finite at x0 in this "
-               "precision\n", pb->name, label,
-               use_mode2 ? solver_name_long[solver] : solver_name[solver]);
+    if (repr == 2) {
+        printf("%-22s %-24s %s skipped: bounds not representable in this "
+               "precision\n", pb->name, label, sname);
         if (run_index >= 0 && run_index < NRUNS) {
             ++run_index;
         }
         return;
     }
-    if (all && check_jac) {
+    if (check_all && check_jac) {
         /* the Jacobians of ssqjac.c are checked by the driver tests */
         check_jacobian(pb, x0);
     }
@@ -1512,7 +1524,8 @@ static void run(const char *label, const problem *pb, int solver,
     }
     printf("\n");
     snprintf(what, sizeof what, "%s %s %s", pb->name, label, sname);
-    if (all ? (info < 1 || info > 4) : info < 1) {
+    if (nonfinite ? info != 0
+                  : (check_all ? (info < 1 || info > 4) : info < 1)) {
         fail(what);
         printf("      info = %d\n", info);
     }
@@ -1531,7 +1544,7 @@ static void run(const char *label, const problem *pb, int solver,
         fail(what);
         printf("      not stationary\n");
     }
-    if (all && xsol != NULL && !(err <= soltol)) {
+    if (gated && xsol != NULL && !(err <= soltol)) {
         fail(what);
         printf("      x is not the solution\n");
     }
@@ -1542,7 +1555,7 @@ static void run(const char *label, const problem *pb, int solver,
     if (run_index >= 0 && run_index < NRUNS) {
         if (solver == 0) {
             fnorm_der[run_index] = fnorm;
-        } else if (solver == 2 && all &&
+        } else if (solver == 2 && gated &&
                    !(FABS(fnorm - fnorm_der[run_index]) <=
                      (real)1e-6 * fnorm_der[run_index] +
                      10 * EPS * (1 + fnorm0))) {
@@ -2405,9 +2418,12 @@ int main(void)
             for (j = 0; j < n; ++j) {
                 /* the box: xbar_j +- w, except on the side of the active
                    bound */
-                const real w = fjs_base == 0 ? (real)3 : (fjs_base == 1 ? INF : (real)4);
-                lb[j] = act[i][j] == -1 ? fjs_xbar[j] : (real)(fjs_xbar[j] - w);
-                ub[j] = act[i][j] == 1 ? fjs_xbar[j] : (real)(fjs_xbar[j] + w);
+                const real w = fjs_base == 0 ? (real)3
+                               : (fjs_base == 1 ? INF : (real)4);
+                lb[j] = act[i][j] == -1 ? fjs_xbar[j]
+                                        : (real)(fjs_xbar[j] - w);
+                ub[j] = act[i][j] == 1 ? fjs_xbar[j]
+                                       : (real)(fjs_xbar[j] + w);
                 if (act[i][j] != 0 && beta[i][j] > 0) {
                     fjs_var[fjs_ne] = j;
                     fjs_sb[fjs_ne] = (real)(-act[i][j] * beta[i][j]);
@@ -2577,7 +2593,7 @@ int main(void)
             real xs[NMAX];
             char label[40];
             cbdata d;
-            int j, n = mgh[i][1];
+            int j, info0, n = mgh[i][1];
             mgh_nprob = mgh[i][0];
             mgh_m = mgh[i][2];
             pb.name = "MGH (ssqfcn.c)";
@@ -2585,13 +2601,14 @@ int main(void)
             lmdipt(n, x0, mgh_nprob, 1.);
             memcpy(xs, x0, n * sizeof(real));
             d.pb = &pb; d.lb = NULL; d.ub = NULL; d.ncalls = 0; d.outside = 0;
-            __cminpack_func__(lmder1)(fcnder, &d, mgh_m, n, xs, fvec, fjac,
-                                      mgh_m, SQRT(EPS), ipvt, wa,
-                                      5 * n + mgh_m);
+            info0 = __cminpack_func__(lmder1)(fcnder, &d, mgh_m, n, xs, fvec,
+                                              fjac, mgh_m, SQRT(EPS), ipvt,
+                                              wa, 5 * n + mgh_m);
             if (!(FABS(xs[0] - x0[0]) > SQRT(EPS) * (1 + FABS(x0[0])))) {
                 /* no bound to place */
-                printf("%-22s %2d n=%2d m=%2d, skipped: x1 does not move\n",
-                       pb.name, mgh_nprob, n, mgh_m);
+                printf("%-22s %2d n=%2d m=%2d, skipped: x1 does not move "
+                       "(lmder1 info %d)\n", pb.name, mgh_nprob, n, mgh_m,
+                       info0);
                 continue;
             }
             for (j = 0; j < n; ++j) {
