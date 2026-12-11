@@ -34,7 +34,7 @@ jobs:
 
     steps:
       - name: Checkout repository to cminpack directory
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
         with:
           path: cminpack
 
@@ -44,19 +44,26 @@ jobs:
       - name: Install the C compiler, GNU Make, pkgconf and the job's extra packages from MSYS2
         shell: pwsh
         run: |
+          # The runner sets $ErrorActionPreference = 'stop': if a future pwsh
+          # made native failures throw, the first pacman failure would end the
+          # step without a retry
+          $PSNativeCommandUseErrorActionPreference = $false;
           $install_succeeded = $false;
           $max_tries = 10;
           $tries = 0;
           while ((-not $install_succeeded) -and ($tries -lt $max_tries))
           {
-            try
+            # A native program does not throw when it fails: test its exit code
+            & C:\msys64\usr\bin\bash.exe -lc "pacman -S ${{ env.MSYS2_PACKAGES_TO_INSTALL }} --noconfirm"
+            if ($LASTEXITCODE -eq 0)
             {
-              & C:\msys64\usr\bin\bash.exe -lc "pacman -S ${{ env.MSYS2_PACKAGES_TO_INSTALL }} --noconfirm"
               $install_succeeded = $true;
             }
-            catch
+            else
             {
               $tries++;
+              Write-Host "pacman failed with exit code $LASTEXITCODE (attempt $tries of $max_tries)";
+              Start-Sleep -Seconds 10;
             }
           }
 
@@ -66,14 +73,17 @@ jobs:
             exit 1;
           }
 
+      # bin on PATH also gives CMake the prefix C:/msys64/<sys> for
+      # find_package(Imath) and the BLAS/LAPACK lookup
       - name: Place MSYS2 tools in front of system environment PATH variable
         run: echo C:\msys64\${{ matrix.MSYS2_CONFIG.sys }}\bin;%PATH% >> %GITHUB_PATH%
 
-      # CMAKE_PREFIX_PATH: find_path/find_library do not search the MSYS2
-      # prefix for Imath; find_package(Imath CONFIG) (#237, #259) may make it
-      # unnecessary: whichever of #257 and #259 merges second tries dropping it
       - name: Configure cminpack build
-        run: cmake -G "MinGW Makefiles" ${{ matrix.EXTRA_PACKAGES && format('-DCMAKE_PREFIX_PATH=C:/msys64/{0}', matrix.MSYS2_CONFIG.sys) || '' }} -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
+        run: cmake -G "MinGW Makefiles" -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
+
+      - name: Check that Imath was found through find_package(Imath CONFIG)
+        if: ${{ matrix.EXTRA_PACKAGES }}
+        run: findstr /B /C:"Imath_DIR:" ${{ env.CMINPACK_BUILD_DIR }}\CMakeCache.txt | findstr /V NOTFOUND
       
       - name: Build cminpack
         run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }} --parallel 4
@@ -84,10 +94,14 @@ jobs:
       - name: Install cminpack
         run: cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}
       
+      # for /f ignores the exit status of pkg-config, and a failed lookup
+      # leaves PC_FLAGS unchanged: here and in the next step, check each
+      # package with --exists first (#288)
       - name: Build and run a program with the installed pkg-config file, compare its output with the reference
         if: ${{ matrix.CMINPACK_BUILD_SHARED_LIBS == 'OFF' }}
         run: |
           set PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}\lib\pkgconfig
+          pkg-config --exists --print-errors cminpack || exit /b 1
           for /f "delims=" %%i in ('pkg-config --cflags --libs cminpack') do set PC_FLAGS=%%i
           cc cminpack\examples\tlmderc.c %PC_FLAGS% -o tlmderc.exe || exit /b 1
           tlmderc.exe > tlmderc.out || exit /b 1
@@ -98,8 +112,10 @@ jobs:
         if: ${{ matrix.EXTRA_PACKAGES }}
         run: |
           set PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}\lib\pkgconfig
+          pkg-config --exists --print-errors cminpackl || exit /b 1
           for /f "delims=" %%i in ('pkg-config --cflags --libs cminpackl') do set PC_FLAGS=%%i
           cc cminpack\examples\tlmderc.c %PC_FLAGS% -o ltlmderc.exe || exit /b 1
+          pkg-config --exists --print-errors cminpackh || exit /b 1
           for /f "delims=" %%i in ('pkg-config --cflags --libs cminpackh') do set PC_FLAGS=%%i
           c++ -x c++ cminpack\examples\tlmderc.c -x none %PC_FLAGS% -o htlmderc.exe || exit /b 1
           for %%p in (ltlmderc htlmderc) do (

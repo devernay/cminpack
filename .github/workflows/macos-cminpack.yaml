@@ -8,7 +8,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # the default build, without BLAS: enorm, lmpar and qrsolv are the C
       # code, whose speed with Apple clang motivated #210
@@ -72,7 +72,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Imath and pkgconf
         if: ${{ matrix.PKG_CONFIG == 'ON' }}
