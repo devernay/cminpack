@@ -36,6 +36,7 @@ jobs:
         with:
           path: cminpack
       
+      # bin on PATH also gives CMake the vcpkg prefix for find_package(Imath)
       - name: Install the libraries of the h variant with vcpkg
         if: ${{ matrix.VCPKG_PACKAGES }}
         run: |
@@ -44,6 +45,10 @@ jobs:
 
       - name: Configure cminpack build
         run: cmake -DBUILD_SHARED_LIBS=${{ matrix.CMINPACK_BUILD_SHARED_LIBS }} -DCMAKE_BUILD_TYPE=${{ matrix.CMINPACK_BUILD_TYPE }} "-DCMINPACK_PRECISION=${{ matrix.CMINPACK_PRECISION }}" -DUSE_BLAS=OFF -A ${{ matrix.ARCH }} --install-prefix ${{ env.CMINPACK_INSTALL_DIR }} -S cminpack -B ${{ env.CMINPACK_BUILD_DIR }}
+
+      - name: Check that Imath was found through find_package(Imath CONFIG)
+        if: ${{ matrix.VCPKG_PACKAGES }}
+        run: findstr /B /C:"Imath_DIR:" ${{ env.CMINPACK_BUILD_DIR }}\CMakeCache.txt | findstr /V NOTFOUND
       
       - name: Build cminpack
         run: cmake --build ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}
