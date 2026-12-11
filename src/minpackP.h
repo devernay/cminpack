@@ -63,8 +63,9 @@
 #define ceil(x) ceilf(x)
 #endif
 #endif
-/* MSVC's stdlib.h defines min and max in C (C4005 on redefinition): replace
-   them, as before, with the ones below. */
+/* UCRT's stdlib.h (in C) and windows.h define min and max (C4005 on
+   redefinition). #undef rather than #ifndef: theirs use <, ours <= and >=,
+   which differ on ties and NaN, and ours were already the ones in effect. */
 #undef min
 #undef max
 /* NOTE: these function-like macros evaluate their arguments more than once, so
