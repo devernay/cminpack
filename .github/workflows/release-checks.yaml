@@ -27,9 +27,9 @@ jobs:
           - { ARCH: 'ppc64le' }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
-      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-qemu-action@v4
         with:
           platforms: ${{ matrix.ARCH }}
 
@@ -53,7 +53,7 @@ jobs:
         shell: cmd
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       # DLL, optimized, single and double precision (MSVC's long double is
       # double, so there is no long double library)

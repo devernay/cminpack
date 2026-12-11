@@ -343,17 +343,31 @@ foreach (cminpack_lib ${cminpack_libs})
 
 endforeach ()
 
-if (cminpackh IN_LIST cminpack_libs AND cminpack_half_imath)
-  # the exported targets need Imath::Imath: CMinpackConfig.cmake loads it
-  # before them
-  install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::
-    FILE CMinpackTargets.cmake)
-  configure_file (cmake/CMinpackConfig.cmake.in
-    ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfig.cmake @ONLY)
-  install (FILES ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfig.cmake
-    DESTINATION share/cminpack)
-else ()
-  install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::)
+# CMinpackConfig.cmake loads Imath, if cminpackh needs it, before the targets;
+# its components are the installed variants (cminpack is d)
+set (cminpack_components)
+foreach (cminpack_lib ${cminpack_libs})
+  string (REPLACE cminpack "" cminpack_variant ${cminpack_lib})
+  if (cminpack_variant STREQUAL "")
+    set (cminpack_variant d)
+  endif ()
+  list (APPEND cminpack_components ${cminpack_variant})
+endforeach ()
+if (NOT cminpackh IN_LIST cminpack_libs)
+  set (cminpack_half_imath FALSE)
 endif ()
+include (CMakePackageConfigHelpers)
+install (EXPORT CMinpackConfig DESTINATION share/cminpack NAMESPACE cminpack::
+  FILE CMinpackTargets.cmake)
+configure_package_config_file (cmake/CMinpackConfig.cmake.in
+  ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfig.cmake
+  INSTALL_DESTINATION share/cminpack)
+# the ABI (SOVERSION 1) is that of every 1.x release
+write_basic_package_version_file (
+  ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfigVersion.cmake
+  VERSION ${CMINPACK_VERSION} COMPATIBILITY SameMajorVersion)
+install (FILES ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfig.cmake
+  ${CMAKE_CURRENT_BINARY_DIR}/cmake/CMinpackConfigVersion.cmake
+  DESTINATION share/cminpack)
 
 add_subdirectory (examples)
