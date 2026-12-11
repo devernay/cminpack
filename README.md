@@ -384,8 +384,7 @@ History
     [#250](https://github.com/devernay/cminpack/issues/250)
   - Fix the single precision tests `stlmderc`, `stlmder1c` and `stlmdifc`
     with OpenBLAS's LAPACK: their references accept the exit parameter 2
-    and the covariance where that build stops, and CI tests OpenBLAS's
-    LAPACK on macOS
+    and the covariance this build computes
     [#263](https://github.com/devernay/cminpack/issues/263)
 
 * version 1.3.16 (27/11/2026):
