@@ -44,19 +44,26 @@ jobs:
       - name: Install the C compiler, GNU Make, pkgconf and the job's extra packages from MSYS2
         shell: pwsh
         run: |
+          # The runner sets $ErrorActionPreference = 'stop': if a future pwsh
+          # made native failures throw, the first pacman failure would end the
+          # step without a retry
+          $PSNativeCommandUseErrorActionPreference = $false;
           $install_succeeded = $false;
           $max_tries = 10;
           $tries = 0;
           while ((-not $install_succeeded) -and ($tries -lt $max_tries))
           {
-            try
+            # A native program does not throw when it fails: test its exit code
+            & C:\msys64\usr\bin\bash.exe -lc "pacman -S ${{ env.MSYS2_PACKAGES_TO_INSTALL }} --noconfirm"
+            if ($LASTEXITCODE -eq 0)
             {
-              & C:\msys64\usr\bin\bash.exe -lc "pacman -S ${{ env.MSYS2_PACKAGES_TO_INSTALL }} --noconfirm"
               $install_succeeded = $true;
             }
-            catch
+            else
             {
               $tries++;
+              Write-Host "pacman failed with exit code $LASTEXITCODE (attempt $tries of $max_tries)";
+              Start-Sleep -Seconds 10;
             }
           }
 
