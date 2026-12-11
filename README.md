@@ -28,6 +28,15 @@ the project home page for the other build options (shared libraries...). A plain
 and `make install` to install in /usr/local, or modify the Makefile to suit
 your needs.
 
+After `cmake --install build`, a CMake project uses the libraries with
+`find_package(CMinpack 1.3 CONFIG REQUIRED COMPONENTS d)`. Any installed 1.x
+release at least as recent as the one requested is accepted
+(`SameMajorVersion`). The components are the installed variants, with the
+targets `cminpack::cminpacks` (`s`), `cminpack::cminpack` (`d`),
+`cminpack::cminpackld` (`ld`), `cminpack::cminpackl` (`l`) and
+`cminpack::cminpackh` (`h`); without `COMPONENTS`, all are loaded. Only `h`
+needs Imath.
+
 On Intel CPUs derived from Skylake (Core 6th to 10th generation, Xeon
 Scalable 1st and 2nd generation), the speed of tight loops such as the one in
 `enorm` depends on where the compiler happens to place them: a jump that
@@ -382,6 +391,13 @@ History
     stops the informational float, long double and half runs before any test
     runs; the other tests still run, and the summary lists it as `name(build)`
     [#250](https://github.com/devernay/cminpack/issues/250)
+  - The installed CMake package has a version file, so that
+    `find_package(CMinpack 1.3 CONFIG)` works; any 1.x release at least as
+    recent is accepted, as they share the ABI. Its components are the
+    installed variants `s`, `d`, `ld`, `l` and `h`: `find_package(CMinpack
+    CONFIG REQUIRED COMPONENTS d)` fails if `cminpack` is not installed, and
+    Imath is loaded only when `h` is requested (or no component is, as before)
+    [#268](https://github.com/devernay/cminpack/issues/268)
   - MSVC builds without warnings C4005 (`min` and `max` redefined) and C4996
     (`scanf`, `fopen` in the tests), and the double MSVC CI jobs build with
     `/WX` [#283](https://github.com/devernay/cminpack/issues/283)
