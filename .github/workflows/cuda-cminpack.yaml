@@ -14,7 +14,7 @@ jobs:
           - { OS: 'ubuntu-22.04', REPO: 'ubuntu2204', CUDA: '12.4' }
 
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Install the CUDA compiler
         run: |
