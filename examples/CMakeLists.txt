@@ -5,6 +5,12 @@ if (BUILD_EXAMPLES)
   # the test drivers define their own helpers and macros in each file
   set (CMAKE_UNITY_BUILD OFF)
 
+  # MSVC: scanf, fopen, strcpy and strncpy in the test programs are fine
+  # (C4996 deprecation warnings)
+  if (MSVC)
+    add_compile_definitions (_CRT_SECURE_NO_WARNINGS)
+  endif ()
+
   # Make sure the compiler can find include files from our cminpack library.
   include_directories (${CMINPACK_SOURCE_DIR}/include)
 
@@ -148,6 +154,9 @@ if (BUILD_EXAMPLES)
       CMINPACK_CXX_SOURCES (srcs ${srcs})
     endif ()
     add_executable (${name} ${srcs})
+    if (lib STREQUAL cminpackh)
+      CMINPACK_HALF_WARNINGS (${name})
+    endif ()
     target_link_libraries (${name} ${lib})
   endfunction ()
 
@@ -208,12 +217,10 @@ if (BUILD_EXAMPLES)
     # Bounded solvers lmder_bc, lmdif_bc and lmstr_bc (issue #204):
     # self-checking API tests and bound-constrained test problems. See
     # tlmbcc.c.
-    if (NOT half) # tlmbcc.c does not compile with the half class
-      add_cminpack_executable (${p}tlmbcc ${lib} tlmbcc.c ssqfcn.c ssqjac.c
-        ssqipt.c vecfcn.c vecjac.c)
-      add_test (NAME ${p}tlmbcc
-        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmbcc>)
-    endif ()
+    add_cminpack_executable (${p}tlmbcc ${lib} tlmbcc.c ssqfcn.c ssqjac.c
+      ssqipt.c vecfcn.c vecjac.c)
+    add_test (NAME ${p}tlmbcc
+      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlmbcc>)
 
     # Non-finite function and Jacobian values (#215): info = 0 at the start,
     # a failed step later. See tnonfinite.c.
@@ -256,11 +263,9 @@ if (BUILD_EXAMPLES)
     add_test (NAME ${p}tissue81
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue81>)
 
-    if (NOT half) # tissue88.c does not compile with the half class
-      add_cminpack_executable (${p}tissue88 ${lib} tissue88.c)
-      add_test (NAME ${p}tissue88
-        COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue88>)
-    endif ()
+    add_cminpack_executable (${p}tissue88 ${lib} tissue88.c)
+    add_test (NAME ${p}tissue88
+      COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue88>)
 
     add_cminpack_executable (${p}tissue87 ${lib} tissue87.c)
     add_test (NAME ${p}tissue87
@@ -307,6 +312,12 @@ if (BUILD_EXAMPLES)
       add_library (${p}cminpack_nounwind STATIC EXCLUDE_FROM_ALL ${_srcs})
       target_include_directories (${p}cminpack_nounwind PUBLIC
         ${CMINPACK_SOURCE_DIR}/include PRIVATE ${CMINPACK_SOURCE_DIR}/src)
+      if (half)
+        CMINPACK_HALF_WARNINGS (${p}cminpack_nounwind)
+      endif ()
+      if (MSVC)
+        target_compile_options (${p}cminpack_nounwind PRIVATE /we4190)
+      endif ()
       if (half AND NOT cminpack_half_imath)
         target_include_directories (${p}cminpack_nounwind PUBLIC
           ${HALF_INCLUDE_DIR})
@@ -320,6 +331,9 @@ if (BUILD_EXAMPLES)
           -fno-unwind-tables -fno-asynchronous-unwind-tables)
       endif ()
       add_executable (${p}tcppwrap_except tcppwrap_except.cpp)
+      if (half)
+        CMINPACK_HALF_WARNINGS (${p}tcppwrap_except)
+      endif ()
       target_link_libraries (${p}tcppwrap_except ${p}cminpack_nounwind)
       add_test (NAME ${p}tcppwrap_except
         COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tcppwrap_except>)

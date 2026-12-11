@@ -14,7 +14,7 @@
    __cminpack_float__ for float
    __cminpack_half__ for half from Imath or OpenEXR (in this case, you must
                      compile cminpack and the program using it with a C++
-                     compiler)
+                     compiler, against the same Imath)
 */
 #ifdef __cminpack_long_double__
 #define __cminpack_real__ long double
@@ -45,9 +45,13 @@
 #define __cminpack_real__ half
 #endif
 
-#ifdef __cplusplus
+/* C linkage, except for half: the half variant has no use for C linkage,
+   since C cannot use its return type, the C++ class half (MSVC C4190 warns
+   about such functions). Its symbols have C++ linkage and are mangled with
+   half's namespace. */
+#if defined(__cplusplus) && !defined(__cminpack_half__)
 extern "C" {
-#endif /* __cplusplus */
+#endif
 
 /* Symbol visibility for Windows DLLs.
 
@@ -493,9 +497,9 @@ __cminpack_attr__
 void CMINPACK_EXPORT __cminpack_func__(rwupdt)(int n, __cminpack_real__ *r, int ldr, 
              const __cminpack_real__ *w, __cminpack_real__ *b, __cminpack_real__ *alpha, __cminpack_real__ *cos, 
              __cminpack_real__ *sin);
-#ifdef __cplusplus
+#if defined(__cplusplus) && !defined(__cminpack_half__)
 }
-#endif /* __cplusplus */
+#endif /* __cplusplus && !__cminpack_half__ */
 
 
 #endif /* __CMINPACK_H__ */

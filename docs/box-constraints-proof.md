@@ -57,54 +57,73 @@ Theorem 5.4 of [[BMT90]](box-constraints.md#ref-bmt90) (pp. 325-326) gives the c
 
 The algorithm is that of `lmcore` (`src/lmder.c`), `lmstrcore` (`src/lmstr.c`) and `lmbc_step` (`src/lmbc.c`), with at least one finite bound. At trial $`k`$, with $`x_k \in \Omega`$:
 
-1. **Stop** if $`x_k`$ is stationary. (In exact arithmetic, the `gtol` test with `gtol` = 0 fires exactly then: MINPACK's `gnorm` skips the zero columns, so it is 0 if and only if $`\tilde g_k = 0`$, that is, $`g_{k,j} = 0`$ for every $`j \notin F_k`$, which is stationarity.)
-2. **LM step** ([§2.2](box-constraints.md#22-minpacks-levenberg-marquardt-iteration), [§5.3](box-constraints.md#53-shortening-and-snapping)). With $`\hat\Delta_k = \min(\Delta_k, \Delta_{L,k})`$, `lmpar`, called with $`\tilde J_k`$, $`D_k`$ and $`\hat\Delta_k`$, returns $`\lambda_k \ge 0`$ and $`p^{\mathrm{lm}}_k`$. $`\Delta_L`$ is **binding** if $`\Delta_{L,k} < \Delta_k`$ and $`\lambda_k > 0`$. The **scale-back** sets
-   ```math
-   p_k = \min\Bigl(1, \frac{1.1\,\hat\Delta_k}{\|D_k p^{\mathrm{lm}}_k\|}\Bigr)\, p^{\mathrm{lm}}_k ,
-   ```
-   and marks the step as shortened if the factor is below 1. On every trial of the first outer iteration (before the first successful step), MINPACK's first-iteration rule then sets $`\Delta_k \leftarrow \min(\Delta_k, \|D_kp_k\|)`$ and $`\Delta_{L,k} \leftarrow \min(\Delta_{L,k}, \|D_kp_k\|)`$; steps 3 to 8 use these values.
-3. **Shortening** ([§5.3](box-constraints.md#53-shortening-and-snapping)). Zero the components of $`p_k`$ in $`F_k`$ and those that move a variable on a bound outward; scale the result by the largest $`\alpha \le 1`$ that keeps $`x_k + \alpha p`$ in $`\Omega`$, with the blocking component set exactly on its bound. Call the result $`\hat s_k`$. Then $`x_k + \hat s_k \in \Omega`$, $`\hat s_k \in S_k`$ and $`\|D_k\hat s_k\| \le \|D_k p_k\|`$.
-4. **Cauchy step** ([§5.5](box-constraints.md#55-the-safeguard-the-cauchy-step)). Let $`s_k(t) = P(x_k - t D_k^{-2} g_k) - x_k`$ and $`t_0 = \Delta_k/\|D_k^{-1}g_k\|`$ (the full radius, not $`\hat\Delta_k`$). The trial values are $`t_0 2^{-i}`$ for $`i = 0, \dots, 59`$, then the **last try**
-   ```math
-   \hat t_k = \min\Bigl(t_0, \frac{1.8}{\hat\beta_k}\Bigr), \qquad \hat\beta_k = \|R\,\Pi^\top D_k^{-1}\|_F^2 = \|\tilde J_k D_k^{-1}\|_F^2
-   ```
-   ($`\hat t_k = t_0`$ if $`\hat\beta_k = 0`$). The Cauchy step $`s_{C,k} = s_k(t_C)`$ is taken at the first trial value $`t_C`$ with
-   ```math
-   g_k^\top s_k(t_C) < 0 \quad\text{and}\quad \mathrm{dec}_k(s_k(t_C)) \ge \mu_0\,\bigl(-g_k^\top s_k(t_C)\bigr) ,
-   ```
-   and $`x_{C,k} = x_k + s_{C,k}`$. The search **succeeds** if some trial value passes.
-5. **Repair and safeguard.** If the search succeeded, let $`I_k = \{j : x_{C,k,j} \in \{\ell_j, u_j\}\}`$; the repaired step is
-   ```math
-   s^R_{k,j} = \begin{cases} s_{C,k,j} & j \in I_k,\\ \hat s_{k,j} & j \notin I_k,\end{cases}
-   \qquad
-   s_k = \begin{cases} s^R_k & \text{if } \mathrm{dec}_k(s^R_k) > 0 \text{ and } \mathrm{dec}_k(s^R_k) \ge \kappa\,\mathrm{dec}_k(s_{C,k}),\\ s_{C,k} & \text{otherwise.}\end{cases}
-   ```
-   ($`s^R_k = \hat s_k`$ if $`\hat s_k`$ already keeps the bounds active at $`x_{C,k}`$.) If the search failed, there is no repair: $`s_k = \hat s_k`$ if $`\mathrm{dec}_k(\hat s_k) > 0`$, and $`s_k = 0`$ otherwise. The flag $`\nu_k \in \{0, 1\}`$ (the code's `shortened`) is 1 if the step was scaled back, if $`\alpha < 1`$ or a component was zeroed in step 3, if $`s^R_k \ne \hat s_k`$, or if $`s_k = s_{C,k}`$. Under exact arithmetic (A0 below), snapping moves only the blocking component, so $`\nu_k = 1`$ whenever $`s_k \ne p_k`$. The predicted reduction and the directional derivative (`prered`, `dirder`) are those of the step $`s_k`$.
-6. **Ratio test.** $`\rho_k = (\phi(x_k) - \phi(x_k + s_k))/\mathrm{dec}_k(s_k)`$ (MINPACK sets $`\rho_k = 0`$ when the predicted reduction is 0). If $`\rho_k \ge \eta_1`$, $`x_{k+1} = x_k + s_k`$ (successful); otherwise $`x_{k+1} = x_k`$. (MINPACK's `actred` = −1 when $`\|f(x_k + s_k)\| \ge 10\|f_k\|`$, or NaN, gives $`\rho_k < 0`$ either way.)
-7. **Radius** ([§5.6](box-constraints.md#56-the-trust-region-radii)). A step is *good* if $`\rho_k > 1/4`$ and ($`\lambda_k = 0`$ or $`\rho_k \ge 3/4`$). With $`\tau_k \in [0.1, 0.5]`$ MINPACK's poor-step factor (computed from `actred` and `dirder`; $`\tau_k \le 0.5`$ needs `dirder` < 0, that is, $`g_k^\top s_k < 0`$):
-   ```math
-   \Delta_{k+1} =
-   \begin{cases}
-   \tau_k \min(\Delta_k, 10\|D_k s_k\|) & \rho_k \le 1/4,\\
-   \max(\Delta_k, 2\|D_k s_k\|) & \text{good},\ \nu_k = 1,\\
-   \Delta_k & \text{good},\ \nu_k = 0,\ \Delta_L \text{ binding},\\
-   2\|D_k s_k\| & \text{good},\ \nu_k = 0,\ \text{not binding},\\
-   \Delta_k & 1/4 < \rho_k < 3/4,\ \lambda_k > 0 .
-   \end{cases}
-   ```
-8. **LM radius.** $`\Delta_{L,k+1} = \min(\Delta'_{L}, \Delta_{k+1})`$, with
-   ```math
-   \Delta'_{L} =
-   \begin{cases}
-   \tau_k \min(\Delta_{L,k}, 10\|D_k s_k\|) & \rho_k \le 1/4,\\
-   \max(2\|D_k s_k\|, \Delta_{L,k}/2) & \text{good},\ \nu_k = 1,\\
-   2\|D_k s_k\| & \text{good},\ \nu_k = 0,\ \Delta_L \text{ binding},\\
-   \Delta_{k+1} & \text{good},\ \nu_k = 0,\ \text{not binding},\\
-   \Delta_{L,k} & 1/4 < \rho_k < 3/4,\ \lambda_k > 0 .
-   \end{cases}
-   ```
-9. **New point.** After a successful step: a new Jacobian, a new $`F_{k+1}`$, and the scaling update ([§5.7](box-constraints.md#57-the-scaling)). With `mode` 1, $`d_{j,k+1} = \max(d_{j,k}, \|\tilde J_{k+1} e_j\|)`$ for the variables not on a bound, and $`d_{j,k+1} = d_{j,k}`$ for those on a bound; at the start, $`d_{j,0} = \|\tilde J_0 e_j\|`$, or 1 if that is zero or if $`x_{0,j}`$ is on a bound. With `mode` 2, $`D_k = D_0`$, the user's. After a rejected step, nothing changes.
-10. **Rescaling** (`mode` 1, after every successful step). With $`r_k = \|D_{k+1}s_k\|/\|D_k s_k\|`$, if $`r_k > 1`$, multiply $`\Delta_{k+1}`$ and $`\Delta_{L,k+1}`$ by $`r_k`$, and `lmpar`'s starting value of $`\lambda`$ by $`1/r_k^2`$.
+**1. Stop** if $`x_k`$ is stationary. (In exact arithmetic, the `gtol` test with `gtol` = 0 fires exactly then: MINPACK's `gnorm` skips the zero columns, so it is 0 if and only if $`\tilde g_k = 0`$, that is, $`g_{k,j} = 0`$ for every $`j \notin F_k`$, which is stationarity.)
+
+**2. LM step** ([§2.2](box-constraints.md#22-minpacks-levenberg-marquardt-iteration), [§5.3](box-constraints.md#53-shortening-and-snapping)). With $`\hat\Delta_k = \min(\Delta_k, \Delta_{L,k})`$, `lmpar`, called with $`\tilde J_k`$, $`D_k`$ and $`\hat\Delta_k`$, returns $`\lambda_k \ge 0`$ and $`p^{\mathrm{lm}}_k`$. $`\Delta_L`$ is **binding** if $`\Delta_{L,k} < \Delta_k`$ and $`\lambda_k > 0`$. The **scale-back** sets
+
+```math
+p_k = \min\Bigl(1, \frac{1.1\,\hat\Delta_k}{\|D_k p^{\mathrm{lm}}_k\|}\Bigr)\, p^{\mathrm{lm}}_k ,
+```
+
+and marks the step as shortened if the factor is below 1. On every trial of the first outer iteration (before the first successful step), MINPACK's first-iteration rule then sets $`\Delta_k \leftarrow \min(\Delta_k, \|D_kp_k\|)`$ and $`\Delta_{L,k} \leftarrow \min(\Delta_{L,k}, \|D_kp_k\|)`$; steps 3 to 8 use these values.
+
+**3. Shortening** ([§5.3](box-constraints.md#53-shortening-and-snapping)). Zero the components of $`p_k`$ in $`F_k`$ and those that move a variable on a bound outward; scale the result by the largest $`\alpha \le 1`$ that keeps $`x_k + \alpha p`$ in $`\Omega`$, with the blocking component set exactly on its bound. Call the result $`\hat s_k`$. Then $`x_k + \hat s_k \in \Omega`$, $`\hat s_k \in S_k`$ and $`\|D_k\hat s_k\| \le \|D_k p_k\|`$.
+
+**4. Cauchy step** ([§5.5](box-constraints.md#55-the-safeguard-the-cauchy-step)). Let $`s_k(t) = P(x_k - t D_k^{-2} g_k) - x_k`$ and $`t_0 = \Delta_k/\|D_k^{-1}g_k\|`$ (the full radius, not $`\hat\Delta_k`$). The trial values are $`t_0 2^{-i}`$ for $`i = 0, \dots, 59`$, then the **last try**
+
+```math
+\hat t_k = \min\Bigl(t_0, \frac{1.8}{\hat\beta_k}\Bigr), \qquad \hat\beta_k = \|R\,\Pi^\top D_k^{-1}\|_F^2 = \|\tilde J_k D_k^{-1}\|_F^2
+```
+
+($`\hat t_k = t_0`$ if $`\hat\beta_k = 0`$). The Cauchy step $`s_{C,k} = s_k(t_C)`$ is taken at the first trial value $`t_C`$ with
+
+```math
+g_k^\top s_k(t_C) < 0 \quad\text{and}\quad \mathrm{dec}_k(s_k(t_C)) \ge \mu_0\,\bigl(-g_k^\top s_k(t_C)\bigr) ,
+```
+
+and $`x_{C,k} = x_k + s_{C,k}`$. The search **succeeds** if some trial value passes.
+
+**5. Repair and safeguard.** If the search succeeded, let $`I_k = \{j : x_{C,k,j} \in \{\ell_j, u_j\}\}`$; the repaired step is
+
+```math
+s^R_{k,j} = \begin{cases} s_{C,k,j} & j \in I_k,\\ \hat s_{k,j} & j \notin I_k,\end{cases}
+\qquad
+s_k = \begin{cases} s^R_k & \text{if } \mathrm{dec}_k(s^R_k) > 0 \text{ and } \mathrm{dec}_k(s^R_k) \ge \kappa\,\mathrm{dec}_k(s_{C,k}),\\ s_{C,k} & \text{otherwise.}\end{cases}
+```
+
+($`s^R_k = \hat s_k`$ if $`\hat s_k`$ already keeps the bounds active at $`x_{C,k}`$.) If the search failed, there is no repair: $`s_k = \hat s_k`$ if $`\mathrm{dec}_k(\hat s_k) > 0`$, and $`s_k = 0`$ otherwise. The flag $`\nu_k \in \{0, 1\}`$ (the code's `shortened`) is 1 if the step was scaled back, if $`\alpha < 1`$ or a component was zeroed in step 3, if $`s^R_k \ne \hat s_k`$, or if $`s_k = s_{C,k}`$. Under exact arithmetic (A0 below), snapping moves only the blocking component, so $`\nu_k = 1`$ whenever $`s_k \ne p_k`$. The predicted reduction and the directional derivative (`prered`, `dirder`) are those of the step $`s_k`$.
+
+**6. Ratio test.** $`\rho_k = (\phi(x_k) - \phi(x_k + s_k))/\mathrm{dec}_k(s_k)`$ (MINPACK sets $`\rho_k = 0`$ when the predicted reduction is 0). If $`\rho_k \ge \eta_1`$, $`x_{k+1} = x_k + s_k`$ (successful); otherwise $`x_{k+1} = x_k`$. (MINPACK's `actred` = −1 when $`\|f(x_k + s_k)\| \ge 10\|f_k\|`$, or NaN, gives $`\rho_k < 0`$ either way.)
+
+**7. Radius** ([§5.6](box-constraints.md#56-the-trust-region-radii)). A step is *good* if $`\rho_k > 1/4`$ and ($`\lambda_k = 0`$ or $`\rho_k \ge 3/4`$). With $`\tau_k \in [0.1, 0.5]`$ MINPACK's poor-step factor (computed from `actred` and `dirder`; $`\tau_k \le 0.5`$ needs `dirder` < 0, that is, $`g_k^\top s_k < 0`$):
+
+```math
+\Delta_{k+1} =
+\begin{cases}
+\tau_k \min(\Delta_k, 10\|D_k s_k\|) & \rho_k \le 1/4,\\
+\max(\Delta_k, 2\|D_k s_k\|) & \text{good},\ \nu_k = 1,\\
+\Delta_k & \text{good},\ \nu_k = 0,\ \Delta_L \text{ binding},\\
+2\|D_k s_k\| & \text{good},\ \nu_k = 0,\ \text{not binding},\\
+\Delta_k & 1/4 < \rho_k < 3/4,\ \lambda_k > 0 .
+\end{cases}
+```
+
+**8. LM radius.** $`\Delta_{L,k+1} = \min(\Delta'_{L}, \Delta_{k+1})`$, with
+
+```math
+\Delta'_{L} =
+\begin{cases}
+\tau_k \min(\Delta_{L,k}, 10\|D_k s_k\|) & \rho_k \le 1/4,\\
+\max(2\|D_k s_k\|, \Delta_{L,k}/2) & \text{good},\ \nu_k = 1,\\
+2\|D_k s_k\| & \text{good},\ \nu_k = 0,\ \Delta_L \text{ binding},\\
+\Delta_{k+1} & \text{good},\ \nu_k = 0,\ \text{not binding},\\
+\Delta_{L,k} & 1/4 < \rho_k < 3/4,\ \lambda_k > 0 .
+\end{cases}
+```
+
+**9. New point.** After a successful step: a new Jacobian, a new $`F_{k+1}`$, and the scaling update ([§5.7](box-constraints.md#57-the-scaling)). With `mode` 1, $`d_{j,k+1} = \max(d_{j,k}, \|\tilde J_{k+1} e_j\|)`$ for the variables not on a bound, and $`d_{j,k+1} = d_{j,k}`$ for those on a bound; at the start, $`d_{j,0} = \|\tilde J_0 e_j\|`$, or 1 if that is zero or if $`x_{0,j}`$ is on a bound. With `mode` 2, $`D_k = D_0`$, the user's. After a rejected step, nothing changes.
+
+**10. Rescaling** (`mode` 1, after every successful step). With $`r_k = \|D_{k+1}s_k\|/\|D_k s_k\|`$, if $`r_k > 1`$, multiply $`\Delta_{k+1}`$ and $`\Delta_{L,k+1}`$ by $`r_k`$, and `lmpar`'s starting value of $`\lambda`$ by $`1/r_k^2`$.
 
 **Stopping tests.** The theorem is about the sequence generated when no stopping test other than step 1 fires: `ftol` = `xtol` = `gtol` = 0, no `maxfev` limit, and no `info` 6 to 8 tests (with the machine precision replaced by 0, as in exact arithmetic, these never fire: `prered` and $`\Delta`$ stay positive, and `info` 8 would be step 1). The `ftol` and `xtol` tests, including the `xtol` test's omission of the variables whose $`d_j`$ is still exactly 1, only decide where the solver stops.
 
