@@ -1814,12 +1814,17 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
         }
         for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
 #ifdef __cminpack_long_double__
-            /* with the x87 long double, HATFLDB_HUGE with mode = 2 ends
-               with x4 a hair (7e-20) inside its bound, where the linear
-               model of sqrt is far off: every step fails until the xtol
-               test stops lmder_bc and lmstr_bc at a wrong point (info 2).
-               The quad and double-double long doubles fail there too (not
-               analysed). Only the guarantees are checked in long double. */
+            /* with the x87 long double, HATFLDB_HUGE with mode = 2 moves
+               x4 off its bound 0 by 0.65 eps (7e-20), as in double; with
+               D = I, the column of x4 dwarfs lambda, every LM step moves
+               x4 to about 1.7e-10 whatever the radius, and rho tends to
+               8.1e-5, below the 1e-4 threshold (in double, the limit is
+               5.5e-4, above it): the radius shrinks until the xtol test
+               stops lmder_bc and lmstr_bc at a wrong point (info 2), issue
+               #269. Snapping x4 back onto its bound makes every
+               HATFLDB_HUGE run fail. The quad and double-double long
+               doubles fail there too (not analysed). Only the guarantees
+               are checked in long double. */
             check_all = !(k == 1 && use_mode2);
 #endif
             run(use_mode2 ? "x >= 0, x2 <= .8, mode 2" : "x >= 0, x2 <= 0.8",
