@@ -44,6 +44,10 @@ jobs:
       - name: Install the C compiler, GNU Make, pkgconf and the job's extra packages from MSYS2
         shell: pwsh
         run: |
+          # The runner sets $ErrorActionPreference = 'stop': if a future pwsh
+          # made native failures throw, the first pacman failure would end the
+          # step without a retry
+          $PSNativeCommandUseErrorActionPreference = $false;
           $install_succeeded = $false;
           $max_tries = 10;
           $tries = 0;
