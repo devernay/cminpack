@@ -361,7 +361,7 @@ y_j < \ell_j + \varepsilon\max(|\ell_j|, |x_j|) \;\Rightarrow\; y_j = \ell_j ,
 y_j > u_j - \varepsilon\max(|u_j|, |x_j|) \;\Rightarrow\; y_j = u_j .
 ```
 
-The tolerance uses $`|x_j|`$ as well as the bound, so that a bound at 0 also snaps. It is 0 for a variable that leaves a bound at 0, which is not snapped back however small its move: under a huge column, the LM step moves such a variable by a rounding error only, and snapping it would keep it on the bound.
+The tolerance uses $`|x_j|`$ as well as the bound, so that a bound at 0 also snaps. It is 0 for a variable that leaves a bound at 0, which is therefore not snapped back however small its move; snapping it back was measured worse ([appendix C](#appendix-c-tried-and-dropped)).
 
 The candidate step is the difference between the snapped point and $`x`$. A step is **shortened** if it is not $`p`$: scaled back, $`\alpha < 1`$, a component zeroed, or (below) repaired or replaced by the Cauchy step; snapping alone does not count, since it moves a point by a rounding error. Snapping puts a variable that reaches a bound exactly on it, so the freezing test uses exact equality; a variable left a little inside a bound, by more than the snapping tolerance, is not snapped.
 
@@ -589,7 +589,24 @@ The table describes the paths: for none of its columns is higher or lower better
 
 MINPACK's radius rule is kept. Rules that change $`\Delta`$ in the middle band, within constant multiples of $`\Delta`$ from below and above, as [[BMT90]](#ref-bmt90) (p. 314) allow, keep H4 and the theorem of [6.3](#63-what-the-proof-gives), but none of those tried moves the NONSCOMP valley, and their gains are almost all on Watson. Applied to every run, they change the results of MINPACK's own test drivers, and the test `tlmderc_box` (the `lmder` example `tlmderc` with its bounds simulated by the change of variables of [section 1](#1-introduction)) fails with some of them; they would also have to be applied to the f2c versions. Applied only when a bound is finite, they would end the property of [5.6](#56-the-trust-region-radii) that inactive bounds do not change the iteration, and cost `tlmbcc` 2% to 4% more calls. Making the rule an option would need a new `mode` value, an API change. The rules and their measurements are in [appendix C](#appendix-c-tried-and-dropped).
 
-**An iterate a hair inside a bound where the Jacobian is huge.** With the x87 long double (x86_64), on HATFLDB with the huge Jacobian, from the standard start and with `mode` 2, `lmder_bc` and `lmstr_bc` return `info` 2 at a wrong point (stationarity 1), where the first version passed. The first step, which is repaired, puts $`x_4`$ exactly on its bound 0, where its column has the norm $`1/(2\varepsilon)`$; the second moves it off by about $`0.65\,\varepsilon`$, the Gauss-Newton increment under that column ($`7 \cdot 10^{-20}`$ with the x87 long double, $`1.4 \cdot 10^{-16}`$ in double precision), and is accepted with $`\rho = 0.012`$ in both precisions. There the column of $`x_4`$ is $`1/(2\sqrt{x_4})`$, $`1.9 \cdot 10^9`$ and $`4.2 \cdot 10^7`$, so with $`D = I`$ its square dwarfs $`\lambda`$, and every LM step moves $`x_4`$ to nearly the same point whatever the radius, $`1.7 \cdot 10^{-10}`$ and $`7.7 \cdot 10^{-9}`$, where $`\sqrt{x_4}`$ changes by about $`10^{-5}`$ instead of the predicted 0.3. As $`\Delta`$ shrinks, $`\rho`$ tends to a constant that depends on the starting $`x_4`$: $`8.1 \cdot 10^{-5}`$ with the x87 long double, below the acceptance threshold $`10^{-4}`$, so the poor-step rule shrinks $`\Delta`$ until the `xtol` test stops the solver, and $`2.7 \cdot 10^{-4}`$ in double precision, so the step is accepted and the run converges (arm64 and x86_64, clang and gcc). The step off the face is not the fault: snapping it back onto the bound keeps $`x_4`$ there, since no LM step moves it by more than a rounding error under that column, and every run with the huge Jacobian then stops at a wrong point ([appendix C](#appendix-c-tried-and-dropped)). The residual $`x_3 - \sqrt{x_4}`$ has no Lipschitz-continuous derivative near the face, which the convergence theory assumes, and `mode` 1 converges from this start in every precision.
+**An iterate a hair inside a bound where the Jacobian is huge.** With the x87 long double (x86_64), on HATFLDB with the huge Jacobian, from the standard start and with `mode` 2, `lmder_bc` and `lmstr_bc` return `info` 2 at a wrong point (stationarity 1), where the first version passed; in double precision (arm64 and x86_64, clang and gcc), the run converges. The first step, which is repaired, puts $`x_4`$ exactly on its bound 0, where its column has the norm $`1/(2\varepsilon)`$; the second moves it off by the Gauss-Newton increment under that column, about $`0.65\,\varepsilon`$, to a point $`a`$, and is accepted ($`\rho = 0.012`$). There, with $`D = I`$, the square of the column $`1/(2\sqrt a)`$ dwarfs $`\lambda`$, so every LM step moves $`x_4`$ to nearly $`a + 2r\sqrt a`$ whatever the radius, where $`r \approx 0.3216`$ is the residual $`x_3 - \sqrt{x_4}`$ at $`a`$, which the linear model predicts the step to cancel. As $`\Delta`$ shrinks, $`\rho`$ tends to
+
+```math
+\rho_\infty \approx \frac{2\sqrt 2\, a^{1/4}}{\sqrt r} ,
+```
+
+below the acceptance threshold $`10^{-4}`$ with the x87 long double, so that the poor-step rule shrinks $`\Delta`$ until the `xtol` test stops the solver, and above it in double precision:
+
+| HATFLDB, huge Jacobian, `mode` 2, from the third iteration | x87 long double | double |
+|---|---|---|
+| $`x_4 = a`$ after the second step | $`7.0 \cdot 10^{-20}`$ | $`1.4 \cdot 10^{-16}`$ |
+| norm of the column of $`x_4`$, $`1/(2\sqrt a)`$ | $`1.9 \cdot 10^{9}`$ | $`4.2 \cdot 10^{7}`$ |
+| $`x_4`$ at the trial points, $`\approx 2r\sqrt a`$ | $`1.7 \cdot 10^{-10}`$ | $`7.7 \cdot 10^{-9}`$ |
+| change in $`\sqrt{x_4}`$ (predicted: 0.32) | $`1.3 \cdot 10^{-5}`$ | $`8.8 \cdot 10^{-5}`$ |
+| $`\rho_\infty`$ | $`8.1 \cdot 10^{-5}`$ | $`5.5 \cdot 10^{-4}`$ |
+| outcome | `info` 2 at a wrong point | step accepted at $`\rho = 2.7 \cdot 10^{-4}`$, converges |
+
+$`x_4`$ is in units of $`x`$, the change in $`\sqrt{x_4}`$ in units of $`f`$, the column norm in units of $`f`$ per unit of $`x`$; the table describes the paths, and for none of its rows is higher or lower better, except that a step is accepted only if $`\rho \ge 10^{-4}`$. Snapping $`x_4`$ back onto its bound would keep it there ([5.3](#53-shortening-and-snapping)). The residual $`x_3 - \sqrt{x_4}`$ is outside the hypothesis of the convergence theory that $`f`$ is continuously differentiable on an open set containing the box ([hypothesis (P)](box-constraints-proof.md#32-hypotheses) of the proof): its derivative is unbounded at the face and it is undefined below it, and `tlmbcc` gives a capped derivative there. `mode` 1 converges from this start in every precision.
 
 **Blocked steps.** The step is still scaled as a whole by $`\alpha`$ when one variable hits a bound. The repair and $`\Delta_L`$ make the resulting zigzag of tiny steps rare, but do not remove it.
 
@@ -1150,11 +1167,11 @@ After the method was adopted, against it (Apple clang on arm64, double unless st
 
 - **Snapping a variable that leaves a bound at 0 by a rounding error**, with the tolerance $`\varepsilon\max(|\ell_j|, |x_j|, 1)`$ (S1) or $`\varepsilon\max(|\ell_j|, |x_j|, \|Dx\|/d_j)`$ (S2) instead of $`\varepsilon\max(|\ell_j|, |x_j|)`$, which is 0 for $`x_j = \ell_j = 0`$. Against the x87 failure on HATFLDB with the huge Jacobian of [section 7](#7-current-limitations): both snap $`x_4`$ back onto its bound, where no LM step moves it by more than a rounding error, so it stays there and every run with the huge Jacobian stops at a wrong point (`info` 2 or 3). A tolerance relative to the step, $`\varepsilon|s_j|`$, or to a finite opposite bound would not snap $`x_4`$ there, since $`|s_4| \approx x_4`$ and $`u_4 = \infty`$. `tlmbcc` failed checks (lower is better) and calls (lower is better):
 
-  | Snapping tolerance | double | single | x87 long double |
-  |---|---|---|---|
-  | $`\varepsilon\max(\lvert\ell_j\rvert, \lvert x_j\rvert)`$ (adopted) | 0, 69902 calls | 0, 47822 calls | 0 (2 runs exempted), 85223 calls |
-  | S1 | 32, 68393 calls | 32, 47607 calls | 24, 84278 calls |
-  | S2 | 34, 88578 calls | 33, 45464 calls | 25, 84252 calls |
+  | Snapping tolerance | Failed checks, double | Failed checks, single | Failed checks, x87 long double | Calls, double | Calls, single | Calls, x87 long double |
+  |---|---|---|---|---|---|---|
+  | $`\varepsilon\max(\lvert\ell_j\rvert, \lvert x_j\rvert)`$ (adopted) | 0 | 0 | 0 (2 runs exempted) | 69902 | 47822 | 85223 |
+  | S1 | 32 | 32 | 24 | 68393 | 47607 | 84278 |
+  | S2 | 34 | 33 | 25 | 88578 | 45464 | 84252 |
 
 Rules that change $`\Delta^+`$ in MINPACK's middle band ($`1/4 < \rho < 3/4`$, $`\lambda > 0`$, step not shortened), applied to every run ("global") or only when a bound is finite ("bounded only"):
 - **A:** $`\Delta^+ = 2\|Ds\|`$ if $`\rho \ge 1/2`$ and $`\|Ds\| \ge 0.9\Delta`$; **B:** the same for every $`\rho`$ in the band; **C:** B only after 3 such steps in a row;
