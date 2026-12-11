@@ -94,10 +94,14 @@ jobs:
       - name: Install cminpack
         run: cmake --install ${{ env.CMINPACK_BUILD_DIR }} --config ${{ matrix.CMINPACK_BUILD_TYPE }}
       
+      # for /f ignores the exit status of pkg-config, and a failed lookup
+      # leaves PC_FLAGS unchanged: here and in the next step, check each
+      # package with --exists first (#288)
       - name: Build and run a program with the installed pkg-config file, compare its output with the reference
         if: ${{ matrix.CMINPACK_BUILD_SHARED_LIBS == 'OFF' }}
         run: |
           set PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}\lib\pkgconfig
+          pkg-config --exists --print-errors cminpack || exit /b 1
           for /f "delims=" %%i in ('pkg-config --cflags --libs cminpack') do set PC_FLAGS=%%i
           cc cminpack\examples\tlmderc.c %PC_FLAGS% -o tlmderc.exe || exit /b 1
           tlmderc.exe > tlmderc.out || exit /b 1
@@ -108,8 +112,10 @@ jobs:
         if: ${{ matrix.EXTRA_PACKAGES }}
         run: |
           set PKG_CONFIG_PATH=${{ env.CMINPACK_INSTALL_DIR }}\lib\pkgconfig
+          pkg-config --exists --print-errors cminpackl || exit /b 1
           for /f "delims=" %%i in ('pkg-config --cflags --libs cminpackl') do set PC_FLAGS=%%i
           cc cminpack\examples\tlmderc.c %PC_FLAGS% -o ltlmderc.exe || exit /b 1
+          pkg-config --exists --print-errors cminpackh || exit /b 1
           for /f "delims=" %%i in ('pkg-config --cflags --libs cminpackh') do set PC_FLAGS=%%i
           c++ -x c++ cminpack\examples\tlmderc.c -x none %PC_FLAGS% -o htlmderc.exe || exit /b 1
           for %%p in (ltlmderc htlmderc) do (
