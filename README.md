@@ -424,6 +424,11 @@ History
     to every target; with several prefixes it was wrong, and it could put an
     installed cminpack's headers ahead of the tree's
     [#292](https://github.com/devernay/cminpack/issues/292)
+  - Fix the single precision tests `stlmdifc`, `stlmstrc` and `stlmstr1c`
+    with a library built with FMA contraction (e.g. `-march=x86-64-v3`) and
+    the tests at -O0, as `make check` does: their references accept the exit
+    parameter 2 and the covariance this build computes
+    [#270](https://github.com/devernay/cminpack/issues/270)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
