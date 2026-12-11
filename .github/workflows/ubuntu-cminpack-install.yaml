@@ -93,7 +93,8 @@ jobs:
       - name: Test the Makefile route (make check, make checklapack)
         if: ${{ matrix.MAKE_CHECK == 'ON' }}
         run: |
-          sudo apt-get update && sudo apt-get install -y liblapack-dev libblas-dev
+          sudo apt-get update
+          sudo apt-get install -y liblapack-dev libblas-dev
           # the reference (netlib) BLAS and LAPACK, even if OpenBLAS is
           # installed; the CMake jobs test OpenBLAS (#249)
           sudo update-alternatives --set libblas.so.3-x86_64-linux-gnu /usr/lib/x86_64-linux-gnu/blas/libblas.so.3
