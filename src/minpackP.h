@@ -63,6 +63,11 @@
 #define ceil(x) ceilf(x)
 #endif
 #endif
+/* UCRT's stdlib.h (in C) and windows.h define min and max (C4005 on
+   redefinition). #undef rather than #ifndef: theirs use <, ours <= and >=,
+   which differ on ties and NaN, and ours were already the ones in effect. */
+#undef min
+#undef max
 /* NOTE: these function-like macros evaluate their arguments more than once, so
    callers must pass side-effect-free, cheap expressions (cminpack's own code
    always passes plain variables or precomputed temporaries such as d1/d2). */

@@ -398,6 +398,9 @@ History
     CONFIG REQUIRED COMPONENTS d)` fails if `cminpack` is not installed, and
     Imath is loaded only when `h` is requested (or no component is, as before)
     [#268](https://github.com/devernay/cminpack/issues/268)
+  - MSVC builds without warnings C4005 (`min` and `max` redefined) and C4996
+    (`scanf`, `fopen` in the tests), and the double MSVC CI jobs build with
+    `/WX` [#283](https://github.com/devernay/cminpack/issues/283)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
