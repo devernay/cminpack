@@ -14,9 +14,16 @@ if (NOT _cminpack_requested)
   set (_cminpack_requested ${_cminpack_installed})
 endif ()
 
+# not found unless requested and installed, even after an earlier call
+foreach (_cminpack_comp ${_cminpack_installed})
+  set (CMinpack_${_cminpack_comp}_FOUND FALSE)
+endforeach ()
+# list (FIND) rather than IN_LIST, which needs CMP0057 (CMake 3.3) in the
+# policy scope of the consumer
 set (_cminpack_missing)
 foreach (_cminpack_comp ${_cminpack_requested})
-  if (_cminpack_comp IN_LIST _cminpack_installed)
+  list (FIND _cminpack_installed ${_cminpack_comp} _cminpack_index)
+  if (_cminpack_index GREATER -1)
     set (CMinpack_${_cminpack_comp}_FOUND TRUE)
   else ()
     set (CMinpack_${_cminpack_comp}_FOUND FALSE)
@@ -48,6 +55,7 @@ endif ()
 include ("${CMAKE_CURRENT_LIST_DIR}/CMinpackTargets.cmake")
 
 unset (_cminpack_comp)
+unset (_cminpack_index)
 unset (_cminpack_installed)
 unset (_cminpack_missing)
 unset (_cminpack_requested)
