@@ -2177,15 +2177,16 @@ int main(void)
            from the SIF start: C = 0 and SG_6 = 3, 41 variables on a bound.
            A zero residual, not unique, and minimizers on faces: where the
            solvers stop depends on the rounding errors along the path, so
-           on the build. From starts a rounding error apart, in one build,
-           lmder1_bc and lmstr1_bc reach |f| <= 1.2e-7 in 5 to 17 runs of
-           44, and stop on ftol at up to |f| = 6e-5 in others, where the
-           progress is slow; lmdif1_bc ends at 1e-6 to 5e-5 with xtol or
-           maxfev (info 5) stops (issue #262, docs/box-constraints.md,
-           section 7). Mode 2 stops at a face minimizer (|f| = 0.058).
-           So only stationarity is checked; |f| is printed. At the start C = 0, where the
-           columns of SG in J are zero, so J is also checked at a point
-           with C > 0. */
+           on the build. From 44 starts a rounding error apart, in double
+           precision with and without multiply-add contraction, lmder1_bc
+           reaches |f| <= 1.2e-7 in 5 to 12 runs, lmstr1_bc in 15 to 17
+           and lmdif1_bc in 2; the other runs stop where the progress is
+           slow, at up to |f| = 6e-5: on ftol for lmder1_bc and lmstr1_bc,
+           mostly on xtol or maxfev (info 5) for lmdif1_bc (issue #262,
+           docs/box-constraints.md, section 7). Mode 2 stops at a face
+           minimizer (|f| = 0.058). So only stationarity is checked; |f|
+           is printed. At the start C = 0, where the columns of SG in J
+           are zero, so J is also checked at a point with C > 0. */
         for (i = 0; i < DCV_N; ++i) {
             x0[i] = i < DCV_TR ? 0 : dcv_ssg[i - DCV_TR];
             xsol[i] = i < DCV_TR ? 1 + (real)i / DCV_TR : x0[i];
