@@ -402,6 +402,10 @@ History
   - MSVC builds without warnings C4005 (`min` and `max` redefined) and C4996
     (`scanf`, `fopen` in the tests), and the double MSVC CI jobs build with
     `/WX` [#283](https://github.com/devernay/cminpack/issues/283)
+  - Fix the single precision tests `stlmderc`, `stlmder1c` and `stlmdifc`
+    with OpenBLAS's LAPACK: their references accept the exit parameter 2
+    and the covariance this build computes
+    [#263](https://github.com/devernay/cminpack/issues/263)
   - The half precision functions (`h` prefix, `cminpackh`) have C++ linkage
     instead of `extern "C"`, which they have no use for: C cannot use their
     return type, the C++ class `half` (`hdpmpar`, `henorm`; about 460 C4190
