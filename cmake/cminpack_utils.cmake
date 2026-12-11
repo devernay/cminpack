@@ -64,3 +64,13 @@ function(CMINPACK_CXX_SOURCES out_var)
     endforeach()
     set(${out_var} ${cxx_srcs} PARENT_SCOPE)
 endfunction()
+
+# MSVC only: silence C4305 and C4244 on a target compiled as C++ for the half
+# precision. They flag the double constants and the ints converted to float
+# to construct a half (half has a float constructor); the value is rounded to
+# half right after, so the conversion to float loses nothing that half keeps.
+function(CMINPACK_HALF_WARNINGS target)
+    if(MSVC)
+        target_compile_options(${target} PRIVATE /wd4305 /wd4244)
+    endif()
+endfunction()
