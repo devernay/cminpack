@@ -14,8 +14,9 @@ jobs:
           # shared, optimized, FORTRAN examples; also the Makefile route:
           # make check and make checklapack (#229)
           - { BUILD_SHARED_LIBS: 'ON', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 'd', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'ON', CMAKE_UNITY_BUILD: 'OFF', MAKE_CHECK: 'ON' }
-          # static, unoptimized, unity build, tests all precisions
-          - { BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'ON' }
+          # static, unoptimized, unity build, tests all precisions; checks the
+          # components of an installed CMake package without h
+          - { BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Debug', CMINPACK_PRECISION: 'all', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'ON', CMAKE_PACKAGE_CHECKS: 'ON' }
           # single precision only (no double library), optimized
           - { BUILD_SHARED_LIBS: 'OFF', CMAKE_BUILD_TYPE: 'Release', CMINPACK_PRECISION: 's', USE_BLAS: 'OFF', USE_LAPACK: 'OFF', BUILD_EXAMPLES_FORTRAN: 'OFF', CMAKE_UNITY_BUILD: 'OFF' }
           # Linux aarch64 (FMA contraction; long double is quad precision), all precisions
@@ -137,7 +138,7 @@ jobs:
             ${{ env.CMINPACK_BUILD_DIR }}/examples/cmpfiles $p.out cminpack/examples/ref/$p.ref
           done
 
-      - name: Build and run a program with the installed CMake package of the h variant, check its version and components
+      - name: Build and run programs with the installed CMake package, of the h variant, and of the d variant without Imath
         if: ${{ matrix.PACKAGES }}
         run: |
           # only the install prefix: CMinpackConfig.cmake finds Imath itself
@@ -153,23 +154,66 @@ jobs:
           cmake -S consumer -B consumer/build -DCMAKE_PREFIX_PATH=${{ env.CMINPACK_INSTALL_DIR }}
           cmake --build consumer/build
           LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./consumer/build/htlmderc
-          # version and components: find_package(CMinpack <args>) must succeed
-          # (ok) or fail (fail); CMAKE_DISABLE_FIND_PACKAGE_Imath hides Imath
+          # the targets file does not check that Imath::Imath exists: a
+          # consumer of cminpack::cminpack builds without Imath
+          mkdir consumer-d
+          cp cminpack/examples/tlmderc.c consumer-d/
+          cat > consumer-d/CMakeLists.txt <<'EOF'
+          cmake_minimum_required (VERSION 3.13)
+          project (consumer C)
+          find_package (CMinpack 1.3 CONFIG REQUIRED COMPONENTS d)
+          add_executable (tlmderc tlmderc.c)
+          target_link_libraries (tlmderc cminpack::cminpack)
+          EOF
+          cmake -S consumer-d -B consumer-d/build -DCMAKE_PREFIX_PATH=${{ env.CMINPACK_INSTALL_DIR }} -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+          cmake --build consumer-d/build
+          LD_LIBRARY_PATH=${{ env.CMINPACK_INSTALL_DIR }}/lib ./consumer-d/build/tlmderc > tlmderc.out
+          ${{ env.CMINPACK_BUILD_DIR }}/examples/cmpfiles tlmderc.out cminpack/examples/ref/tlmderc.ref
+
+      - name: Check the version and components of the installed CMake package
+        if: ${{ matrix.PACKAGES || matrix.CMAKE_PACKAGE_CHECKS }}
+        run: |
+          # find_package (CMinpack <args>) in a consumer whose policies are
+          # those of CMake 3.2 (no CMP0057, IN_LIST), where CMake allows it;
+          # it must succeed (ok) or fail (fail), and its output must contain
+          # the reason; it prints CMinpack_FOUND and CMinpack_<c>_FOUND
           check () {
-            expect=$1; args=$2; shift 2
+            expect=$1; args=$2; reason=$3; shift 3
             d=$(mktemp -d)
-            printf 'cmake_minimum_required (VERSION 3.13)\nproject (c CXX)\nfind_package (CMinpack %s)\n' "$args" > $d/CMakeLists.txt
+            cat > $d/CMakeLists.txt <<EOT
+          cmake_minimum_required (VERSION 3.13)
+          if (CMAKE_VERSION VERSION_LESS 4.0)
+            cmake_policy (VERSION 3.2)
+          endif ()
+          project (c CXX)
+          find_package (CMinpack $args)
+          foreach (c FOUND s_FOUND d_FOUND ld_FOUND l_FOUND h_FOUND)
+            message (STATUS "CMinpack_\${c}=\${CMinpack_\${c}}")
+          endforeach ()
+          EOT
             if cmake -S $d -B $d/build -DCMAKE_PREFIX_PATH=${{ env.CMINPACK_INSTALL_DIR }} "$@" > $d/log 2>&1; then got=ok; else got=fail; fi
             echo "find_package (CMinpack $args) $*: $got"
-            if [ $got != $expect ]; then cat $d/log; exit 1; fi
+            if [ $got != $expect ] || ! grep -q -- "$reason" $d/log; then cat $d/log; echo "expected $expect with: $reason"; exit 1; fi
           }
-          check ok "1.3 CONFIG REQUIRED"
-          check ok "1.3 CONFIG REQUIRED COMPONENTS d" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
-          check ok "CONFIG REQUIRED COMPONENTS s d ld l h"
-          check fail "CONFIG REQUIRED COMPONENTS h" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
-          check fail "1.99 CONFIG REQUIRED"
-          check fail "2.0 CONFIG REQUIRED"
-          check fail "CONFIG REQUIRED COMPONENTS d nosuch"
+          # CMAKE_DISABLE_FIND_PACKAGE_Imath hides Imath
+          if [ -n "${{ matrix.PACKAGES }}" ]; then
+            check ok "1.3 CONFIG REQUIRED" "CMinpack_h_FOUND=TRUE"
+            check ok "CONFIG REQUIRED COMPONENTS s d ld l h" "CMinpack_h_FOUND=TRUE"
+            # h is not requested: Imath is not loaded
+            check ok "1.3 CONFIG REQUIRED COMPONENTS d" "CMinpack_h_FOUND=FALSE" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+            check ok "CONFIG COMPONENTS d OPTIONAL_COMPONENTS h" "CMinpack_h_FOUND=FALSE" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+            check ok "CONFIG COMPONENTS h" "dependency Imath could not be found" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+            # find_dependency (Imath) is not REQUIRED: CMinpack is not found,
+            # and REQUIRED makes it an error
+            check fail "CONFIG REQUIRED COMPONENTS h" "dependency Imath could not be found" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+            check fail "1.99 CONFIG REQUIRED" 'compatible with requested version "1.99"'
+            check fail "2.0 CONFIG REQUIRED" 'compatible with requested version "2.0"'
+            check fail "CONFIG REQUIRED COMPONENTS d nosuch" "components not installed: nosuch"
+          else
+            check ok "1.3 CONFIG REQUIRED COMPONENTS s d" "CMinpack_d_FOUND=TRUE"
+            check ok "CONFIG REQUIRED COMPONENTS d OPTIONAL_COMPONENTS h" "CMinpack_h_FOUND=FALSE"
+            check fail "CONFIG REQUIRED COMPONENTS h" "components not installed: h"
+          fi
 
       - name: Build and run a program with the pkg-config file of an install moved with --prefix
         if: ${{ matrix.USE_LAPACK == 'ON' }}
