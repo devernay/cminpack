@@ -35,10 +35,6 @@ set (CMINPACK_PRECISION "all" CACHE STRING "Library variants to build: a list of
 
 #set (CMAKE_INSTALL_PREFIX ${PROJECT_SOURCE_DIR}/../build)
 
-if (NOT "${CMAKE_PREFIX_PATH}" STREQUAL "")
-  include_directories (${CMAKE_PREFIX_PATH}/include)
-endif ()
-
 set (cminpack_srcs
   include/cminpack.h src/cminpackP.h
   src/chkder.c  src/enorm.c   src/hybrd1.c  src/hybrj.c   src/lmdif1.c  src/lmstr1.c  src/qrfac.c   src/r1updt.c
