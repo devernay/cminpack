@@ -35,11 +35,11 @@ jobs:
     
     steps:
       - name: Install BLAS
-        run: sudo apt-get install -y libopenblas-dev
+        run: sudo apt-get update && sudo apt-get install -y libopenblas-dev
         if: ${{ matrix.USE_BLAS == 'ON' }}
       
       - name: Install LAPACK
-        run: sudo apt-get install -y liblapack-dev
+        run: sudo apt-get update && sudo apt-get install -y liblapack-dev
         if: ${{ matrix.USE_LAPACK == 'ON' }}
       
       - name: Install the libraries of the l and h variants
@@ -47,7 +47,7 @@ jobs:
         if: ${{ matrix.PACKAGES }}
 
       - name: Install FORTRAN compiler
-        run: sudo apt-get install -y gfortran
+        run: sudo apt-get update && sudo apt-get install -y gfortran
         if: ${{ matrix.BUILD_EXAMPLES_FORTRAN == 'ON' }}
       
       - name: Checkout repository to cminpack directory
@@ -93,6 +93,7 @@ jobs:
       - name: Test the Makefile route (make check, make checklapack)
         if: ${{ matrix.MAKE_CHECK == 'ON' }}
         run: |
+          sudo apt-get update
           sudo apt-get install -y liblapack-dev libblas-dev
           # the reference (netlib) BLAS and LAPACK, even if OpenBLAS is
           # installed; the CMake jobs test OpenBLAS (#249)
