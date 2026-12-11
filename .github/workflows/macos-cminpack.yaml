@@ -8,7 +8,7 @@ jobs:
     runs-on: macos-latest
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       # the default build, without BLAS: enorm, lmpar and qrsolv are the C
       # code, whose speed with Apple clang motivated #210
@@ -24,11 +24,12 @@ jobs:
           cmake --build $RUNNER_TEMP/build-clang -j4
           ctest --test-dir $RUNNER_TEMP/build-clang -j4 --no-tests=error --output-on-failure
 
-      # OpenBLAS returns float from sdot and snrm2, Accelerate double (#245)
-      - name: Build and test with Apple clang, OpenBLAS, single and double
+      # OpenBLAS returns float from sdot and snrm2, Accelerate double (#245);
+      # its LAPACK stops single precision tlmder/tlmdif elsewhere (#263)
+      - name: Build and test with Apple clang, OpenBLAS BLAS + LAPACK, single and double
         run: |
           brew list openblas >/dev/null 2>&1 || brew install openblas
-          cmake -DUSE_BLAS=ON "-DCMINPACK_PRECISION=s;d" -DBLA_VENDOR=OpenBLAS -DCMAKE_PREFIX_PATH=$(brew --prefix openblas) -DCMAKE_C_FLAGS=-Werror -S . -B $RUNNER_TEMP/build-openblas
+          cmake -DUSE_BLAS=ON -DUSE_LAPACK=ON "-DCMINPACK_PRECISION=s;d" -DBLA_VENDOR=OpenBLAS -DCMAKE_PREFIX_PATH=$(brew --prefix openblas) -DCMAKE_C_FLAGS=-Werror -S . -B $RUNNER_TEMP/build-openblas
           cmake --build $RUNNER_TEMP/build-openblas -j4
           ctest --test-dir $RUNNER_TEMP/build-openblas -j4 --no-tests=error --output-on-failure
 
@@ -72,7 +73,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v7
 
       - name: Install Imath and pkgconf
         if: ${{ matrix.PKG_CONFIG == 'ON' }}

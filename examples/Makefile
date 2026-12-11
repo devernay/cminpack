@@ -262,8 +262,6 @@ CSELFALL=$(LIBSUFFIX)tissue76 $(LIBSUFFIX)tenormfast $(LIBSUFFIX)tlmbcc \
 	$(LIBSUFFIX)tcppwrap_except
 # Half precision skips a few of them, as examples/CMakeLists.txt does:
 ifeq ($(LIBSUFFIX),h)
-# tlmbcc.c and tissue88.c do not compile with the half class
-HALFSKIP += htlmbcc htissue88
 # tissue198: its expected dpmpar(1) has no half case (DBL_MANT_DIG)
 HALFSKIP += htissue198
 # tcppwrap: its tolerances assume at least float precision
