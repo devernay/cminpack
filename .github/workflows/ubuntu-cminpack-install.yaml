@@ -199,6 +199,8 @@ jobs:
           # CMAKE_DISABLE_FIND_PACKAGE_Imath hides Imath
           if [ -n "${{ matrix.PACKAGES }}" ]; then
             check ok "1.4 CONFIG REQUIRED" "CMinpack_h_FOUND=TRUE"
+            # an older minor is accepted (SameMajorVersion)
+            check ok "1.3 CONFIG REQUIRED" "CMinpack_h_FOUND=TRUE"
             check ok "CONFIG REQUIRED COMPONENTS s d ld l h" "CMinpack_h_FOUND=TRUE"
             # h is not requested: Imath is not loaded
             check ok "1.4 CONFIG REQUIRED COMPONENTS d" "CMinpack_h_FOUND=FALSE" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
