@@ -256,183 +256,24 @@ History
 ------
 
 * version 1.4.0 (12/12/2026):
-  - New:
-    - Add `lmder_bc`, `lmdif_bc`, `lmstr_bc` and their short forms
-      `lmder1_bc`, `lmdif1_bc` and `lmstr1_bc`, which minimize the sum of
-      squares with bounds `lb <= x <= ub` on the variables
-      [#204](https://github.com/devernay/cminpack/issues/204)
-      [#211](https://github.com/devernay/cminpack/pull/211)
-      [#216](https://github.com/devernay/cminpack/pull/216). Every step
-      stays in the box. A step that leaves a bound active at the Cauchy point
-      is repaired, with those components put back on their bound; the
-      Levenberg-Marquardt step has a radius of its own, which follows the
-      steps that fit in the box; and with `mode` 1, the radii grow with the
-      scaling, and the `xtol` test (and `info` 7) leaves out the variables
-      whose scale is still the provisional 1
-      [#252](https://github.com/devernay/cminpack/issues/252)
-      [#255](https://github.com/devernay/cminpack/pull/255). So they make fast
-      progress next to a bound [#230](https://github.com/devernay/cminpack/issues/230),
-      do not stop at the start with a huge Jacobian on a face
-      [#231](https://github.com/devernay/cminpack/issues/231) or on HS25 with
-      `mode` 1 [#246](https://github.com/devernay/cminpack/issues/246), and
-      converge on NONSCOMP with n = 25
-      [#247](https://github.com/devernay/cminpack/issues/247). On the 14 hard
-      bounded runs of the study, `lmder_bc`, `lmdif_bc` and `lmstr_bc` solve
-      all 14, `lmder_bc` at 72% of cmpfit's cost; `tlmbcc` gates these runs.
-      Without a finite bound, the results are those of the unbounded
-      functions
-    - C++ wrapper: add the six bounded functions
-    - Document them in the `lmder_bc(3)` man page, and the method, its
-      convergence, the tests and a comparison with other solvers in
-      `docs/box-constraints.md`
-      [#216](https://github.com/devernay/cminpack/pull/216), and a proof of
-      global convergence of `lmder_bc` and `lmstr_bc`, under stated
-      assumptions, in `docs/box-constraints-proof.md`
-      [#254](https://github.com/devernay/cminpack/pull/254)
-  - **Incompatible change:**
-    - The half precision functions (`h` prefix, `cminpackh`) have C++
-      linkage instead of `extern "C"`, which they have no use for: C cannot
-      use their return type, the C++ class `half` (`hdpmpar`, `henorm`;
-      about 460 C4190 warnings with MSVC). Their symbols are C++-mangled:
-      code built against a `libcminpackh.a` of 1.3.16 or earlier (`make
-      half`) must be recompiled, or it fails to link with undefined
-      references to `henorm`, `hdpmpar`, …. With Imath 3 the mangled names
-      carry its version namespace `Imath_<major>_<minor>` (e.g.
-      `Imath_3_2`), so the library and its users must use the same Imath
-      minor version; Imath's CMake config and pkg-config accept any 3.x, so
-      a mismatch is a link error, not a silent one. With OpenEXR 2's `half`
-      there is no namespace. MSVC no longer warns (C4305, C4244) at each
-      double constant or int converted to `half` in the half library and
-      its tests [#265](https://github.com/devernay/cminpack/issues/265)
-      [#284](https://github.com/devernay/cminpack/pull/284)
-  - Behaviour change:
-    - The C solvers stop with `info = 0` when the function value at the
-      starting point, or a Jacobian at any iterate, is not finite (NaN or
-      infinite), instead of iterating on NaN; at a zero residual, they
-      return its usual code. A non-finite value at a later trial point is a
-      failed step, also in `hybrd` and `hybrj`, which no longer let it
-      corrupt their Jacobian update. The bounded solvers also stop with
-      `info = 0` when the Jacobian column of a variable on its bound is not
-      finite; `lmder_bc(3)` shows how to cap such a derivative
-      [#223](https://github.com/devernay/cminpack/issues/223). The
-      checks cost nothing measurable (per-solve time changes of −0.9% to
-      +1.4%, within the timing noise), and on problems whose function values
-      and Jacobians are finite, results are bit-identical
-      [#215](https://github.com/devernay/cminpack/issues/215)
-  - Bug fixes:
-    - Fix undefined behaviour in the f2c `chkder_` when the arrays its mode
-      does not use are NULL
-      [#212](https://github.com/devernay/cminpack/issues/212); add an
-      ASan+UBSan CI job
-    - Fix undefined behaviour in the f2c `qrfac_` when `ipvt` is NULL
-      without pivoting, and in both versions of `fdjac1` when `wa2` is NULL
-      with a dense Jacobian
-      [#219](https://github.com/devernay/cminpack/issues/219)
-    - Fix single precision with `USE_BLAS` and a BLAS other than Accelerate
-      on macOS (OpenBLAS): `sdot` and `snrm2` were declared as returning
-      double, Accelerate's f2c convention, on every Apple platform. CMake
-      defines `CMINPACK_BLAS_F2C` to 1 only for Accelerate, and CI tests
-      OpenBLAS on macOS
-      [#245](https://github.com/devernay/cminpack/issues/245)
-    - Fix the MSVC warnings C4005 (`min` and `max` redefined) and C4996
-      (`scanf`, `fopen` in the tests); the double MSVC CI jobs build with
-      `/WX` [#283](https://github.com/devernay/cminpack/issues/283)
-    - Fix bugs in the test drivers: they stop at a bad or missing input line
-      [#208](https://github.com/devernay/cminpack/issues/208), reject
-      problems larger than their arrays
-      [#213](https://github.com/devernay/cminpack/issues/213), and
-      `chkdrv`'s summary lists only the problems run
-      [#220](https://github.com/devernay/cminpack/issues/220)
-    - Fix `make veryclean`, so that it also removes the long double
-      examples, the `.dSYM` directories of `cmpfiles`, `tissue76` and
-      `tcppwrap` (macOS) and the FORTRAN examples generated from the
-      documentation; `make check` no longer leaves `examples/__pycache__`
-      [#206](https://github.com/devernay/cminpack/issues/206)
-      [#207](https://github.com/devernay/cminpack/pull/207)
-  - Performance:
-    - Speed up `enorm` with Apple clang: test the middle band first, as
-      MINPACK and the f2c `enorm_` do, so that Apple clang no longer
-      computes the four rescaling divisions for every component; solves are
-      9-32% faster with Apple clang on arm64, unchanged on x86_64, and the
-      norms are those of the previous order, up to FMA contraction
-      [#210](https://github.com/devernay/cminpack/issues/210). The new test
-      `tenormfast` checks that, within the error bound of the norms,
-      (2n + 5) eps for n components, and exactly only where no rounding can
-      differ, so that it passes whatever multiply-adds the compiler fuses
-      [#235](https://github.com/devernay/cminpack/issues/235)
-  - Build and CMake:
-    - CMake can build, install and test every library variant of the
-      Makefile: `CMINPACK_PRECISION` is a list among `s`, `d`, `ld`, `h`
-      (half) and `l` (double with BLAS and LAPACK)
-      [#234](https://github.com/devernay/cminpack/issues/234). The half
-      library `cminpackh` finds Imath with `find_package(Imath CONFIG)` and
-      links `Imath::Imath`; the installed `CMinpackConfig.cmake` loads
-      Imath with `find_dependency`, and `cminpackh.pc` requires `Imath`;
-      OpenEXR 2 is found by its header and library
-      [#237](https://github.com/devernay/cminpack/issues/237). `cminpack.h`
-      also finds Imath's `half.h`, and stops with an error if
-      `__cminpack_half__` is compiled as C
-    - The installed CMake package has a version file, so that
-      `find_package(CMinpack 1.4 CONFIG)` works; it accepts any 1.x release
-      at least as recent as the one requested, as they share the ABI. Its
-      components are the installed variants `s`, `d`, `ld`, `l` and `h`:
-      `find_package(CMinpack CONFIG REQUIRED COMPONENTS d)` fails if
-      `cminpack` is not installed, and Imath is loaded only when `h` is
-      requested or no component is
-      [#268](https://github.com/devernay/cminpack/issues/268)
-    - CMake no longer adds `<prefix>/include` for each `CMAKE_PREFIX_PATH`
-      entry to every target; with several prefixes it was wrong, and it
-      could put an installed cminpack's headers ahead of the tree's
-      [#292](https://github.com/devernay/cminpack/issues/292)
-    - Fix the `blasint_types` test with the CMake Xcode generator: it is
-      built as a target, so CMake passes the SDK
-      [#240](https://github.com/devernay/cminpack/issues/240)
-  - Tests and CI:
-    - Fix `make checklapack` on macOS: link the tests with the Accelerate
-      framework, as the top-level Makefile already does, and add the missing
-      LAPACK reference output of `tenorm`
-      [#224](https://github.com/devernay/cminpack/issues/224)
-    - `make check` also runs the self-checking tests that only CMake ran:
-      `tissue81`, 82, 84, 85, 87, 88, 89, 95, 96 and 198, `tlowlevel`,
-      `tlmderfd`, `thybrjfd`, `tcppwrap_except` and the `tcppwrap_const`
-      compile checks
-      [#228](https://github.com/devernay/cminpack/issues/228)
-    - `make check` runs every self-checking test even when a standard test
-      fails, then lists the failed tests: the informational float and long
-      double runs no longer skip their self-checks; `make checkhalf` leaves
-      out the self-checks that CMake skips for half, so the others build and
-      run; CI runs `make check` and `make checklapack` on Ubuntu and macOS
-      [#229](https://github.com/devernay/cminpack/issues/229)
-    - `make check`: in the `ctest` step, a test that fails to build no
-      longer stops the informational float, long double and half runs
-      before any test runs; the other tests still run, and the summary lists
-      it as `name(build)`
-      [#250](https://github.com/devernay/cminpack/issues/250)
-    - CI runs `make checklapack` with the reference BLAS and LAPACK (the
-      CMake jobs keep OpenBLAS)
-      [#261](https://github.com/devernay/cminpack/pull/261), and `tlmbcc`
-      gates MGH 2 on the function value, not on stationarity, which a
-      correct `ftol` stop on this rank-1 large-residual problem does not
-      always reach [#249](https://github.com/devernay/cminpack/issues/249)
-      [#267](https://github.com/devernay/cminpack/issues/267)
-    - Single-precision test references accept OpenBLAS's LAPACK and FMA
-      builds: `stlmderc`, `stlmder1c`, `stlmdifc`, `stlmstrc` and
-      `stlmstr1c` accept the exit parameter 2 and the covariance computed
-      with OpenBLAS's LAPACK, or with a library built with FMA contraction
-      (e.g. `-march=x86-64-v3`) and the tests at -O0, as `make check` does
-      [#263](https://github.com/devernay/cminpack/issues/263)
-      [#270](https://github.com/devernay/cminpack/issues/270)
-    - `tlmbcc` runs 13 problems that are hard because of the bounds:
-      NONSCOMP, GENROSEB, DECONVB, LINVERSE and PALMER1 (CUTEst), HS25, the
-      propane combustion and the human heart dipole of MINPACK-2, Kojima and
-      Shindo's complementarity problem, the Moré-Toraldo and
-      Facchinei-Júdice-Soares generators, EX14_1_3 (MINLPLib) and
-      Mathiesen's equilibrium (MCPLIB), each with a solution checked
-      independently; on DECONVB, where reaching the zero residual depends on
-      the build [#262](https://github.com/devernay/cminpack/issues/262), it
-      checks only stationarity
-      [#241](https://github.com/devernay/cminpack/issues/241)
-      [#256](https://github.com/devernay/cminpack/issues/256)
+  - Bound constraints: the new solvers `lmder_bc`, `lmdif_bc` and `lmstr_bc`,
+    and their short forms `lmder1_bc`, `lmdif1_bc` and `lmstr1_bc`, minimize
+    the sum of squares subject to `lb <= x <= ub`, in every precision and in
+    the C++ wrapper; without finite bounds they give the same results as
+    `lmder`, `lmdif` and `lmstr`. See the man page
+    [lmder_bc(3)](docs/lmder_bc.html), the
+    [design and test study](docs/box-constraints.md) and the
+    [convergence proof](docs/box-constraints-proof.md)
+    [#204](https://github.com/devernay/cminpack/issues/204)
+  - **Incompatible change:** the half precision functions (`cminpackh`) have
+    C++ linkage; programs linked with an earlier `libcminpackh.a` must be
+    recompiled [#265](https://github.com/devernay/cminpack/issues/265)
+  - The C solvers stop with `info` = 0 on a non-finite function value at the
+    start or a non-finite Jacobian [#215](https://github.com/devernay/cminpack/issues/215)
+  - CMake builds, tests and installs every variant (`s`, `d`, `ld`, `l`, `h`)
+    and a CMake package with a version file and components
+    [#234](https://github.com/devernay/cminpack/issues/234) [#268](https://github.com/devernay/cminpack/issues/268)
+  - Other fixes and test and CI changes: [full changelog](https://github.com/devernay/cminpack/compare/v1.3.16...v1.4.0)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
