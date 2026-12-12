@@ -156,6 +156,11 @@ if (BUILD_EXAMPLES)
     add_executable (${name} ${srcs})
     if (lib STREQUAL cminpackh)
       CMINPACK_HALF_WARNINGS (${name})
+    elseif (lib STREQUAL cminpacks AND MSVC)
+      # The tests share their sources with the double ones: their double
+      # constants (C4305) and double expressions (C4244) assigned to float are
+      # rounded once to float, which is what the single precision tests mean.
+      target_compile_options (${name} PRIVATE /wd4305 /wd4244)
     endif ()
     target_link_libraries (${name} ${lib})
   endfunction ()
