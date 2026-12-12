@@ -162,7 +162,7 @@ jobs:
           cat > consumer-d/CMakeLists.txt <<'EOF'
           cmake_minimum_required (VERSION 3.13)
           project (consumer C)
-          find_package (CMinpack 1.3 CONFIG REQUIRED COMPONENTS d)
+          find_package (CMinpack 1.4 CONFIG REQUIRED COMPONENTS d)
           add_executable (tlmderc tlmderc.c)
           target_link_libraries (tlmderc cminpack::cminpack)
           EOF
@@ -198,10 +198,12 @@ jobs:
           }
           # CMAKE_DISABLE_FIND_PACKAGE_Imath hides Imath
           if [ -n "${{ matrix.PACKAGES }}" ]; then
+            check ok "1.4 CONFIG REQUIRED" "CMinpack_h_FOUND=TRUE"
+            # an older minor is accepted (SameMajorVersion)
             check ok "1.3 CONFIG REQUIRED" "CMinpack_h_FOUND=TRUE"
             check ok "CONFIG REQUIRED COMPONENTS s d ld l h" "CMinpack_h_FOUND=TRUE"
             # h is not requested: Imath is not loaded
-            check ok "1.3 CONFIG REQUIRED COMPONENTS d" "CMinpack_h_FOUND=FALSE" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
+            check ok "1.4 CONFIG REQUIRED COMPONENTS d" "CMinpack_h_FOUND=FALSE" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
             check ok "CONFIG COMPONENTS d OPTIONAL_COMPONENTS h" "CMinpack_h_FOUND=FALSE" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
             check ok "CONFIG COMPONENTS h" "dependency Imath could not be found" -DCMAKE_DISABLE_FIND_PACKAGE_Imath=ON
             # find_dependency (Imath) is not REQUIRED: CMinpack is not found,
@@ -211,7 +213,7 @@ jobs:
             check fail "2.0 CONFIG REQUIRED" 'compatible with requested version "2.0"'
             check fail "CONFIG REQUIRED COMPONENTS d nosuch" "components not installed: nosuch"
           else
-            check ok "1.3 CONFIG REQUIRED COMPONENTS s d" "CMinpack_d_FOUND=TRUE"
+            check ok "1.4 CONFIG REQUIRED COMPONENTS s d" "CMinpack_d_FOUND=TRUE"
             check ok "CONFIG REQUIRED COMPONENTS d OPTIONAL_COMPONENTS h" "CMinpack_h_FOUND=FALSE"
             check fail "CONFIG REQUIRED COMPONENTS h" "components not installed: h"
           fi
