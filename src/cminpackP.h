@@ -75,9 +75,11 @@ void __cminpack_lapack__(geqrf_)(
 /* CMINPACK_INTERNAL marks the functions below, shared between the source
    files of the library but not part of the API: with GCC and Clang on ELF
    and Mach-O, hidden visibility keeps them out of the shared library's
-   exported symbols. On Windows, a DLL only exports the CMINPACK_EXPORT
-   functions of cminpack.h, so nothing is needed. Static libraries keep them
-   as global symbols. */
+   exported symbols. A DLL built with MSVC or MinGW exports only the
+   CMINPACK_EXPORT (and MINPACK_EXPORT) functions of cminpack.h and
+   minpack.h, so nothing is needed there. On Cygwin, ld auto-exports every
+   global of a DLL, these internals included: not handled. Static libraries
+   keep them as global symbols. */
 #if defined(__GNUC__) && !defined(_WIN32) && !defined(__CYGWIN__) && !defined(__CUDACC__)
 #define CMINPACK_INTERNAL __attribute__((visibility("hidden")))
 #else

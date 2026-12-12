@@ -292,8 +292,11 @@ if (BUILD_EXAMPLES)
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlowlevel>)
 
     # A shared library must export exactly the API, not the internal
-    # functions of cminpackP.h (issue #301). See checksymbols.cmake.
-    if (BUILD_SHARED_LIBS AND NOT WIN32 AND CMAKE_NM)
+    # functions of cminpackP.h (issue #301). See checksymbols.cmake. Only
+    # ELF and Mach-O: Cygwin (no WIN32) auto-exports every global of a DLL,
+    # and nm cannot list the exports of a PE DLL.
+    if (BUILD_SHARED_LIBS AND CMAKE_EXECUTABLE_FORMAT MATCHES "^(ELF|MACHO)$"
+        AND CMAKE_NM)
       set (func_prefix ${p})
       if (lib STREQUAL cminpackl)
         set (func_prefix "") # double precision, the names of cminpack

@@ -4,8 +4,11 @@
 # __minpack_func__(name).
 # Usage: cmake -DNM=<nm> -DLIB=<shared library> -DINCLUDE_DIR=<include>
 #   -DPREFIX=<"", s, ld or h> -DAPPLE=<ON|OFF> -P checksymbols.cmake
+# Only functions (nm type T) are compared. Data and weak symbols are
+# deliberately not: the library exports no data, and the weak symbols of
+# the h library are Imath's inline instantiations, not cminpack's.
 
-cmake_policy (SET CMP0057 NEW) # if (IN_LIST), with CMake before 4.0
+cmake_minimum_required (VERSION 3.14) # the project's; if (IN_LIST) needs it
 
 # The API names, with the precision prefix of the library.
 set (api)
