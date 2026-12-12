@@ -291,6 +291,20 @@ if (BUILD_EXAMPLES)
     add_test (NAME ${p}tlowlevel
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlowlevel>)
 
+    # A shared library must export exactly the API, not the internal
+    # functions of cminpackP.h (issue #301). See checksymbols.cmake.
+    if (BUILD_SHARED_LIBS AND NOT WIN32 AND CMAKE_NM)
+      set (func_prefix ${p})
+      if (lib STREQUAL cminpackl)
+        set (func_prefix "") # double precision, the names of cminpack
+      endif ()
+      add_test (NAME ${p}checksymbols COMMAND "${CMAKE_COMMAND}"
+        "-DNM=${CMAKE_NM}" "-DLIB=$<TARGET_FILE:${lib}>"
+        "-DINCLUDE_DIR=${CMINPACK_SOURCE_DIR}/include"
+        "-DPREFIX=${func_prefix}" "-DAPPLE=${APPLE}"
+        -P "${CMINPACK_SOURCE_DIR}/examples/checksymbols.cmake")
+    endif ()
+
     add_cminpack_executable (${p}tissue89 ${lib} tissue89.c)
     add_test (NAME ${p}tissue89
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue89>)
