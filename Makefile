@@ -1,5 +1,5 @@
 PACKAGE=cminpack
-VERSION=1.3.16
+VERSION=1.4.0
 
 CC=gcc
 CFLAGS= -O3 -g -Wall -Wextra
