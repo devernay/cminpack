@@ -1,15 +1,15 @@
 # Why cminpack diverges on driver problem 8/30
 
 This note documents the root cause of the one genuine divergence that the
-FORTRAN-reference cross-check gate excludes on macOS: the `hybrd`/`hybrj`
-driver problem **8 at dimension 30** (`crosscheck_exclude.txt`).
+FORTRAN-reference cross-check gate excludes on macOS: the [`hybrd`](../src/hybrd.c)/[`hybrj`](../src/hybrj.c)
+driver problem **8 at dimension 30** ([`crosscheck_exclude.txt`](../examples/crosscheck_exclude.txt)).
 
 ## The problem
 
-Driver problem 8 is **Brown's almost-linear function** (Moré, Garbow &
-Hillstrom; `examples/vecfcn.c`), which has the exact solution
+Driver problem 8 is **Brown's almost-linear function** ([Moré, Garbow &
+Hillstrom](https://doi.org/10.1145/355934.355936); [`examples/vecfcn.c`](../examples/vecfcn.c)), which has the exact solution
 `x* = (1, 1, ..., 1)` with residual 0. The driver runs it at dimension 30 from
-the standard starting point `x0` only (`examples/testdata/neq.data`).
+the standard starting point `x0` only ([`examples/testdata/neq.data`](../examples/testdata/neq.data)).
 
 ## What we observe
 
@@ -21,7 +21,7 @@ with residual `1.2136830e-13` (`info = 1`).
 ## Experiment: it is FMA contraction
 
 Building the same C source with different floating-point-contraction settings
-(driver `hyjdrvc`, problem 8 dim 30):
+(driver [`hyjdrvc`](../examples/hyjdrv.c), problem 8 dim 30):
 
 | build | final residual | info | nfev | njev |
 |---|---|---|---|---|
@@ -57,14 +57,14 @@ FORTRAN exactly.
 converges *robustly*. The FORTRAN reference (gfortran, no contraction at `-O0`)
 converges, and so does cminpack once FMA is disabled -- to the identical value
 and iteration counts. FORTRAN MINPACK is not immune to contraction either: on
-arm64, where gfortran contracts from `-O2`, `examples/crosscheck_matrix.sh`
+arm64, where gfortran contracts from `-O2`, [`examples/crosscheck_matrix.sh`](../examples/crosscheck_matrix.sh)
 (gfortran 16.2, macOS; the `-ffp-contract=off` row was added to the script's
 configurations) shows it failing on 8/30 too:
 
 | FORTRAN MINPACK build | problems where FORTRAN `-O0` converges but this build does not |
 |---|---|
 | `-O0`, `-O1` | none |
-| `-O2`, `-O3` | 8/30 and 8/40 (`hybrd`, `hybrj`), 6/4 (`lmstr`) |
+| `-O2`, `-O3` | 8/30 and 8/40 ([`hybrd`](../src/hybrd.c), [`hybrj`](../src/hybrj.c)), 6/4 ([`lmstr`](../src/lmstr.c)) |
 | `-O2 -ffp-contract=off` | none |
 
 On x86-64, gfortran never contracts without `-march` (the baseline ISA has no

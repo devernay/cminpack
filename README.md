@@ -6,9 +6,9 @@ It has been derived from the fortran code using f2c and
 some limited manual editing. Note that you need to link
 against libf2c to use this version of minpack. Extern "C"
 linkage permits the package routines to be called from C++.
-Check ftp://netlib.bell-labs.com/netlib/f2c for the latest
+Check http://www.netlib.org/f2c for the latest
 f2c version. For general minpack info and test programs, see
-the accompanying readme.txt and http://www.netlib.org/minpack/.
+the accompanying [readme.txt](readme.txt) and http://www.netlib.org/minpack/.
 
 CMake is the standard build system:
 
@@ -25,7 +25,7 @@ double is wider than double), e.g. `cmake -B build "-DCMINPACK_PRECISION=s;d;ld;
 macOS, a non-CMake build of single precision with `USE_BLAS` against a BLAS
 other than Accelerate (e.g. OpenBLAS) needs `-DCMINPACK_BLAS_F2C=0`. See
 the project home page for the other build options (shared libraries...). A plain
-`Makefile` is also provided for backward compatibility: type `make` to compile
+[`Makefile`](Makefile) is also provided for backward compatibility: type `make` to compile
 and `make install` to install in /usr/local, or modify the Makefile to suit
 your needs.
 
@@ -40,7 +40,7 @@ needs Imath.
 
 On Intel CPUs derived from Skylake (Core 6th to 10th generation, Xeon
 Scalable 1st and 2nd generation), the speed of tight loops such as the one in
-`enorm` depends on where the compiler happens to place them: a jump that
+[`enorm`](src/enorm.c) depends on where the compiler happens to place them: a jump that
 crosses a 32-byte boundary is penalized (the "JCC erratum"), and the same code
 can run up to 1.8 times slower after an unrelated change elsewhere in the
 library. To avoid this when building for such a CPU, add
@@ -75,9 +75,9 @@ the solver call. A `const` callable is invoked as `const`.
 If the callable throws, the solver is stopped as if it returned -1, the callable
 is not called again, and the exception is rethrown after the solver returns.
 
-The wrapped entry points are `hybrd1`/`hybrd` and `hybrj1` (nonlinear
-equations), and `lmdif1`/`lmdif`, `lmder1`/`lmder`, `lmstr1`/`lmstr`, and the
-bounded `lmdif1_bc`/`lmdif_bc`, `lmder1_bc`/`lmder_bc` and `lmstr1_bc`/`lmstr_bc`
+The wrapped entry points are `hybrd1`/[`hybrd`](src/hybrd.c) and [`hybrj1`](src/hybrj1.c) (nonlinear
+equations), and `lmdif1`/[`lmdif`](src/lmdif.c), `lmder1`/[`lmder`](src/lmder.c), `lmstr1`/[`lmstr`](src/lmstr.c), and the
+bounded `lmdif1_bc`/[`lmdif_bc`](src/lmdif.c), `lmder1_bc`/[`lmder_bc`](src/lmder.c) and `lmstr1_bc`/[`lmstr_bc`](src/lmstr.c)
 (least squares).
 Every argument after the callable is identical to the C function — you just
 drop the `(fcn, p)` pair and pass your callable first:
@@ -121,7 +121,7 @@ int info = cminpack::lmdif1(cb, m, n, x, fvec, tol, iwa, wa, lwa);
 //   auto cb = std::bind(&LineModel::residual, &obj, _1, _2, _3, _4, _5);
 ```
 
-The header is precision-agnostic: like `cminpack.h` it selects the real type via
+The header is precision-agnostic: like [`cminpack.h`](include/cminpack.h) it selects the real type via
 `__cminpack_real__`, so defining `__cminpack_float__` (or the long-double macro)
 before including it targets that variant — link against the matching cminpack
 library. A worked example exercising a capturing lambda, a stateful functor and
@@ -130,13 +130,13 @@ a `std::function` is in [`examples/tcppwrap.cpp`](examples/tcppwrap.cpp).
 Parallel finite-difference Jacobian
 -----------------------------------
 
-`lmdif` computes the Jacobian by forward differences, calling your function n
+[`lmdif`](src/lmdif.c) computes the Jacobian by forward differences, calling your function n
 times one after the other. If the function is expensive and thread-safe, these
 calls can run in parallel: in [`examples/tlmderfd.c`](examples/tlmderfd.c),
-`fcn_fdjac` turns an `lmdif` function into an `lmder` function that computes
+`fcn_fdjac` turns an `lmdif` function into an [`lmder`](src/lmder.c) function that computes
 the same forward differences, one column per thread (with OpenMP), and `lmder`
 finds the same solution as `lmdif`. [`examples/thybrjfd.c`](examples/thybrjfd.c)
-does the same for nonlinear equations, with `hybrd` and `hybrj`. The library
+does the same for nonlinear equations, with [`hybrd`](src/hybrd.c) and [`hybrj`](src/hybrj.c). The library
 is unchanged; the application decides at runtime whether to use threads and
 how many.
 
@@ -146,13 +146,13 @@ Testing
 Two test routes are available:
 
 - **CMake / CTest** (recommended): after building, run `ctest --test-dir build`.
-  This runs the standard example tests (compared against `examples/ref/*.ref`
+  This runs the standard example tests (compared against [`examples/ref/*.ref`](examples/ref)
   with the dependency-free C tool `cmpfiles`), the self-checking regression
   tests, the intensive driver programs as smoke tests (run to completion, no
   NaN), and — when Python 3 is available — the FORTRAN-reference cross-check
   (see below). Set `-DCMINPACK_CROSSCHECK=OFF` to disable that cross-check.
   The tests run for each precision built, with the names of the Makefile
-  (`tlmdifc`, `stlmdifc`, `ldtlmdifc`); the cross-check is double precision
+  ([`tlmdifc`](examples/tlmdifc.c), `stlmdifc`, `ldtlmdifc`); the cross-check is double precision
   only.
 - **Makefile**: `make check` runs the standard tests for the double, long
   double and float builds, then `make crosscheck`. The double standard tests
@@ -160,16 +160,16 @@ Two test routes are available:
   informational. Each precision also runs the self-checking regression tests
   that CMake runs.
 
-The cross-check (`examples/crosscheck.py`, and the CMake `crosscheck_*` tests)
+The cross-check ([`examples/crosscheck.py`](examples/crosscheck.py), and the CMake `crosscheck_*` tests)
 is a **regression gate against the original FORTRAN MINPACK**: on the intensive
 driver problems, cminpack must converge on every problem FORTRAN converges on.
 It compares against committed FORTRAN reference outputs
-(`examples/ref/*.fortran.ref`), so **no Fortran compiler is needed**. These
+([`examples/ref/*.fortran.ref`](examples/ref)), so **no Fortran compiler is needed**. These
 are the outputs of the pure-FORTRAN drivers, regenerated with
-`make -C fortran FFLAGS="-O0 -g"`, then in `examples/`
+`make -C fortran FFLAGS="-O0 -g"`, then in [`examples/`](examples)
 `make lmddrv lmfdrv lmsdrv hyjdrv hybdrv chkdrv LIBSUFFIX= MINPACK=../fortran/libminpack.a FFLAGS="-O0 -g"`,
-and running each driver on its `testdata/*.data` input (`ssq.data` for
-`lm*drv`, `neq.data` for `hy*drv`, `chkder.data` for `chkdrv`). Where
+and running each driver on its [`testdata/*.data`](examples/testdata) input ([`ssq.data`](examples/testdata/ssq.data) for
+`lm*drv`, [`neq.data`](examples/testdata/neq.data) for `hy*drv`, [`chkder.data`](examples/testdata/chkder.data) for `chkdrv`). Where
 FORTRAN itself does not converge (the problems pushed from `10*x0`/`100*x0`
 starting points), a different result is accepted — pure-C and f2c, like
 different compilers, take different (equally valid) iteration paths there, for
@@ -178,7 +178,7 @@ never fail the build.
 
 **Python 3 is optional.** It is not needed to build cminpack, nor for the
 standard or smoke tests (which use `cmpfiles`); only the cross-check uses it
-(via `examples/crosscheck.py` and `examples/driver_check.py`). When Python 3 is
+(via [`examples/crosscheck.py`](examples/crosscheck.py) and [`examples/driver_check.py`](examples/driver_check.py)). When Python 3 is
 missing, both build systems skip only that cross-check — printing a disclaimer
 that coverage is incomplete — and run everything else.
 
@@ -186,7 +186,7 @@ Numerical differences from FORTRAN MINPACK
 ------------------------------------------
 
 On the difficult test problems (the Moré/Garbow/Hillstrom functions exercised
-by the intensive driver programs `examples/*drv*`), cminpack and the original
+by the intensive driver programs [`examples/*drv*`](examples)), cminpack and the original
 FORTRAN MINPACK can report different iteration, function- and
 Jacobian-evaluation counts, and last-digit differences in the results. **This
 is expected and harmless: the problems still converge to equally valid
@@ -200,17 +200,17 @@ open-access technical report ANL-AMD-TM-324:
 <https://www.osti.gov/servlets/purl/6650344>), and the companion Algorithm 566,
 ACM TOMS 7(1):136-140 (1981)
 ([doi:10.1145/355934.355943](https://doi.org/10.1145/355934.355943)). They are
-defined in `examples/ssqfcn.c` (least squares) and `examples/vecfcn.c` (systems
+defined in [`examples/ssqfcn.c`](examples/ssqfcn.c) (least squares) and [`examples/vecfcn.c`](examples/vecfcn.c) (systems
 of equations); the driver programs run each one from progressively harder
 starting points (`x0`, `10*x0`, `100*x0`), so the hardest problems (e.g.
 problem 10, the Meyer function) are deliberately pushed to non-convergence.
 
 The differences do *not* come from the algorithm:
 
-- `dpmpar` returns identical machine constants on both sides, so the convergence
+- [`dpmpar`](src/dpmpar.c) returns identical machine constants on both sides, so the convergence
   tolerance is the same.
-- cminpack's own pure C (`src/`) is a cleaned-up rewrite of the f2c output
-  (`src/f2c/`); the two agree on well-conditioned problems, but the cleanup
+- cminpack's own pure C ([`src/`](src)) is a cleaned-up rewrite of the f2c output
+  ([`src/f2c/`](src/f2c)); the two agree on well-conditioned problems, but the cleanup
   regrouped some expressions, so the compiler can contract FMAs differently in
   each — meaning even these two can reach different (equally valid) results on
   the hardest driver problems.
@@ -227,10 +227,10 @@ IEEE range rather than MINPACK's 1980 values, are a separate and minor effect:
 they only change the norm of out-of-range vectors in the last bit. See
 [`src/enorm.c`](src/enorm.c) for the full explanation.)
 
-Because of this, `examples/crosscheck.py` and the CMake `crosscheck_*` tests are
+Because of this, [`examples/crosscheck.py`](examples/crosscheck.py) and the CMake `crosscheck_*` tests are
 a **regression gate against the original FORTRAN MINPACK**: on the intensive
 driver problems, cminpack must converge on every problem FORTRAN converges on
-(compared against the committed `examples/ref/*.fortran.ref`, so no Fortran
+(compared against the committed [`examples/ref/*.fortran.ref`](examples/ref), so no Fortran
 compiler is needed). Following the original MINPACK drivers, a problem is gated
 only where FORTRAN converged (exit parameter `info < 5`); where FORTRAN itself
 does not converge (`info >= 5`) a different result is accepted. On a gated
@@ -244,7 +244,7 @@ converges on them only at some optimization levels); those are listed, with the
 rationale, in [`examples/crosscheck_exclude.txt`](examples/crosscheck_exclude.txt)
 and skipped by the gate. `USE_BLAS`/`USE_LAPACK` builds (double or single
 precision only) take a genuinely different numeric path — a BLAS `dnrm2` in
-`enorm`, BLAS `dot`/`trsv`/`swap`/`rot` in `lmpar`/`qrsolv`, and above all a
+`enorm`, BLAS `dot`/`trsv`/`swap`/`rot` in [`lmpar`](src/lmpar.c)/[`qrsolv`](src/qrsolv.c), and above all a
 LAPACK `geqp3`/`geqrf` QR factorization with different column pivoting (a
 different algorithm, not merely a last-bit FMA effect). They can flip a
 different, implementation-dependent set of problems, so they get an additional
@@ -592,7 +592,7 @@ History
     checklapack" to test it (results of the test may depend on the
     underlying LAPACK and BLAS implementations).
     On 64-bits architectures, the preprocessor symbol `__LP64__` must be
-    defined (see [`cminpackP.h`](cminpackP.h)) if the LAPACK library uses the LP64
+    defined (see [`src/cminpackP.h`](src/cminpackP.h)) if the LAPACK library uses the LP64
     interface (i.e. 32-bits integer, vhereas the ILP interface uses 64
     bits integers).
 
