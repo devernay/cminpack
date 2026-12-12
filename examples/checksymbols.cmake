@@ -5,6 +5,8 @@
 # Usage: cmake -DNM=<nm> -DLIB=<shared library> -DINCLUDE_DIR=<include>
 #   -DPREFIX=<"", s, ld or h> -DAPPLE=<ON|OFF> -P checksymbols.cmake
 
+cmake_policy (SET CMP0057 NEW) # if (IN_LIST), with CMake before 4.0
+
 # The API names, with the precision prefix of the library.
 set (api)
 foreach (header cminpack minpack)
