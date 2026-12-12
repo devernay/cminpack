@@ -136,6 +136,23 @@ s_k = \begin{cases} s^R_k & \text{if } \mathrm{dec}_k(s^R_k) > 0 \text{ and } \m
 
 Under (P), $`\mathcal L`$ is compact and $`M = \sup_{\mathcal L}\|J\| < \infty`$. A successful step has $`\rho_k \ge \eta_1 > 0`$, so $`\mathrm{dec}_k(s_k) > 0`$ and $`\phi(x_{k+1}) < \phi(x_k)`$: every iterate is in $`\mathcal L`$.
 
+The proof builds up its results in this order (an arrow from A to B: B rests on A, directly or through the results between them):
+
+```mermaid
+flowchart TD
+    L1["lmpar's step (Lemma 1)"] --> L2["the rescaling is a change of scaling (Lemma 2)"]
+    L2 --> L3["Cauchy decrease (Lemma 3)"]
+    L3 --> L4["the step taken (Lemma 4)"]
+    L3 --> L5["the LM step is not short for small radii (Lemma 5)"]
+    L4 --> L6["the radius rules (Lemma 6)"]
+    L4 --> L7["small radii give very successful steps (Lemma 7)"]
+    L5 --> L8["liminf χ = 0 (Lemma 8)"]
+    L6 --> L8
+    L7 --> L8
+    L8 --> T["χ(x_k) → 0 (Theorem)"]
+    T --> C["convergence of the whole sequence (Corollary)"]
+```
+
 ## 4. Lemma 1: the LM step
 
 **Lemma 1.** Under A0, at a non-stationary $`x_k`$:
@@ -390,6 +407,47 @@ where $`T(x^*)`$ is the tangent cone of $`\Omega`$ at $`x^*`$ (for example, $`J(
 *Proof.* This is Theorem 6.5 of [[BMT90]](box-constraints.md#ref-bmt90) (p. 329), whose proof (pp. 329-330) uses: their Lemma 6.4 (pp. 328-329), which holds for any sequence in $`\Omega`$; the quadratic model (6.3) with $`\{B_k\}`$ bounded, here $`B_k = J_k^\top J_k`$ with $`\|B_k\| \le M^2`$; $`q_k(s_k) \le 0`$ and (6.5), $`g_k^\top s_k \le 0`$, which hold by Lemma 4 (b) and (e); the stationarity of $`x^*`$, which the theorem gives; and (6.4) (p. 329) at the limit point $`B^*`$ of $`\{B_k\}`$ along a subsequence $`x_k \to x^*`$. Since $`J`$ is continuous, $`B^* = J(x^*)^\top J(x^*)`$, and (6.4) is (10.1). [[BMT90]](box-constraints.md#ref-bmt90) state (6.4) for every limit point of $`\{(x_k, B_k)\}`$, but their proof uses it only at $`x^*`$. The proof uses no property of the radius, the scaling or the Cauchy point. $`\square`$
 
 Theorem 6.6 and Corollary 6.7 of [[BMT90]](box-constraints.md#ref-bmt90) (pp. 330-331) replace (6.5) by the condition of Lemma 4 (d) and assume a non-degenerate $`x^*`$; with (6.5) available, Theorem 6.5 is enough, and it does not need non-degeneracy.
+
+The results and what their proofs use (an arrow from A to B: the proof of B uses A, with the parts used on the arrow). Every result assumes (P); Lemmas 1, 4 and 6 also use A0. Lemma 2 also defines the constants $`G`$, $`\beta`$, $`c_D`$, $`\lambda_{\min}`$, $`\underline t`$, $`\bar t`$ and $`d_{\mathrm{lo}}`$ used by the results it points to:
+
+```mermaid
+flowchart TD
+    L1["Lemma 1: lmpar's step"]
+    L2["Lemma 2: the rescaling is a change of scaling"]
+    L3["Lemma 3: the Cauchy search succeeds, Cauchy decrease"]
+    L4["Lemma 4: the step taken"]
+    L5["Lemma 5: the LM step is not short for small radii"]
+    L6["Lemma 6: the radius rules"]
+    L7["Lemma 7: small radii give very successful steps"]
+    L8["Lemma 8: liminf χ = 0"]
+    T["Theorem: χ(x_k) → 0"]
+    C["Corollary: x_k → x*"]
+    B65["Theorem 6.5 of BMT90, and (10.1)"]
+    L1 -- "(a)-(d)" --> L2
+    L1 -- "(c)" --> L3
+    L2 --> L3
+    L1 -- "(e)" --> L4
+    L3 -- "(b), (d)" --> L4
+    L1 -- "(d)" --> L5
+    L2 --> L5
+    L3 -- "(f)" --> L5
+    L4 -- "(c), (e)" --> L6
+    L2 --> L7
+    L3 -- "(e), (f)" --> L7
+    L4 -- "(b), (c)" --> L7
+    L3 -- "(e), (g)" --> L8
+    L4 -- "(b)" --> L8
+    L5 --> L8
+    L6 -- "(b)-(d)" --> L8
+    L7 --> L8
+    L2 --> L8
+    L4 -- "(c)" --> T
+    L8 -- "and its (9.1)" --> T
+    L2 --> T
+    T --> C
+    L4 -- "(b), (e)" --> C
+    B65 --> C
+```
 
 ## 11. What is not proved
 
