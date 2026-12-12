@@ -72,6 +72,18 @@ void __cminpack_lapack__(geqrf_)(
   __cminpack_real__ *tau, __cminpack_real__ *work, __CLPK_integer *lwork, __CLPK_integer *info);
 #endif
 
+/* CMINPACK_INTERNAL marks the functions below, shared between the source
+   files of the library but not part of the API: with GCC and Clang on ELF
+   and Mach-O, hidden visibility keeps them out of the shared library's
+   exported symbols. On Windows, a DLL only exports the CMINPACK_EXPORT
+   functions of cminpack.h, so nothing is needed. Static libraries keep them
+   as global symbols. */
+#if defined(__GNUC__) && !defined(_WIN32) && !defined(__CYGWIN__) && !defined(__CUDACC__)
+#define CMINPACK_INTERNAL __attribute__((visibility("hidden")))
+#else
+#define CMINPACK_INTERNAL
+#endif
+
 /* lmcore and hybcore: the iterations shared by lmdif and lmder (in lmder.c),
    and by hybrd and hybrj (in hybrj.c). Internal: not part of the API. The
    callbacks are described in lmder.c and hybrj.c. lmcore also does the
@@ -82,7 +94,7 @@ typedef int (*cminpack_lmcore_fcn)(void *data, int m, int n,
 typedef int (*cminpack_lmcore_jac)(void *data, int m, int n,
   __cminpack_real__ *x, __cminpack_real__ *fvec, __cminpack_real__ *fjac,
   int ldfjac, __cminpack_real__ *wa);
-__cminpack_attr__
+__cminpack_attr__ CMINPACK_INTERNAL
 int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
   void *data, int jac_nfev, int m, int n, __cminpack_real__ *x,
   __cminpack_real__ *fvec, __cminpack_real__ *fjac, int ldfjac,
@@ -92,14 +104,14 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
   __cminpack_real__ *wa1, __cminpack_real__ *wa2, __cminpack_real__ *wa3,
   __cminpack_real__ *wa4, const __cminpack_real__ *lb,
   const __cminpack_real__ *ub, __cminpack_real__ *wab);
-__cminpack_attr__
+__cminpack_attr__ CMINPACK_INTERNAL
 int __cminpack_func__(lmbc_check)(int n, const __cminpack_real__ *x,
   const __cminpack_real__ *lb, const __cminpack_real__ *ub);
-__cminpack_attr__
+__cminpack_attr__ CMINPACK_INTERNAL
 int __cminpack_func__(lmbc_frozen)(int j, const __cminpack_real__ *x,
   const __cminpack_real__ *lb, const __cminpack_real__ *ub,
   const __cminpack_real__ *g);
-__cminpack_attr__
+__cminpack_attr__ CMINPACK_INTERNAL
 __cminpack_real__ __cminpack_func__(lmbc_step)(int n,
   const __cminpack_real__ *x, const __cminpack_real__ *lb,
   const __cminpack_real__ *ub, const __cminpack_real__ *diag,
@@ -118,7 +130,7 @@ typedef int (*cminpack_hybcore_fcn)(void *data, int n,
 typedef int (*cminpack_hybcore_jac)(void *data, int n,
   __cminpack_real__ *x, __cminpack_real__ *fvec, __cminpack_real__ *fjac,
   int ldfjac, __cminpack_real__ *wa1, __cminpack_real__ *wa2);
-__cminpack_attr__
+__cminpack_attr__ CMINPACK_INTERNAL
 int __cminpack_func__(hybcore)(cminpack_hybcore_fcn fcn, cminpack_hybcore_jac jac,
   void *data, int jac_nfev, int n, __cminpack_real__ *x,
   __cminpack_real__ *fvec, __cminpack_real__ *fjac, int ldfjac,
