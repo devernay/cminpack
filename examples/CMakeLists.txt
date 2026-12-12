@@ -298,8 +298,7 @@ if (BUILD_EXAMPLES)
     if (CMAKE_CXX_COMPILER)
       # C++ wrapper test (issue #74): accept lambdas/functors/std::function.
       if (NOT half) # its tolerances assume at least float precision
-        add_executable (${p}tcppwrap tcppwrap.cpp)
-        target_link_libraries (${p}tcppwrap ${lib})
+        add_cminpack_executable (${p}tcppwrap ${lib} tcppwrap.cpp)
         add_test (NAME ${p}tcppwrap
           COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tcppwrap>)
       endif ()
