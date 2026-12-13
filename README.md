@@ -429,6 +429,17 @@ History
     the tests at -O0, as `make check` does: their references accept the exit
     parameter 2 and the covariance this build computes
     [#270](https://github.com/devernay/cminpack/issues/270)
+  - Bounded solvers: when the `xtol` test would stop the solver after
+    rejected trials, although the last trial decreased the sum of squares,
+    they accept that trial point and restart from it with the radii of the
+    first trial at the previous point. With the x87 long double, `lmder_bc`
+    and `lmstr_bc` with `mode` 2 no longer stop at a wrong point on HATFLDB
+    with a huge Jacobian, and `tlmbcc` checks these runs. On 500 random
+    starts of that problem with `mode` 2, the runs that end at a wrong point
+    fall from 26 and 17 to 3 and 3 in double precision, and from 120 to 9
+    and 10 with the x87 long double. The results of `tlmbcc` in single and
+    double precision are unchanged, and so are the results without a finite
+    bound [#269](https://github.com/devernay/cminpack/issues/269)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
