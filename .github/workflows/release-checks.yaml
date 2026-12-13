@@ -59,6 +59,6 @@ jobs:
       # double, so there is no long double library)
       - name: Build and test cminpack
         run: |
-          cmake -DBUILD_SHARED_LIBS=ON -DCMINPACK_PRECISION=all -A ARM64 -S . -B build
+          cmake -DBUILD_SHARED_LIBS=ON -DCMINPACK_PRECISION=all -DCMAKE_COMPILE_WARNING_AS_ERROR=ON -A ARM64 -S . -B build
           cmake --build build --config Release
           ctest --test-dir build --build-config Release --no-tests=error

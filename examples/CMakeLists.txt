@@ -156,6 +156,11 @@ if (BUILD_EXAMPLES)
     add_executable (${name} ${srcs})
     if (lib STREQUAL cminpackh)
       CMINPACK_HALF_WARNINGS (${name})
+    elseif (lib STREQUAL cminpacks AND MSVC)
+      # The tests share their sources with the double ones: their double
+      # constants (C4305) and double expressions (C4244) assigned to float are
+      # rounded once to float, which is what the single precision tests mean.
+      target_compile_options (${name} PRIVATE /wd4305 /wd4244)
     endif ()
     target_link_libraries (${name} ${lib})
   endfunction ()
@@ -286,6 +291,23 @@ if (BUILD_EXAMPLES)
     add_test (NAME ${p}tlowlevel
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tlowlevel>)
 
+    # A shared library must export exactly the API, not the internal
+    # functions of cminpackP.h (issue #301). See checksymbols.cmake. Only
+    # ELF and Mach-O: Cygwin (no WIN32) auto-exports every global of a DLL,
+    # and nm cannot list the exports of a PE DLL.
+    if (BUILD_SHARED_LIBS AND CMAKE_EXECUTABLE_FORMAT MATCHES "^(ELF|MACHO)$"
+        AND CMAKE_NM)
+      set (func_prefix ${p})
+      if (lib STREQUAL cminpackl)
+        set (func_prefix "") # double precision, the names of cminpack
+      endif ()
+      add_test (NAME ${p}checksymbols COMMAND "${CMAKE_COMMAND}"
+        "-DNM=${CMAKE_NM}" "-DLIB=$<TARGET_FILE:${lib}>"
+        "-DINCLUDE_DIR=${CMINPACK_SOURCE_DIR}/include"
+        "-DPREFIX=${func_prefix}" "-DAPPLE=${APPLE}"
+        -P "${CMINPACK_SOURCE_DIR}/examples/checksymbols.cmake")
+    endif ()
+
     add_cminpack_executable (${p}tissue89 ${lib} tissue89.c)
     add_test (NAME ${p}tissue89
       COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tissue89>)
@@ -293,8 +315,7 @@ if (BUILD_EXAMPLES)
     if (CMAKE_CXX_COMPILER)
       # C++ wrapper test (issue #74): accept lambdas/functors/std::function.
       if (NOT half) # its tolerances assume at least float precision
-        add_executable (${p}tcppwrap tcppwrap.cpp)
-        target_link_libraries (${p}tcppwrap ${lib})
+        add_cminpack_executable (${p}tcppwrap ${lib} tcppwrap.cpp)
         add_test (NAME ${p}tcppwrap
           COMMAND ${CMAKE_CROSSCOMPILING_EMULATOR} $<TARGET_FILE:${p}tcppwrap>)
       endif ()
