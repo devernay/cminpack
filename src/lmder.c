@@ -57,6 +57,10 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
     /* deltal is binding when it is the smaller one and par > 0 */
     real deltal = 0.;
     int binding = 0, pscaled = 0;
+    /* with bounds, the radii of the first trial at the current point, and */
+    /* whether the trial step is accepted by a restart (see below) */
+    real delta0 = 0., deltal0 = 0.;
+    int first, restart = 0;
 
 /*     ********** */
 
@@ -491,6 +495,7 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
 
 /*        beginning of the inner loop. */
 
+        first = 1;
         do {
 
 /*           determine the levenberg-marquardt parameter (with bounds, */
@@ -535,6 +540,11 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
                 if (bounded) {
                     deltal = min(deltal,pnorm);
                 }
+            }
+            if (first) {
+                delta0 = delta;
+                deltal0 = deltal;
+                first = 0;
             }
 
 /*           with bounds, take a step that stays in the box (lmbc_step). */
@@ -647,9 +657,24 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
                 deltal = delta;
             }
 
+/*           with bounds, a restart instead of the xtol stop: if the radius */
+/*           has fallen to the xtol threshold through rejected trials, but */
+/*           this one decreased the sum of squares (and the ftol test does */
+/*           not stop the solver), the trial point is accepted, and the */
+/*           radii are those of the first trial at the previous point */
+/*           (docs/box-constraints.md, 5.6). */
+
+            restart = bounded && ratio < p0001 && actred > 0. &&
+                prered > 0. && delta <= xtol * xnorm &&
+                !(fabs(actred) <= ftol && prered <= ftol);
+            if (restart) {
+                delta = delta0;
+                deltal = deltal0;
+            }
+
 /*           test for successful iteration. */
 
-            if (ratio >= p0001) {
+            if (ratio >= p0001 || restart) {
 
 /*           successful iteration. update x, fvec, and their norms. */
 
@@ -712,7 +737,7 @@ int __cminpack_func__(lmcore)(cminpack_lmcore_fcn fcn, cminpack_lmcore_jac jac,
 
 /*           end of the inner loop. repeat if iteration unsuccessful. */
 
-        } while (ratio < p0001);
+        } while (ratio < p0001 && !restart);
 
 /*        end of the outer loop. */
 
