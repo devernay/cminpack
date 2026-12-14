@@ -85,7 +85,7 @@
     when the <i>xtol</i> test would stop the solver after rejected steps,
     although the last one decreased the sum of squares, that step is accepted
     and the radii restart from those of the first step tried at the previous
-    point.
+    point, unless the <i>ftol</i> test stops the solver.
     <b>lmdif_bc</b>
     takes each forward-difference step towards the inside of the box, and spends
     no function evaluation on a fixed variable.</p>

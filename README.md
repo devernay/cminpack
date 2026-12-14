@@ -438,9 +438,11 @@ History
     doubles, and `tlmbcc` checks these runs in every precision. On 500 random
     starts of that problem with `mode` 2, the runs that end at a wrong point
     fall from 26 and 17 to 3 and 3 in double precision, and from 120 to 9
-    and 10 with the x87 long double. The results of `tlmbcc` in single and
-    double precision are unchanged, and so are the results without a finite
-    bound [#269](https://github.com/devernay/cminpack/issues/269)
+    and 10 with the x87 long double. The existing checks of `tlmbcc` pass
+    unchanged in single and double precision, with a few call counts
+    changed on x86_64, and a new one checks a start of HATFLDB that the
+    restart rescues in double precision; without a finite bound, the
+    results are unchanged [#269](https://github.com/devernay/cminpack/issues/269)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
