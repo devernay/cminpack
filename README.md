@@ -434,7 +434,8 @@ History
     they accept that trial point and restart from it with the radii of the
     first trial at the previous point. With the x87 long double, `lmder_bc`
     and `lmstr_bc` with `mode` 2 no longer stop at a wrong point on HATFLDB
-    with a huge Jacobian, and `tlmbcc` checks these runs. On 500 random
+    with a huge Jacobian, nor do they with the quad and double-double long
+    doubles, and `tlmbcc` checks these runs in every precision. On 500 random
     starts of that problem with `mode` 2, the runs that end at a wrong point
     fall from 26 and 17 to 3 and 3 in double precision, and from 120 to 9
     and 10 with the x87 long double. The results of `tlmbcc` in single and

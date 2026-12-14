@@ -1908,20 +1908,6 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
             continue;
         }
         for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
-#if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
-            /* HATFLDB_HUGE with mode = 2 used to stop at a wrong point
-               with the x87 long double (info 2, issue #269): x4 moves off
-               its bound 0 by 0.65 eps (7e-20), where, with D = I, the LM
-               step moves x4 to about 1.7e-10 whatever the radius, and rho
-               tends to 8.1e-5, below the 1e-4 threshold, so that the
-               radius shrank to the xtol threshold. The last trial still
-               decreases f, and the solver now restarts from it instead of
-               stopping (docs/box-constraints.md, 5.6). The quad and
-               double-double long doubles, which failed there too, were not
-               analysed: only the guarantees are checked with a long double
-               wider than x87's. */
-            check_all = !(k == 1 && use_mode2);
-#endif
             run(use_mode2 ? "x >= 0, x2 <= .8, mode 2" : "x >= 0, x2 <= 0.8",
                 pb, solver, x0, lb, ub, xsol, soltol);
             check_all = 1;
