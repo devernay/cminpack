@@ -51,7 +51,9 @@ int __cminpack_func__(lmbc_frozen)(int j, const real *x, const real *lb, const r
 }
 
 /* the largest n for which reals hold the column numbers 1..n exactly
-   (lmbc_step keeps the order of the factorization in a real array) */
+   (lmbc_step keeps the order of the factorization in a real array). It
+   only bites in half precision with n > 2048: lmbc_step then zeroes the
+   outward components instead of recomputing the step. */
 #if defined(__cminpack_half__)
 #define LMBC_ORDMAX 2048
 #elif defined(__cminpack_float__)
@@ -300,8 +302,11 @@ static void lmbc_move(int n, real *r, int ldr, int *ipvt, real *qtf,
    is the step, xs = x + s, the scaled predicted reduction and directional
    derivative are in prered and dirder, and *shortened is 1 if the step is
    not p (variables fixed, alpha < 1, zeroed components, a repair, or the
-   Cauchy step), 0 otherwise. Returns |D s|. fjac, ipvt and qtf are
-   restored on output, up to rounding. wab: g on input, then work space,
+   Cauchy step), 0 otherwise. Returns |D s|. On output, fjac, ipvt and
+   qtf hold a QR factorization of the same matrix, in the same column
+   order: R and qtf are restored up to rounding and the signs of their
+   rows (lmbc_givens gives each new diagonal element the sign of the
+   larger of its two inputs), so R'R is unchanged. wab: g on input, then work space,
    the Cauchy point and step (length 3*n); wa and wa4: work arrays of
    length n. */
 __cminpack_attr__
@@ -404,8 +409,7 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
 
     for (j = 0; j < n; ++j) {
         if (s[j] != 0. && (__cminpack_func__(lmbc_frozen)(j, x, lb, ub, g) ||
-            (lb != NULL && x[j] == lb[j] && s[j] < 0.) ||
-            (ub != NULL && x[j] == ub[j] && s[j] > 0.))) {
+            lmbc_outward(j, x, lb, ub, s))) {
             s[j] = 0.;
             *shortened = 1;
         }
