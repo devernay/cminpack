@@ -2299,18 +2299,22 @@ int main(void)
 
         /* 18. DECONVB: C >= 0 (the SIF default bound), 0 <= SG <= 3,
            from the SIF start: C = 0 and SG_6 = 3, 41 variables on a bound.
-           A zero residual, not unique, and minimizers on faces: where the
-           solvers stop depends on the rounding errors along the path, so
-           on the build. From 44 starts a rounding error apart, in double
-           precision with and without multiply-add contraction, lmder1_bc
-           reaches |f| <= 1.2e-7 in 5 to 12 runs, lmstr1_bc in 15 to 17
-           and lmdif1_bc in 2; the other runs stop where the progress is
-           slow, at up to |f| = 6e-5: on ftol for lmder1_bc and lmstr1_bc,
-           mostly on xtol or maxfev (info 5) for lmdif1_bc (issue #262,
-           docs/box-constraints.md, section 7). Mode 2 stops at a face
-           minimizer (|f| = 0.058). So only stationarity is checked; |f|
-           is printed. At the start C = 0, where the columns of SG in J
-           are zero, so J is also checked at a point with C > 0. */
+           A zero residual, not unique, and minimizers on faces. The LM
+           step often moves a variable on its bound outward: the solvers
+           used to zero that component, the safeguard then took a tiny
+           Cauchy step, and the ftol test stopped them at up to
+           |f| = 6e-5 from most starts, or at a face minimizer with
+           |f| = 0.058 with mode 2 (issue #262). With the LM step
+           recomputed on the other variables (docs/box-constraints.md,
+           section 5.3), the three solvers reach |f| = 4e-10 to 6e-9 in
+           double precision and with the x87 long double, in both modes,
+           so |f| <= 1.2e-7 (about 1e-8 (1 + |f(x0)|), the success
+           threshold of the comparisons) is checked there, with
+           stationarity. In single precision, lmdif1_bc stops at
+           |f| = 1e-5 (its differences are noise below that), so only
+           stationarity is checked. At the start C = 0, where the columns
+           of SG in J are zero, so J is also checked at a point with
+           C > 0. */
         for (i = 0; i < DCV_N; ++i) {
             x0[i] = i < DCV_TR ? (real)0 : dcv_ssg[i - DCV_TR];
             xsol[i] = i < DCV_TR ? (real)(1 + (real)i / DCV_TR) : x0[i];
@@ -2323,6 +2327,10 @@ int main(void)
         }
         check_all = 0;
         stat_gate = SQRT(SQRT(EPS));
+#if !defined(__cminpack_float__) && \
+    !(defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64)
+        fnorm_gate = (real)1.2e-7;
+#endif
 #if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
         /* With a long double wider than x87's (quad, LDBL_MANT_DIG 113,
            or double-double, 106), the slow progress of issue #262 lasts
@@ -2331,7 +2339,9 @@ int main(void)
            calls. lmstr1_bc then ends stationary (info 5, stationarity
            2.4e-11), so the runs are skipped for time only: they took
            most of the 36 s of ldtlmbcc on aarch64 and of its 13 min on
-           an emulated ppc64le. Mode 2 is fast and still checked. */
+           an emulated ppc64le. Mode 2 is fast and still checked. These
+           times were measured before the LM step was recomputed on the
+           variables that it does not move out of the box. */
         printf("%-22s %-24s %s skipped: too slow in this precision\n",
                DECONVB.name, "SIF box and start", solver_name[solver]);
 #else
@@ -2340,7 +2350,7 @@ int main(void)
         use_mode2 = 1;
         run("SIF box, mode 2", &DECONVB, solver, x0, lb, ub, NULL, 0);
         use_mode2 = 0;
-        stat_gate = 0;
+        stat_gate = fnorm_gate = 0;
         check_all = 1;
 
         /* 19. LINVERSE, N = 10: A_i >= 1e-8, from -1 projected, so every
@@ -2484,9 +2494,19 @@ int main(void)
                LINVERSE. The stationarity gates of FJS_EXTROS_A and
                FJS_POWSING_B have no worst-case guarantee (an ftol stop
                allows about 6e-3 and 1e-3 here); their margins, of
-               at least 10 in every build tried, are empirical. */
+               at least 10 in every build tried, are empirical, except
+               for FJS_EXTROS_A in single precision, gated at 2e-3: there
+               lmder1_bc and lmstr1_bc stop at 1.3e-3, one step before
+               xbar. Their last trial point is xbar itself, but its
+               relative decrease of |f|^2, 6.8e-9, is below eps, so
+               rho = 0 and the ftol test stops at the previous point,
+               1.5e-5 from xbar. */
             if (i == 0) {
+#ifdef __cminpack_float__
+                stat_gate = (real)2e-3;
+#else
                 stat_gate = (real)1e-3;
+#endif
             }
 #ifdef __cminpack_float__
             if (fjs_base == 1) {

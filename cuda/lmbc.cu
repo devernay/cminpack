@@ -3,6 +3,7 @@
 
 #include "dpmpar.cu"
 #include "enorm.cu"
+#include "lmpar.cu"
 #include <lmbc.c>
 
 #endif
