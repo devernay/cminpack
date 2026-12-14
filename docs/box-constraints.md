@@ -1306,29 +1306,25 @@ After the method was adopted, against it (Apple clang on arm64, double unless st
   - **D:** the acceptance threshold $`10^{-5}`$ instead of $`10^{-4}`$ with bounds, which moves the limit of [section 7](#7-current-limitations) below $`\rho_\infty`$ for the x87 long double but not for a quad long double;
   - **R0, R1, R-once:** the restart with the radii kept at their small value and the `xtol` test skipped at the restart (R0), or reset to those before the last update (R1), and the adopted restart at most once per call (R-once).
 
-  A1 to C were measured only on the method before the fixing rule of [5.3](#53-shortening-and-snapping), and on a [`tlmbcc`](../examples/tlmbcc.c) without the check of HATFLDB from $`x = (0.5, 0, 0, 0)`$; none of them did better than the restart. `tlmbcc` failed checks (the x87 long double without its exemption for these runs at the time) and calls, and runs at a wrong point from 500 random starts drawn as in [section 7](#7-current-limitations), but from another draw, with `mode` 2, `lmder_bc` / `lmstr_bc`; calls are evaluations of $`f`$ or $`J`$, and every count is lower-is-better:
+  Each rule was measured on the current method, with the fixing rule of [5.3](#53-shortening-and-snapping), and the rules other than the restart variants without the restart: `tlmbcc` failed checks, including those of HATFLDB with the huge Jacobian and `mode` 2 from $`x = (0.5, 0, 0, 0)`$ (one or two per solver where it fails), and calls, and runs at a wrong point from the 500 random starts of [section 7](#7-current-limitations) with `mode` 2, `lmder_bc` / `lmstr_bc`; calls are evaluations of $`f`$ or $`J`$, and every count is lower-is-better:
 
-  | Rule, before the fixing rule | Failed checks, single / double / x87 | Calls, single / double / x87 | HATFLDB with the huge Jacobian, standard start, x87 | Random starts, double | Random starts, x87 |
-  |---|---|---|---|---|---|
-  | none | 0 / 0 / 4 | 47822 / 69902 / 85223 | `info` 2, wrong point | 26 / 17 | 120 / 120 |
-  | A1 | 0 / 0 / 0 | 47298 / 107056 / 124658 | converges | 21 / 12 | 122 / 122 |
-  | A2 | 2 / 6 / 6 | 48187 / 77801 / 91791 | converges | 27 / 27 | 29 / 29 |
-  | A3 | 14 / 44 / 41 | 78615 / 68917 / 84587 | `info` 2, wrong point | 315 / 316 | 334 / 334 |
-  | B | 0 / 0 / 4 | 48809 / 83586 / 98454 | `info` 2, wrong point | 26 / 17 | 120 / 120 |
-  | C | 12 / 19 / 4 | 47467 / 69268 / 86113 | converges | 128 / 119 | 149 / 149 |
-
-  The threshold and the restart variants were measured again on the current method, with the fixing rule; the failed checks include those of the start $`x = (0.5, 0, 0, 0)`$, one or two per solver where it fails, and the random starts are those of [section 7](#7-current-limitations); same units:
-
-  | Rule, with the fixing rule | Failed checks, single / double / x87 | Calls, single / double / x87 | HATFLDB with the huge Jacobian, standard start, x87 | Random starts, double | Random starts, x87 |
+  | Rule | Failed checks, single / double / x87 | Calls, single / double / x87 | HATFLDB with the huge Jacobian, standard start, x87 | Random starts, double | Random starts, x87 |
   |---|---|---|---|---|---|
   | none | 0 / 2 / 6 | 38000 / 57718 / 60781 | `info` 2, wrong point | 29 / 20 | 128 / 128 |
+  | A1 | 0 / 2 / 2 | 37370 / 58220 / 61488 | converges | 23 / 14 | 135 / 135 |
+  | A2 | 2 / 11 / 11 | 40388 / 68547 / 70288 | converges | 28 / 28 | 30 / 30 |
+  | A3 | 19 / 49 / 46 | 70943 / 59095 / 63071 | `info` 2, wrong point | 294 / 294 | 328 / 328 |
+  | B | 0 / 2 / 6 | 37435 / 57709 / 60738 | `info` 2, wrong point | 29 / 20 | 128 / 128 |
+  | C | 12 / 21 / 6 | 37930 / 57205 / 61526 | converges | 135 / 126 | 141 / 141 |
   | D | 0 / 2 / 2 | 38000 / 57718 / 60903 | converges | 29 / 20 | 27 / 27 |
   | R0 | 0 / 4 / 4 | 38000 / 57725 / 61047 | converges | 29 / 20 | 31 / 52 |
   | R1 | 0 / 4 / 0 | 38000 / 57725 / 61306 | converges | 28 / 19 | 4 / 8 |
   | R-once | 0 / 0 / 2 | 38000 / 57872 / 60968 | converges | 7 / 7 | 28 / 28 |
   | restart (adopted) | 0 / 0 / 0 | 38000 / 57872 / 61086 | converges | 7 / 7 | 7 / 9 |
 
-  D, R0 and R1 leave the start $`x = (0.5, 0, 0, 0)`$ at a wrong point in double precision, and D, R0 and R-once with the x87 long double. R1 does better than the adopted restart on the random starts with the x87 long double and `mode` 2 (4 / 8 against 7 / 9), and worse in double precision (28 / 19 against 7 / 7). With `mode` 1, the runs at a wrong point are 62 / 79 in double precision and 51 / 73 with the x87 long double without a restart; the adopted restart and R-once leave 32 / 50 and 24 / 47, R0 38 / 59 and 28 / 55, and R1 34 / 56 and 25 / 52. R0 and R1 rescue the standard start only because the next step happens to grow the radius above the `xtol` threshold.
+  Before the fixing rule, A1 cost about 53% more calls in double precision and 46% more with the x87 long double; with it, A1 costs about 1% more, and its only failed checks are those of the start $`(0.5, 0, 0, 0)`$, but it leaves more random starts at a wrong point with the x87 long double than no rule at all. A2, A3 and C fail checks elsewhere in `tlmbcc`, and B changes none of these runs with `mode` 2. No rule leaves fewer random starts at a wrong point than the restart in both precisions.
+
+  D, R0 and R1 leave the start $`x = (0.5, 0, 0, 0)`$ at a wrong point in double precision, and D, R0 and R-once with the x87 long double. R1 does better than the adopted restart on the random starts with the x87 long double and `mode` 2 (4 / 8 against 7 / 9), and worse in double precision (28 / 19 against 7 / 7). With `mode` 1, the runs at a wrong point are 62 / 79 in double precision and 51 / 73 with the x87 long double without a restart; the adopted restart and R-once leave 32 / 50 and 24 / 47, R0 38 / 59 and 28 / 55, and R1 34 / 56 and 25 / 52. B leaves 62 / 50 and 51 / 51, rescuing only `lmstr_bc` runs. R0 and R1 rescue the standard start only because the next step happens to grow the radius above the `xtol` threshold.
 
   The restart changes no run of the MGH probe in half, single, double or x87 long double precision, nor with BLAS and LAPACK; nor any run of the problems of `tlmbcc` with the long forms in either mode, on arm64 in single and double precision, except from $`x = (0.5, 0, 0, 0)`$, and with the x87 long double except the standard start of HATFLDB with the huge Jacobian and `mode` 2. On x86_64, one other run of `tlmbcc` restarts in double precision (Mathiesen, `lmstr1_bc`, 57 calls instead of 50, the same $`\|f\|`$). On the hard set and the whole second hard set, including the problems that `tlmbcc` does not include, it changes no solved count in half, single, double or x87 long double precision, nor with BLAS and LAPACK, where only Kojima-Shindo from $`(1, 0, 0, 1)`$ with `lmder_bc` and `lmdif_bc` takes more calls (`lmder_bc` 91 instead of 82 with `mode` 1 and 100 instead of 82 with `mode` 2, `lmdif_bc` 108 instead of 88 in both modes), and is still solved.
 
