@@ -96,8 +96,14 @@ scaled-gradient step, found by backtracking) has those components put back
 on their bound, and the step is replaced by the Cauchy step when it
 decreases the model much less; a successful shortened step does not shrink
 the trust-region radius, while the Levenberg-Marquardt step uses a radius of
-its own, which follows the steps that fit in the box; and with mode = 1,
-the radii grow with the scaling.
+its own, which follows the steps that fit in the box; with mode = 1,
+the radii grow with the scaling; and when the
+.I xtol
+test would stop the solver after rejected steps, although the last one
+decreased the sum of squares, that step is accepted and the radii restart
+from those of the first step tried at the previous point, unless the
+.I ftol
+test stops the solver.
 .B lmdif_bc
 takes each forward-difference step towards the inside of the box, and spends
 no function evaluation on a fixed variable.
@@ -179,9 +185,9 @@ With mode = 2, the tests are those of the unbounded functions.
 .IP \(bu 2
 Known limitation: when a variable is left very close to a bound, but not on
 it, where the Jacobian is huge (sqrt(x[j]) near lb[j] = 0, for example),
-the linear model can be far off there, and the solver can stop with
+the linear model can be far off there, and the solver can still stop with
 .I info
-= 2 at a point that is not stationary.
+= 2 or 3 at a point that is not stationary, mostly with mode = 1.
 .IP \(bu 2
 If no bound is finite, the results are exactly those of the unbounded
 function.
