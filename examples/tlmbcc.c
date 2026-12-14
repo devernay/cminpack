@@ -2309,10 +2309,10 @@ int main(void)
            section 5.3), the three solvers reach |f| = 4e-10 to 6e-9 in
            double precision and with the x87 long double, in both modes,
            so |f| <= 1.2e-7 (about 1e-8 (1 + |f(x0)|), the success
-           threshold of the comparisons) is checked there, with
-           stationarity. In single precision, lmdif1_bc stops at
-           |f| = 1e-5 (its differences are noise below that), so only
-           stationarity is checked. At the start C = 0, where the columns
+           threshold of the comparisons) is checked there and with the
+           wider long doubles, with stationarity. In single precision,
+           lmdif1_bc stops at |f| = 1e-5 (its differences are noise below
+           that), so only stationarity is checked. At the start C = 0, where the columns
            of SG in J are zero, so J is also checked at a point with
            C > 0. */
         for (i = 0; i < DCV_N; ++i) {
@@ -2327,26 +2327,10 @@ int main(void)
         }
         check_all = 0;
         stat_gate = SQRT(SQRT(EPS));
-#if !defined(__cminpack_float__) && \
-    !(defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64)
+#ifndef __cminpack_float__
         fnorm_gate = (real)1.2e-7;
 #endif
-#if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
-        /* With a long double wider than x87's (quad, LDBL_MANT_DIG 113,
-           or double-double, 106), the slow progress of issue #262 lasts
-           until maxfev or nearly: lmder1_bc takes about 10000 calls,
-           lmdif1_bc and lmstr1_bc reach maxfev, lmstr1_bc after 270000
-           calls. lmstr1_bc then ends stationary (info 5, stationarity
-           2.4e-11), so the runs are skipped for time only: they took
-           most of the 36 s of ldtlmbcc on aarch64 and of its 13 min on
-           an emulated ppc64le. Mode 2 is fast and still checked. These
-           times were measured before the LM step was recomputed on the
-           variables that it does not move out of the box. */
-        printf("%-22s %-24s %s skipped: too slow in this precision\n",
-               DECONVB.name, "SIF box and start", solver_name[solver]);
-#else
         run("SIF box and start", &DECONVB, solver, x0, lb, ub, NULL, 0);
-#endif
         use_mode2 = 1;
         run("SIF box, mode 2", &DECONVB, solver, x0, lb, ub, NULL, 0);
         use_mode2 = 0;
@@ -2494,20 +2478,19 @@ int main(void)
                LINVERSE. The stationarity gates of FJS_EXTROS_A and
                FJS_POWSING_B have no worst-case guarantee (an ftol stop
                allows about 6e-3 and 1e-3 here); their margins, of
-               at least 10 in every build tried, are empirical, except
-               for FJS_EXTROS_A in single precision, gated at 2e-3: there
-               lmder1_bc and lmstr1_bc stop at 1.3e-3, one step before
-               xbar. Their last trial point is xbar itself, but its
-               relative decrease of |f|^2, 6.8e-9, is below eps, so
-               rho = 0 and the ftol test stops at the previous point,
-               1.5e-5 from xbar. */
+               at least 10 in every build tried, are empirical. In single
+               precision, FJS_EXTROS_A keeps the default stationarity gate,
+               eps^(1/4), and is gated on its error to xbar (1e-3, margin
+               above 100): lmder1_bc and lmstr1_bc stop with stationarity
+               1.3e-3, one step before xbar. Their last trial point is
+               xbar itself, but its relative decrease of |f|^2, 6.8e-9, is
+               below eps, so rho = 0 and the ftol test stops at the
+               previous point, 1.5e-5 from xbar. */
+#ifndef __cminpack_float__
             if (i == 0) {
-#ifdef __cminpack_float__
-                stat_gate = (real)2e-3;
-#else
                 stat_gate = (real)1e-3;
-#endif
             }
+#endif
 #ifdef __cminpack_float__
             if (fjs_base == 1) {
                 check_jac = 0;
