@@ -191,8 +191,16 @@ function.
 .BR covar " and " covar1
 work on the returned
 .IR fjac " and " ipvt ,
-but they report a zero variance for a variable frozen on a bound (or fixed),
-which is not an uncertainty estimate.
+but they report a zero variance for a variable frozen on a bound (or with
+equal bounds), which is not an uncertainty estimate.
+With bounds, rows of the R factor in
+.IR fjac ,
+and the matching entries of
+.IR qtf ,
+can have the opposite sign of those of the unbounded function for the same
+Jacobian; R'R, which
+.B covar
+uses, is the same.
 .IP \(bu 2
 The method, its convergence properties, the tests and a comparison with
 other solvers are described in
