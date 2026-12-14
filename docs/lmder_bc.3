@@ -89,7 +89,9 @@ at the end.
 .PP
 The iteration is MINPACK's Levenberg-Marquardt iteration, changed only when
 some bound is finite: the variables on a bound that the gradient pushes
-outward are frozen; the step is shortened to stay in the box and snapped onto
+outward are frozen; when the Levenberg-Marquardt step moves a variable on a
+bound outward, that variable is fixed there and the step of the others is
+recomputed; the step is shortened to stay in the box and snapped onto
 the bounds; the predicted reduction is computed for the step actually taken;
 a step that drops a bound active at the Cauchy point (a projected
 scaled-gradient step, found by backtracking) has those components put back

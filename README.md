@@ -429,6 +429,10 @@ History
     the tests at -O0, as `make check` does: their references accept the exit
     parameter 2 and the covariance this build computes
     [#270](https://github.com/devernay/cminpack/issues/270)
+  - The bounded solvers' behaviour improves on degenerate faces: a variable
+    on a bound that the Levenberg-Marquardt step moves outward is fixed there
+    and the step of the others recomputed, instead of zeroing that component
+    [#262](https://github.com/devernay/cminpack/issues/262)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
