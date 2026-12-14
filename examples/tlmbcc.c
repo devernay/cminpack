@@ -1959,6 +1959,23 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
             check_all = 1;
         }
         use_mode2 = 0;
+
+        /* HATFLDB_HUGE with mode = 2 from x = (0.5, 0, 0, 0): in double
+           precision and with the x87 long double, every trial was rejected
+           down to the xtol threshold next to the face x4 = 0, and lmder_bc
+           and lmstr_bc stopped with info 2 at a wrong point (|f| 0.71);
+           the restart of docs/box-constraints.md, 5.6, accepts the last
+           trial, which decreased f, and they converge (in double, at -O0
+           and -O3, with and without FMA contraction). In single precision,
+           they converge without a restart. */
+        if (k == 1) {
+            xs[0] = (real).5;
+            xs[1] = xs[2] = xs[3] = 0;
+            use_mode2 = 1;
+            run("x = (.5, 0, 0, 0), mode 2", pb, solver, xs, lb, ub, xsol,
+                soltol);
+            use_mode2 = 0;
+        }
         check_jac = 1;
     }
 }
