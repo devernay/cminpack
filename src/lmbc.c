@@ -319,9 +319,9 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
 /*     s[j] = 0, so the fixed set only grows (at most n rounds). the */
 /*     original order of the factorization is kept in wab + n, as */
 /*     reals, which hold the integers 1..n exactly if n <= 2/epsmch */
-/*     (2^p for a p-bit significand; 2048 in half precision). for a */
-/*     larger n, the step is not recomputed, and the outward */
-/*     components are zeroed below. */
+/*     (2^p, p = significand bits including the implicit one; 2048 */
+/*     in half precision). for a larger n, the step is not */
+/*     recomputed, and the outward components are zeroed below. */
 
     for (round = 0; round < n && (double)n <= 2. / (double)epsmch; ++round) {
         nout = 0;
