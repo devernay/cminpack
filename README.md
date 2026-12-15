@@ -255,27 +255,27 @@ applied only when those options are on.
 History
 ------
 
-* version 1.4.0 (12/12/2026):
-  - Bound constraints: the new solvers `lmder_bc`, `lmdif_bc` and `lmstr_bc`,
-    and their short forms `lmder1_bc`, `lmdif1_bc` and `lmstr1_bc`, minimize
-    the sum of squares subject to `lb <= x <= ub`, in every precision and in
-    the C++ wrapper; without finite bounds they give the same results as
-    `lmder`, `lmdif` and `lmstr`. See the man page
-    [lmder_bc(3)](docs/lmder_bc.html), the
-    [design and test study](docs/box-constraints.md) and the
+* version 1.4.0 (15/12/2026): bound constraints for the Levenberg-Marquardt solvers.
+  - **Bound constraints:** the new `lmder_bc`, `lmdif_bc` and `lmstr_bc`, and
+    their short forms `lmder1_bc`, `lmdif1_bc` and `lmstr1_bc`, minimize the
+    sum of squares subject to `lb <= x <= ub`, in every precision and in the
+    C++ wrapper. With no finite bound, they give the same results as `lmder`,
+    `lmdif` and `lmstr`. See the man page [lmder_bc(3)](docs/lmder_bc.html),
+    the [design and test study](docs/box-constraints.md) and the
     [convergence proof](docs/box-constraints-proof.md)
     [#204](https://github.com/devernay/cminpack/issues/204)
-    [#262](https://github.com/devernay/cminpack/issues/262)
-    [#269](https://github.com/devernay/cminpack/issues/269)
-  - **Incompatible change:** the half precision functions (`cminpackh`) have
-    C++ linkage; programs linked with an earlier `libcminpackh.a` must be
-    recompiled [#265](https://github.com/devernay/cminpack/issues/265)
-  - The C solvers stop with `info` = 0 on a non-finite function value at the
-    start or a non-finite Jacobian [#215](https://github.com/devernay/cminpack/issues/215)
-  - CMake builds, tests and installs every variant (`s`, `d`, `ld`, `l`, `h`)
-    and a CMake package with a version file and components
+  - **Incompatible change, half precision only:** the `cminpackh` functions
+    now have C++ linkage; recompile programs built against an earlier
+    `libcminpackh` [#265](https://github.com/devernay/cminpack/issues/265)
+  - **Non-finite values:** the C solvers return `info` = 0, instead of
+    iterating on NaN, when the function at the starting point or a Jacobian
+    is not finite [#215](https://github.com/devernay/cminpack/issues/215)
+  - **CMake:** one build compiles, tests and installs every precision (float,
+    double, long double, half, and double with BLAS and LAPACK); the
+    installed package has a version file and one component per precision,
+    e.g. `find_package(CMinpack 1.4 CONFIG REQUIRED COMPONENTS d)`
     [#234](https://github.com/devernay/cminpack/issues/234) [#268](https://github.com/devernay/cminpack/issues/268)
-  - Other fixes and test and CI changes: [full changelog](https://github.com/devernay/cminpack/compare/v1.3.16...v1.4.0)
+  - Other fixes, tests and CI changes: [full changelog](https://github.com/devernay/cminpack/compare/v1.3.16...v1.4.0)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):
