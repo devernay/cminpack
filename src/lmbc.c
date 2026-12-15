@@ -50,18 +50,6 @@ int __cminpack_func__(lmbc_frozen)(int j, const real *x, const real *lb, const r
     return 0;
 }
 
-/* the largest n for which reals hold the column numbers 1..n exactly
-   (lmbc_step keeps the order of the factorization in a real array). It
-   only bites in half precision with n > 2048: lmbc_step then zeroes the
-   outward components instead of recomputing the step. */
-#if defined(__cminpack_half__)
-#define LMBC_ORDMAX 2048
-#elif defined(__cminpack_float__)
-#define LMBC_ORDMAX 16777216
-#else
-#define LMBC_ORDMAX 2147483647
-#endif
-
 /* 1 if x[j] is on a bound */
 __cminpack_attr__
 static int lmbc_onbound(int j, const real *x, const real *lb, const real *ub)
@@ -330,11 +318,12 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
 /*     variable outward. a variable fixed in a previous round has */
 /*     s[j] = 0, so the fixed set only grows (at most n rounds). the */
 /*     original order of the factorization is kept in wab + n, as */
-/*     reals: if they cannot hold the column numbers 1..n exactly (n */
-/*     > 2048 in half precision), the step is not recomputed, and the */
-/*     outward components are zeroed below. */
+/*     reals, which hold the integers 1..n exactly if n <= 2/epsmch */
+/*     (2^p, p = significand bits including the implicit one; 2048 */
+/*     in half precision). for a larger n, the step is not */
+/*     recomputed, and the outward components are zeroed below. */
 
-    for (round = 0; round < n && n <= LMBC_ORDMAX; ++round) {
+    for (round = 0; round < n && (double)n <= 2. / (double)epsmch; ++round) {
         nout = 0;
         for (j = 0; j < n; ++j) {
             if (lmbc_outward(j, x, lb, ub, s) &&
