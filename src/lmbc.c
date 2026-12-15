@@ -50,6 +50,34 @@ int __cminpack_func__(lmbc_frozen)(int j, const real *x, const real *lb, const r
     return 0;
 }
 
+/* the largest n for which reals hold the column numbers 1..n exactly
+   (lmbc_step keeps the order of the factorization in a real array). It
+   only bites in half precision with n > 2048: lmbc_step then zeroes the
+   outward components instead of recomputing the step. */
+#if defined(__cminpack_half__)
+#define LMBC_ORDMAX 2048
+#elif defined(__cminpack_float__)
+#define LMBC_ORDMAX 16777216
+#else
+#define LMBC_ORDMAX 2147483647
+#endif
+
+/* 1 if x[j] is on a bound */
+__cminpack_attr__
+static int lmbc_onbound(int j, const real *x, const real *lb, const real *ub)
+{
+    return (lb != NULL && x[j] == lb[j]) || (ub != NULL && x[j] == ub[j]);
+}
+
+/* 1 if s[j] moves x[j], on a bound, out of the box */
+__cminpack_attr__
+static int lmbc_outward(int j, const real *x, const real *lb, const real *ub,
+	const real *s)
+{
+    return (lb != NULL && x[j] == lb[j] && s[j] < 0.) ||
+        (ub != NULL && x[j] == ub[j] && s[j] > 0.);
+}
+
 /* model decrease m(0) - m(v) = -g'v - |Jv|^2/2 for a step v with v[j] = 0
    on the frozen variables, scaled by 1/fnorm^2. |Jv| = |R P'v| with the QR
    factorization J P = Q R of the frozen Jacobian (R is in the upper triangle
@@ -155,39 +183,233 @@ static real lmbc_cauchy(int n, const real *x, const real *lb, const real *ub,
     return 0.;
 }
 
-/* the bounded step. On input, s is the Levenberg-Marquardt step p and x + p
-   is in xs. The step is shortened to stay in the box: components that would
-   move a variable on a bound outward are zeroed, the rest is scaled by the
-   largest alpha <= 1 that keeps x + alpha p in the box, and points within
-   machine precision of a bound are snapped onto it. If that step leaves a
-   bound active at the Cauchy point, it is repaired: those components are
-   put on their bound, as at the Cauchy point, and the rest is kept. The
-   step is then kept if its model decrease is positive and at least 0.1
-   times that of the Cauchy step; otherwise the Cauchy step is taken
-   (without a Cauchy point, there is no repair, and the step is kept if it
-   decreases the model). On output, s is the step, xs = x + s, the scaled
-   predicted reduction and directional derivative are in prered and dirder,
-   and *shortened is 1 if the step is not p (alpha < 1, zeroed components,
-   a repair, or the Cauchy step), 0 otherwise. Returns |D s|. wab: g on
-   input, then the Cauchy point and step (length 3*n); wa: work array of
+/* a Givens rotation (c, s) with c a + s b = r and -s a + c b = 0, as in
+   qrsolv */
+__cminpack_attr__
+static void lmbc_givens(real a, real b, real *c, real *s)
+{
+    real t;
+
+    if (b == 0.) {
+        *c = 1.;
+        *s = 0.;
+    } else if (fabs(b) > fabs(a)) {
+        t = a / b;
+        *s = (real).5 / sqrt((real).25 + (real).25 * (t * t));
+        *c = *s * t;
+    } else {
+        t = b / a;
+        *c = (real).5 / sqrt((real).25 + (real).25 * (t * t));
+        *s = *c * t;
+    }
+}
+
+/* rotate rows i and i + 1 of the columns k..n-1 of r, and of qtf */
+__cminpack_attr__
+static void lmbc_rotrows(int n, real *r, int ldr, real *qtf, int i, int k,
+	real c, real s)
+{
+    int l;
+    real t;
+
+    for (l = k; l < n; ++l) {
+        t = c * r[i + l * ldr] + s * r[i + 1 + l * ldr];
+        r[i + 1 + l * ldr] = -s * r[i + l * ldr] + c * r[i + 1 + l * ldr];
+        r[i + l * ldr] = t;
+    }
+    t = c * qtf[i] + s * qtf[i + 1];
+    qtf[i + 1] = -s * qtf[i] + c * qtf[i + 1];
+    qtf[i] = t;
+}
+
+/* move column a of the factorization J P = Q R to position b, with Givens
+   rotations that keep R upper triangular and qtf = Q'f: R, qtf and ipvt
+   become those of another factorization of the same J, with the order of
+   the other columns kept. Uses the strict lower triangle of r, which is
+   free at this point (qrsolv uses it as work space). wa: work array of
+   length n. */
+__cminpack_attr__
+static void lmbc_move(int n, real *r, int ldr, int *ipvt, real *qtf,
+	int a, int b, real *wa)
+{
+    int i, k, ia = ipvt[a];
+    real c, s;
+
+    for (i = 0; i < n; ++i) {
+        wa[i] = r[i + a * ldr];
+    }
+    if (a < b) {
+        /* shift the columns a+1..b left: each gets one element below the
+           diagonal, removed by a rotation of rows k and k + 1 */
+        for (k = a; k < b; ++k) {
+            for (i = 0; i <= k + 1; ++i) {
+                r[i + k * ldr] = r[i + (k + 1) * ldr];
+            }
+            ipvt[k] = ipvt[k + 1];
+        }
+        for (i = 0; i < n; ++i) {
+            r[i + b * ldr] = i <= a ? wa[i] : (real)0.;
+        }
+        ipvt[b] = ia;
+        for (k = a; k < b; ++k) {
+            lmbc_givens(r[k + k * ldr], r[k + 1 + k * ldr], &c, &s);
+            r[k + k * ldr] = c * r[k + k * ldr] + s * r[k + 1 + k * ldr];
+            r[k + 1 + k * ldr] = 0.;
+            lmbc_rotrows(n, r, ldr, qtf, k, k + 1, c, s);
+        }
+    } else if (a > b) {
+        /* shift the columns b..a-1 right: column b then has elements
+           below the diagonal down to row a, removed from the bottom */
+        for (k = a; k > b; --k) {
+            for (i = 0; i < k; ++i) {
+                r[i + k * ldr] = r[i + (k - 1) * ldr];
+            }
+            r[k + k * ldr] = 0.;
+            ipvt[k] = ipvt[k - 1];
+        }
+        for (i = 0; i < n; ++i) {
+            r[i + b * ldr] = i <= a ? wa[i] : (real)0.;
+        }
+        ipvt[b] = ia;
+        for (k = a; k > b; --k) {
+            lmbc_givens(r[k - 1 + b * ldr], r[k + b * ldr], &c, &s);
+            r[k - 1 + b * ldr] = c * r[k - 1 + b * ldr] + s * r[k + b * ldr];
+            r[k + b * ldr] = 0.;
+            /* the columns b+1..k-1 are zero in rows k-1 and k */
+            lmbc_rotrows(n, r, ldr, qtf, k - 1, k, c, s);
+        }
+    }
+}
+
+/* the bounded step. On input, s is the Levenberg-Marquardt step p for the
+   radius deltap = min(delta, deltal), computed by lmpar from the
+   factorization in fjac, ipvt and qtf with the parameter par, and x + p
+   is in xs. First, while p moves a variable on a bound (and not frozen)
+   outward, those variables are fixed on their bound and p is replaced by
+   the LM step of the other variables, computed by lmpar for the same
+   radius (and scaled back to LMBC_PMAX deltap, as in lmcore): the
+   factorization is reordered to put the fixed columns last, and restored
+   afterwards. The step is then shortened to stay in the box: components
+   that would still move a variable on a bound outward are zeroed, the
+   rest is scaled by the largest alpha <= 1 that keeps x + alpha p in the
+   box, and points within machine precision of a bound are snapped onto
+   it. If that step leaves a bound active at the Cauchy point, it is
+   repaired: those components are put on their bound, as at the Cauchy
+   point, and the rest is kept. The step is then kept if its model
+   decrease is positive and at least 0.1 times that of the Cauchy step;
+   otherwise the Cauchy step is taken (without a Cauchy point, there is no
+   repair, and the step is kept if it decreases the model). On output, s
+   is the step, xs = x + s, the scaled predicted reduction and directional
+   derivative are in prered and dirder, and *shortened is 1 if the step is
+   not p (variables fixed, alpha < 1, zeroed components, a repair, or the
+   Cauchy step), 0 otherwise. Returns |D s|. On output, fjac, ipvt and
+   qtf hold a QR factorization of the same matrix, in the same column
+   order: R and qtf are restored up to rounding and the signs of their
+   rows (lmbc_givens gives each new diagonal element the sign of the
+   larger of its two inputs), so R'R is unchanged. wab: g on input, then work space,
+   the Cauchy point and step (length 3*n); wa and wa4: work arrays of
    length n. */
 __cminpack_attr__
 real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const real *ub,
-	const real *diag, real delta, const real *fjac, int ldfjac,
-	const int *ipvt, real fnorm, real epsmch, real *s, real *xs,
-	real *prered, real *dirder, int *shortened, real *wab, real *wa)
+	const real *diag, real delta, real deltap, real par, real *fjac,
+	int ldfjac, int *ipvt, real *qtf, real fnorm, real epsmch, real *s,
+	real *xs, real *prered, real *dirder, int *shortened, real *wab,
+	real *wa, real *wa4)
 {
-    int j, jmin = -1;
-    real alpha = 1., a, xj, tol, dec, decc, gv, gc;
+    int i, j, k, jmin = -1, round, nout, nr;
+    real alpha = 1., a, xj, tol, dec, decc, gv, gc, parf, dn;
     const real *g = wab;
     real *xc = wab + n, *sc = wab + 2 * n;
+    real *ord = wab + n, *dc = wab + 2 * n;
     int keep, repaired;
 
     *shortened = 0;
+
+/*     fix the variables on a bound that the step moves outward, and */
+/*     recompute the LM step of the others, until no step moves a */
+/*     variable outward. a variable fixed in a previous round has */
+/*     s[j] = 0, so the fixed set only grows (at most n rounds). the */
+/*     original order of the factorization is kept in wab + n, as */
+/*     reals: if they cannot hold the column numbers 1..n exactly (n */
+/*     > 2048 in half precision), the step is not recomputed, and the */
+/*     outward components are zeroed below. */
+
+    for (round = 0; round < n && n <= LMBC_ORDMAX; ++round) {
+        nout = 0;
+        for (j = 0; j < n; ++j) {
+            if (lmbc_outward(j, x, lb, ub, s) &&
+                !__cminpack_func__(lmbc_frozen)(j, x, lb, ub, g)) {
+                ++nout;
+            }
+        }
+        if (nout == 0) {
+            break;
+        }
+        *shortened = 1;
+        for (k = 0; k < n; ++k) {
+            ord[k] = (real)ipvt[k];
+        }
+        nr = n;
+        for (k = n - 1; k >= 0; --k) {
+            j = ipvt[k] - 1;
+            if (lmbc_onbound(j, x, lb, ub) &&
+                !__cminpack_func__(lmbc_frozen)(j, x, lb, ub, g) &&
+                (s[j] == 0. || lmbc_outward(j, x, lb, ub, s))) {
+                lmbc_move(n, fjac, ldfjac, ipvt, qtf, k, nr - 1, wa);
+                --nr;
+            }
+        }
+        /* the LM step of the first nr columns, with lmpar called in the */
+        /* order of the factorization: ipvt is the identity there, and */
+        /* the scaling is in wab + 2n. xs, wa, wa4 and s are its work */
+        /* space, and xs receives the step. */
+        for (k = 0; k < nr; ++k) {
+            dc[k] = diag[ipvt[k] - 1];
+            ipvt[k] = k + 1;
+        }
+        parf = par;
+        if (nr > 0) {
+            __cminpack_func__(lmpar)(nr, fjac, ldfjac, ipvt, dc, qtf, deltap,
+                                     &parf, xs, wa, wa4, s);
+        }
+        for (k = 0, i = 0; i < n; ++i) {
+            int v = (int)ord[i], l, isfixed = 0;
+            for (l = nr; l < n; ++l) {
+                if (ipvt[l] == v) {
+                    isfixed = 1;
+                }
+            }
+            if (!isfixed) {
+                ipvt[k++] = v;
+            }
+        }
+        for (k = 0; k < n; ++k) {
+            s[ipvt[k] - 1] = k < nr ? -xs[k] : (real)0.;
+        }
+        /* restore the order of the factorization */
+        for (i = 0; i < n; ++i) {
+            if (ipvt[i] != (int)ord[i]) {
+                for (k = i + 1; ipvt[k] != (int)ord[i]; ++k) {
+                }
+                lmbc_move(n, fjac, ldfjac, ipvt, qtf, k, i, wa);
+            }
+        }
+        /* the scale-back, as for p in lmcore */
+        for (j = 0; j < n; ++j) {
+            wa[j] = diag[j] * s[j];
+        }
+        dn = __cminpack_func__(enorm)(n, wa);
+        if (dn > (real)LMBC_PMAX * deltap) {
+            dn = (real)LMBC_PMAX * deltap / dn;
+            for (j = 0; j < n; ++j) {
+                s[j] *= dn;
+            }
+        }
+    }
+
     for (j = 0; j < n; ++j) {
         if (s[j] != 0. && (__cminpack_func__(lmbc_frozen)(j, x, lb, ub, g) ||
-            (lb != NULL && x[j] == lb[j] && s[j] < 0.) ||
-            (ub != NULL && x[j] == ub[j] && s[j] > 0.))) {
+            lmbc_outward(j, x, lb, ub, s))) {
             s[j] = 0.;
             *shortened = 1;
         }

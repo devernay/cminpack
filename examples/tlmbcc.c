@@ -1908,20 +1908,6 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
             continue;
         }
         for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
-#ifdef __cminpack_long_double__
-            /* with the x87 long double, HATFLDB_HUGE with mode = 2 moves
-               x4 off its bound 0 by 0.65 eps (7e-20), as in double; with
-               D = I, the column of x4 dwarfs lambda, every LM step moves
-               x4 to about 1.7e-10 whatever the radius, and rho tends to
-               8.1e-5, below the 1e-4 threshold (in double, the limit is
-               5.5e-4, above it): the radius shrinks until the xtol test
-               stops lmder_bc and lmstr_bc at a wrong point (info 2), issue
-               #269. Snapping x4 back onto its bound makes every
-               HATFLDB_HUGE run fail. The quad and double-double long
-               doubles fail there too (not analysed). Only the guarantees
-               are checked in long double. */
-            check_all = !(k == 1 && use_mode2);
-#endif
             run(use_mode2 ? "x >= 0, x2 <= .8, mode 2" : "x >= 0, x2 <= 0.8",
                 pb, solver, x0, lb, ub, xsol, soltol);
             check_all = 1;
@@ -1973,6 +1959,23 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
             check_all = 1;
         }
         use_mode2 = 0;
+
+        /* HATFLDB_HUGE with mode = 2 from x = (0.5, 0, 0, 0): in double
+           precision and with the x87 long double, every trial was rejected
+           down to the xtol threshold next to the face x4 = 0, and lmder_bc
+           and lmstr_bc stopped with info 2 at a wrong point (|f| 0.71);
+           the restart of docs/box-constraints.md, 5.6, accepts the last
+           trial, which decreased f, and they converge (in double, at -O0
+           and -O3, with and without FMA contraction). In single precision,
+           they converge without a restart. */
+        if (k == 1) {
+            xs[0] = (real).5;
+            xs[1] = xs[2] = xs[3] = 0;
+            use_mode2 = 1;
+            run("x = (.5, 0, 0, 0), mode 2", pb, solver, xs, lb, ub, xsol,
+                soltol);
+            use_mode2 = 0;
+        }
         check_jac = 1;
     }
 }
@@ -2299,18 +2302,22 @@ int main(void)
 
         /* 18. DECONVB: C >= 0 (the SIF default bound), 0 <= SG <= 3,
            from the SIF start: C = 0 and SG_6 = 3, 41 variables on a bound.
-           A zero residual, not unique, and minimizers on faces: where the
-           solvers stop depends on the rounding errors along the path, so
-           on the build. From 44 starts a rounding error apart, in double
-           precision with and without multiply-add contraction, lmder1_bc
-           reaches |f| <= 1.2e-7 in 5 to 12 runs, lmstr1_bc in 15 to 17
-           and lmdif1_bc in 2; the other runs stop where the progress is
-           slow, at up to |f| = 6e-5: on ftol for lmder1_bc and lmstr1_bc,
-           mostly on xtol or maxfev (info 5) for lmdif1_bc (issue #262,
-           docs/box-constraints.md, section 7). Mode 2 stops at a face
-           minimizer (|f| = 0.058). So only stationarity is checked; |f|
-           is printed. At the start C = 0, where the columns of SG in J
-           are zero, so J is also checked at a point with C > 0. */
+           A zero residual, not unique, and minimizers on faces. The LM
+           step often moves a variable on its bound outward: the solvers
+           used to zero that component, the safeguard then took a tiny
+           Cauchy step, and the ftol test stopped them at up to
+           |f| = 6e-5 from most starts, or at a face minimizer with
+           |f| = 0.058 with mode 2 (issue #262). With the LM step
+           recomputed on the other variables (docs/box-constraints.md,
+           section 5.3), the three solvers reach |f| = 4e-10 to 6e-9 in
+           double precision and with the x87 long double, in both modes,
+           so |f| <= 1.2e-7 (about 1e-8 (1 + |f(x0)|), the success
+           threshold of the comparisons) is checked there and with the
+           wider long doubles, with stationarity. In single precision,
+           lmdif1_bc stops at |f| = 1e-5 (its differences are noise below
+           that), so only stationarity is checked. At the start C = 0, where the columns
+           of SG in J are zero, so J is also checked at a point with
+           C > 0. */
         for (i = 0; i < DCV_N; ++i) {
             x0[i] = i < DCV_TR ? (real)0 : dcv_ssg[i - DCV_TR];
             xsol[i] = i < DCV_TR ? (real)(1 + (real)i / DCV_TR) : x0[i];
@@ -2323,24 +2330,14 @@ int main(void)
         }
         check_all = 0;
         stat_gate = SQRT(SQRT(EPS));
-#if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
-        /* With a long double wider than x87's (quad, LDBL_MANT_DIG 113,
-           or double-double, 106), the slow progress of issue #262 lasts
-           until maxfev or nearly: lmder1_bc takes about 10000 calls,
-           lmdif1_bc and lmstr1_bc reach maxfev, lmstr1_bc after 270000
-           calls. lmstr1_bc then ends stationary (info 5, stationarity
-           2.4e-11), so the runs are skipped for time only: they took
-           most of the 36 s of ldtlmbcc on aarch64 and of its 13 min on
-           an emulated ppc64le. Mode 2 is fast and still checked. */
-        printf("%-22s %-24s %s skipped: too slow in this precision\n",
-               DECONVB.name, "SIF box and start", solver_name[solver]);
-#else
-        run("SIF box and start", &DECONVB, solver, x0, lb, ub, NULL, 0);
+#ifndef __cminpack_float__
+        fnorm_gate = (real)1.2e-7;
 #endif
+        run("SIF box and start", &DECONVB, solver, x0, lb, ub, NULL, 0);
         use_mode2 = 1;
         run("SIF box, mode 2", &DECONVB, solver, x0, lb, ub, NULL, 0);
         use_mode2 = 0;
-        stat_gate = 0;
+        stat_gate = fnorm_gate = 0;
         check_all = 1;
 
         /* 19. LINVERSE, N = 10: A_i >= 1e-8, from -1 projected, so every
@@ -2484,10 +2481,19 @@ int main(void)
                LINVERSE. The stationarity gates of FJS_EXTROS_A and
                FJS_POWSING_B have no worst-case guarantee (an ftol stop
                allows about 6e-3 and 1e-3 here); their margins, of
-               at least 10 in every build tried, are empirical. */
+               at least 10 in every build tried, are empirical. In single
+               precision, FJS_EXTROS_A keeps the default stationarity gate,
+               eps^(1/4), and is gated on its error to xbar (1e-3, margin
+               above 100): lmder1_bc and lmstr1_bc stop with stationarity
+               1.3e-3, one step before xbar. Their last trial point is
+               xbar itself, but its relative decrease of |f|^2, 6.8e-9, is
+               below eps, so rho = 0 and the ftol test stops at the
+               previous point, 1.5e-5 from xbar. */
+#ifndef __cminpack_float__
             if (i == 0) {
                 stat_gate = (real)1e-3;
             }
+#endif
 #ifdef __cminpack_float__
             if (fjs_base == 1) {
                 check_jac = 0;

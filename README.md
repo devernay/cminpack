@@ -265,6 +265,8 @@ History
     [design and test study](docs/box-constraints.md) and the
     [convergence proof](docs/box-constraints-proof.md)
     [#204](https://github.com/devernay/cminpack/issues/204)
+    [#262](https://github.com/devernay/cminpack/issues/262)
+    [#269](https://github.com/devernay/cminpack/issues/269)
   - **Incompatible change:** the half precision functions (`cminpackh`) have
     C++ linkage; programs linked with an earlier `libcminpackh.a` must be
     recompiled [#265](https://github.com/devernay/cminpack/issues/265)

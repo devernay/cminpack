@@ -73,7 +73,9 @@
     the work array <i>wab</i> at the end.</p>
 <p class="Pp">The iteration is MINPACK's Levenberg-Marquardt iteration, changed
     only when some bound is finite: the variables on a bound that the gradient
-    pushes outward are frozen; the step is shortened to stay in the box and
+    pushes outward are frozen; when the Levenberg-Marquardt step moves a
+    variable on a bound outward, that variable is fixed there and the step of
+    the others is recomputed; the step is shortened to stay in the box and
     snapped onto the bounds; the predicted reduction is computed for the step
     actually taken; a step that drops a bound active at the Cauchy point (a
     projected scaled-gradient step, found by backtracking) has those
@@ -81,7 +83,11 @@
     Cauchy step when it decreases the model much less; a successful shortened
     step does not shrink the trust-region radius, while the
     Levenberg-Marquardt step uses a radius of its own, which follows the steps
-    that fit in the box; and with mode = 1, the radii grow with the scaling.
+    that fit in the box; with mode = 1, the radii grow with the scaling; and
+    when the <i>xtol</i> test would stop the solver after rejected steps,
+    although the last one decreased the sum of squares, that step is accepted
+    and the radii restart from those of the first step tried at the previous
+    point, unless the <i>ftol</i> test stops the solver.
     <b>lmdif_bc</b>
     takes each forward-difference step towards the inside of the box, and spends
     no function evaluation on a fixed variable.</p>
@@ -143,13 +149,18 @@
       the unbounded functions.</li>
   <li>Known limitation: when a variable is left very close to a bound, but not
       on it, where the Jacobian is huge (sqrt(x[j]) near lb[j] = 0, for
-      example), the linear model can be far off there, and the solver can stop
-      with <i>info</i> = 2 at a point that is not stationary.</li>
+      example), the linear model can be far off there, and the solver can
+      still stop with <i>info</i> = 2 or 3 at a point that is not stationary,
+      mostly with mode = 1.</li>
   <li>If no bound is finite, the results are exactly those of the unbounded
       function.</li>
   <li><b>covar</b> and <b>covar1</b> work on the returned <i>fjac</i> and
       <i>ipvt</i>, but they report a zero variance for a variable frozen on a
-      bound (or fixed), which is not an uncertainty estimate.</li>
+      bound (or with equal bounds), which is not an uncertainty estimate.
+      With bounds, rows of the R factor in <i>fjac</i>, and the matching
+      entries of <i>qtf</i>, can have the opposite sign of those of the
+      unbounded function for the same Jacobian; R'R, which <b>covar</b>
+      uses, is the same.</li>
   <li>The method, its convergence properties, the tests and a comparison with
       other solvers are described in <b>docs/box-constraints.md</b>
       (https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md).
