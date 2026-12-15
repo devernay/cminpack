@@ -89,7 +89,9 @@ at the end.
 .PP
 The iteration is MINPACK's Levenberg-Marquardt iteration, changed only when
 some bound is finite: the variables on a bound that the gradient pushes
-outward are frozen; the step is shortened to stay in the box and snapped onto
+outward are frozen; when the Levenberg-Marquardt step moves a variable on a
+bound outward, that variable is fixed there and the step of the others is
+recomputed; the step is shortened to stay in the box and snapped onto
 the bounds; the predicted reduction is computed for the step actually taken;
 a step that drops a bound active at the Cauchy point (a projected
 scaled-gradient step, found by backtracking) has those components put back
@@ -195,8 +197,16 @@ function.
 .BR covar " and " covar1
 work on the returned
 .IR fjac " and " ipvt ,
-but they report a zero variance for a variable frozen on a bound (or fixed),
-which is not an uncertainty estimate.
+but they report a zero variance for a variable frozen on a bound (or with
+equal bounds), which is not an uncertainty estimate.
+With bounds, rows of the R factor in
+.IR fjac ,
+and the matching entries of
+.IR qtf ,
+can have the opposite sign of those of the unbounded function for the same
+Jacobian; R'R, which
+.B covar
+uses, is the same.
 .IP \(bu 2
 The method, its convergence properties, the tests and a comparison with
 other solvers are described in

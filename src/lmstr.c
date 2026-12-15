@@ -557,10 +557,11 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
 /*           with bounds, take a step that stays in the box (lmbc_step). */
 
             if (bounded) {
-                pnorm = __cminpack_func__(lmbc_step)(n, x, lb, ub, diag, delta,
-                                  fjac, ldfjac, ipvt, fnorm, epsmch, wa1, wa2,
+                pnorm = __cminpack_func__(lmbc_step)(n, x, lb, ub, diag,
+                                  delta, min(delta,deltal), par, fjac, ldfjac,
+                                  ipvt, qtf, fnorm, epsmch, wa1, wa2,
                                   &prered_bc, &dirder_bc, &shortened, wab,
-                                  wa3);
+                                  wa3, wa4);
                 if (pscaled) {
                     shortened = 1;
                 }

@@ -437,12 +437,16 @@ History
     with a huge Jacobian, nor do they with the quad and double-double long
     doubles, and `tlmbcc` checks these runs in every precision. On 500 random
     starts of that problem with `mode` 2, the runs that end at a wrong point
-    fall from 26 and 17 to 3 and 3 in double precision, and from 120 to 9
-    and 10 with the x87 long double. The existing checks of `tlmbcc` pass
+    fall from 29 and 20 to 7 and 7 in double precision, and from 128 to 7
+    and 9 with the x87 long double. The existing checks of `tlmbcc` pass
     unchanged in single and double precision, with a few call counts
     changed on x86_64, and a new one checks a start of HATFLDB that the
     restart rescues in double precision; without a finite bound, the
     results are unchanged [#269](https://github.com/devernay/cminpack/issues/269)
+  - The bounded solvers' behaviour improves on degenerate faces: a variable
+    on a bound that the Levenberg-Marquardt step moves outward is fixed there
+    and the step of the others recomputed, instead of zeroing that component
+    [#262](https://github.com/devernay/cminpack/issues/262)
 
 * version 1.3.16 (27/11/2026):
   - Fix the long double solvers on Linux ppc64le (IBM double-double):

@@ -117,11 +117,12 @@ __cminpack_attr__ CMINPACK_INTERNAL
 __cminpack_real__ __cminpack_func__(lmbc_step)(int n,
   const __cminpack_real__ *x, const __cminpack_real__ *lb,
   const __cminpack_real__ *ub, const __cminpack_real__ *diag,
-  __cminpack_real__ delta, const __cminpack_real__ *fjac, int ldfjac,
-  const int *ipvt, __cminpack_real__ fnorm, __cminpack_real__ epsmch,
-  __cminpack_real__ *s, __cminpack_real__ *xs, __cminpack_real__ *prered,
+  __cminpack_real__ delta, __cminpack_real__ deltap, __cminpack_real__ par,
+  __cminpack_real__ *fjac, int ldfjac, int *ipvt, __cminpack_real__ *qtf,
+  __cminpack_real__ fnorm, __cminpack_real__ epsmch, __cminpack_real__ *s,
+  __cminpack_real__ *xs, __cminpack_real__ *prered,
   __cminpack_real__ *dirder, int *shortened, __cminpack_real__ *wab,
-  __cminpack_real__ *wa);
+  __cminpack_real__ *wa, __cminpack_real__ *wa4);
 /* with bounds, the longest step accepted from lmpar, as a multiple of its
    radius: a longer one (only after the 10 iterations of lmpar) is scaled
    back to this length */
