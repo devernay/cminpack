@@ -2,7 +2,7 @@
 
 **TL;DR.** In exact arithmetic, for continuously differentiable residuals with a bounded level set, [`lmder_bc`](../src/lmder.c) and [`lmstr_bc`](../src/lmstr.c) either stop at a stationary point or drive the stationarity measure $`\|P(x_k - g_k) - x_k\|`$ to 0, so every limit point is stationary; the whole sequence converges to an isolated limit point where $`J`$ has no null direction tangent to the box. Identification of the active bounds and [`lmdif_bc`](../src/lmdif.c) are not covered.
 
-**Abstract.** cminpack's bounded Levenberg-Marquardt solvers keep MINPACK's iteration and, when a bound is finite, fix the variables on a bound that the Levenberg-Marquardt step moves outward and recompute the step of the others, shorten each step to stay in the box, repair it so that it keeps the bounds that a backtracking projected-gradient (Cauchy) step makes active, and test it against that Cauchy step. This document proves the global convergence of `lmder_bc` and `lmstr_bc`, as implemented, in `mode` 1 and 2, with the stopping tests off. The hypotheses are that $`f`$ is continuously differentiable on an open set containing the box, that the level set of the starting point is bounded, and exact arithmetic. Two guards of the implementation make these hypotheses enough: a step of [`lmpar`](../src/lmpar.c), first or recomputed, longer than 1.1 times its radius is scaled back, and the Cauchy search ends with a last try at a step length for which its decrease test provably holds. The conclusion is that either the solver stops at a stationary point, or the stationarity measure tends to 0, so that every limit point is stationary. A corollary, from Theorem 6.5 of Burke, Moré and Toraldo, gives convergence of the whole sequence to an isolated limit point at which $`J`$ has no null direction in the tangent cone orthogonal to the gradient. The proof is direct, in the pattern of the unconstrained trust-region proofs of Conn, Gould and Toint. It first shows that the rescaling of the radii with the scaling is a change of scaling, then rests on three facts: a Cauchy decrease bound valid at every iteration, a lower bound on the length of the Levenberg-Marquardt step for small radii, which follows from a bound on the parameter that `lmpar` returns, and the radius rules, which never shrink the radius after a very successful step once the radius is small. It does not cover the identification of the active bounds, the finite-difference solver `lmdif_bc`, rounding errors, rates, or where the stopping tests end the iteration.
+**Abstract.** cminpack's bounded Levenberg-Marquardt solvers keep MINPACK's iteration and, when a bound is finite, fix the variables on a bound that the Levenberg-Marquardt step moves outward and recompute the step of the others, shorten each step to stay in the box, repair it so that it keeps the bounds that a backtracking projected-gradient (Cauchy) step makes active, and test it against that Cauchy step. This document proves the global convergence of `lmder_bc` and `lmstr_bc`, as implemented, in `mode` 1 and 2, with the stopping tests off. The hypotheses are that $`f`$ is continuously differentiable on an open set containing the box, that the level set of the starting point is bounded, and exact arithmetic. Two guards of the implementation make these hypotheses enough: a step of [`lmpar`](../src/lmpar.c), first or recomputed, longer than 1.1 times its radius is scaled back, and the Cauchy search ends with a last try at a step length for which its decrease test provably holds. The conclusion is that either the solver stops at a stationary point, or the stationarity measure tends to 0, so that every limit point is stationary. A corollary, from Theorem 6.5 of Burke, Moré and Toraldo [[BMT90]](#ref-bmt90), gives convergence of the whole sequence to an isolated limit point at which $`J`$ has no null direction in the tangent cone orthogonal to the gradient. The proof is direct, in the pattern of the unconstrained trust-region proofs of Conn, Gould and Toint [[CGT00]](#ref-cgt00). It first shows that the rescaling of the radii with the scaling is a change of scaling, then rests on three facts: a Cauchy decrease bound valid at every iteration, a lower bound on the length of the Levenberg-Marquardt step for small radii, which follows from a bound on the parameter that `lmpar` returns, and the radius rules, which never shrink the radius after a very successful step once the radius is small. It does not cover the identification of the active bounds, the finite-difference solver `lmdif_bc`, rounding errors, rates, or where the stopping tests end the iteration.
 
 ## 1. Introduction
 
@@ -41,7 +41,7 @@ The constants of the method are below (dimensionless parameters, not measurement
 | $`\eta_1`$ | $`10^{-4}`$ | acceptance of a step |
 | $`\eta_2`$ | 3/4 | very successful step |
 | | 1.1 | [`lmpar`](../src/lmpar.c)'s tolerance on $`\Vert Dp\Vert`$, and the scale-back |
-| | 60 | halvings of the Cauchy search |
+| | 60 | trial values before the last try |
 | $`2(1 - \mu_0)`$ | 1.8 | numerator of the last try |
 
 ## 3. The algorithm
@@ -114,7 +114,7 @@ If the search failed, there is no repair: $`s_k = \hat s_k`$ if $`\mathrm{dec}_k
 \end{cases}
 ```
 
-**9. New point.** After a successful step: a new Jacobian, a new $`F_{k+1}`$, and the scaling update ([§5.3 of the study](box-constraints.md#53-the-scaling), [`lmder.c` L369-L382 and L462-L476](../src/lmder.c#L462-L476)). With `mode` 1, $`d_{j,k+1} = \max(d_{j,k}, \|\tilde J_{k+1} e_j\|)`$ for the variables not on a bound, and $`d_{j,k+1} = d_{j,k}`$ for those on a bound; at the start, $`d_{j,0} = \|\tilde J_0 e_j\|`$, or 1 if that is zero or if $`x_{0,j}`$ is on a bound. With `mode` 2, $`D_k = D_0`$, the user's. After a rejected step, nothing changes.
+**9. New point.** After a successful step: a new Jacobian, a new $`F_{k+1}`$, and the scaling update ([§5.3 of the study](box-constraints.md#53-the-scaling), [`lmder.c` L369-L382](../src/lmder.c#L369-L382) and [L462-L476](../src/lmder.c#L462-L476)). With `mode` 1, $`d_{j,k+1} = \max(d_{j,k}, \|\tilde J_{k+1} e_j\|)`$ for the variables not on a bound, and $`d_{j,k+1} = d_{j,k}`$ for those on a bound; at the start, $`d_{j,0} = \|\tilde J_0 e_j\|`$, or 1 if that is zero or if $`x_{0,j}`$ is on a bound. With `mode` 2, $`D_k = D_0`$, the user's. After a rejected step, nothing changes.
 
 **10. Rescaling** (`mode` 1, after every successful step, [L478-L493](../src/lmder.c#L478-L493)). With $`r_k = \|D_{k+1}s_k\|/\|D_k s_k\|`$, if $`r_k \gt 1`$, multiply $`\Delta_{k+1}`$ and $`\Delta_{L,k+1}`$ by $`r_k`$, and `lmpar`'s starting value of $`\lambda`$ by $`1/r_k^2`$.
 
@@ -140,7 +140,7 @@ The first lemma collects what the proof needs from [`lmpar`](../src/lmpar.c). It
 - (c) if $`\lambda_k = 0`$, $`p_k = p^{\mathrm{lm}}_k`$ minimizes $`q_k`$ over $`S_k`$;
 - (d) if $`\lambda_k \gt 0`$, $`\lambda_k \le \max(\mathtt{dwarf}, \|D_k^{-1}\tilde g_k\|/\hat\Delta_k)`$, where `dwarf` is [`lmpar`](../src/lmpar.c)'s floor, the smallest positive number;
 - (e) $`\|D_kp_k\| \le 1.1\,\hat\Delta_k`$, and $`\|D_kp_k\| \le 1.1\,\Delta_k`$ for the radius $`\Delta_k`$ after the first-iteration rule; $`p_k = p^{\mathrm{lm}}_k`$ unless the step was scaled back;
-- (f) after a fixing round of step 3, $`p \in S_k`$, $`p_j = 0`$ for the variables fixed in that round, and $`\|D_kp\| \le 1.1\,\hat\Delta'_k \le 1.1\,\Delta_k`$; each round fixes a variable that the previous ones did not; and in exact arithmetic, moving the columns back restores $`R`$ and $`Q^\top f`$ up to the signs of their rows, so the later computations at $`x_k`$ are those without the round.
+- (f) after a fixing round of step 3, $`p \in S_k`$, $`p_j = 0`$ for the variables fixed in that round, and $`\|D_kp\| \le 1.1\,\hat\Delta'_k \le 1.1\,\Delta_k`$; each round fixes a variable that the previous ones did not; and in exact arithmetic, moving the columns back restores $`R`$, and the first $`\mathrm{rank}\,\tilde J_k`$ components of $`Q^\top f`$, up to the signs of their rows; the other components face zero rows of $`R`$, so the later computations at $`x_k`$ are those without the round.
 
 *Proof.* (b) holds on every exit with $`\lambda \gt 0`$, since `lmpar` returns the $`\lambda`$ of its last solve. `lmpar` returns $`\lambda = 0`$ only on its Gauss-Newton exit ([L350-L354](../src/lmpar.c#L350-L354)), with MINPACK's basic solution ([L135-L173](../src/lmpar.c#L135-L173)), which is a least-squares solution of $`\tilde J_k p \approx -f_k`$ because the factorization is column-pivoted ([`lmder`](../src/lmder.c#L349-L350) calls [`qrfac`](../src/qrfac.c) with pivoting, and [`lmstr`](../src/lmstr.c#L351-L391) factors again with pivoting when its $`R`$ is singular). That exit has $`\|D_kp^{\mathrm{lm}}_k\| \le 1.1\hat\Delta_k`$, so the step is not scaled back, and $`p_k = p^{\mathrm{lm}}_k`$ minimizes $`q_k`$ over $`S_k`$: (c). The basic solution is zero from the first zero diagonal of $`R`$ on, which comes before the zero columns, so it is zero on $`F_k`$: (a) for $`\lambda = 0`$; for $`\lambda \gt 0`$, row $`j \in F_k`$ of (b) reads $`\lambda_k d_{j,k}^2 p^{\mathrm{lm}}_{k,j} = 0`$. On the exit for `dxnorm` = 0, $`\lambda \gt 0`$ and $`p = 0`$ would mean $`\tilde g_k = 0`$ by (b), a stationary point, so it never fires here.
 
@@ -155,7 +155,7 @@ Hence the invariant: **every value of `parl`, and every `par` with which `lmpar`
 
 (e) The scale-back gives $`\|D_kp_k\| \le 1.1\hat\Delta_k \le 1.1\Delta_k`$ before the first-iteration rule. If that rule lowers $`\Delta_k`$, it sets $`\Delta_k = \|D_kp_k\|`$.
 
-(f) Givens rotations act on the rows of $`R`$ and of $`Q^\top f`$, so after each move $`R = \bar Q^\top\tilde J_k\bar\Pi`$ is upper triangular for some orthogonal $`\bar Q`$ and the new column order $`\bar\Pi`$, with $`Q^\top f = \bar Q^\top f_k`$. The leading block $`R_{11}`$, of the $`n_r`$ columns not in $`X`$, satisfies $`R_{11}^\top R_{11} = \bar\Pi_1^\top\tilde J_k^\top\tilde J_k\bar\Pi_1`$ and $`R_{11}^\top(Q^\top f)_{1:n_r} = \bar\Pi_1^\top\tilde g_k`$, since the rows of $`R`$ below $`n_r`$ are zero in these columns: `lmpar` sees the least-squares problem of $`\tilde J_k`$ restricted to those columns. The columns in $`F_k`$ are zero and stay zero under rotations, so, as in (a), `lmpar`'s step is zero on $`F_k`$. The components in $`X`$ are set to 0, and the scale-back gives the bound, with $`\hat\Delta'_k \le \Delta_k`$. A variable fixed in a round has $`p_j = 0`$ afterwards, so the next round's $`X`$ contains it, and the variable that triggers a round moves outward, so it is not in the previous $`X`$: $`X`$ grows strictly.
+(f) Givens rotations act on the rows of $`R`$ and of $`Q^\top f`$, so after each move $`R = \bar Q^\top\tilde J_k\bar\Pi`$ is upper triangular for some orthogonal $`\bar Q`$ and the new column order $`\bar\Pi`$, with $`Q^\top f = \bar Q^\top f_k`$. The leading block $`R_{11}`$, of the $`n_r`$ columns not in $`X`$, satisfies $`R_{11}^\top R_{11} = \bar\Pi_1^\top\tilde J_k^\top\tilde J_k\bar\Pi_1`$ and $`R_{11}^\top(Q^\top f)_{1:n_r} = \bar\Pi_1^\top\tilde g_k`$, since the rows of $`R`$ below $`n_r`$ are zero in these columns: `lmpar` sees the least-squares problem of $`\tilde J_k`$ restricted to those columns. The columns in $`F_k`$ are zero and stay zero under rotations, so `lmpar`'s step is zero on $`F_k`$: with $`\lambda \gt 0`$, row $`j \in F_k`$ of (b) reads $`\lambda d_{j,k}^2 p_j = 0`$, and on the Gauss-Newton exit the zero diagonal of such a column ends MINPACK's basic solution before it. The components in $`X`$ are set to 0, and the scale-back gives the bound, with $`\hat\Delta'_k \le \Delta_k`$. A variable fixed in a round has $`p_j = 0`$ afterwards, so the next round's $`X`$ contains it, and the variable that triggers a round moves outward, so it is not in the previous $`X`$: $`X`$ grows strictly.
 
 Moving the columns back gives an upper triangular $`R' = Q'^\top\tilde J_k\Pi`$ in the original order $`\Pi`$. Column pivoting made the first $`r = \mathrm{rank}\,\tilde J_k`$ columns $`A_1`$ of $`\tilde J_k\Pi`$ independent and the rows of $`R`$ below $`r`$ zero; the same holds for $`R'`$, since the other columns are in the span of $`A_1`$. With $`Q_1`$, $`Q'_1`$ the first $`r`$ columns, $`A_1 = Q_1R_{1:r,1:r} = Q'_1R'_{1:r,1:r}`$ with nonsingular triangular factors, so $`Z = Q_1'^\top Q_1 = R'_{1:r,1:r}R_{1:r,1:r}^{-1}`$ is upper triangular; it is also orthogonal, since $`Q_1`$ and $`Q'_1`$ are orthonormal bases of the range of $`A_1`$, so $`Z^{-1} = Z^\top`$ is both upper and lower triangular, and $`Z`$ is diagonal with entries $`\pm1`$. Then $`Q'_1 = Q_1Z^\top`$, so the first $`r`$ rows of $`R'`$ and components of $`Q'^\top f`$ are those of $`R`$ and $`Q^\top f`$ multiplied by $`Z`$. The other components of $`Q^\top f`$ face zero rows of $`R`$, so `lmpar`'s step, $`R^\top Q^\top f`$ and the model do not depend on them, nor on the signs. $`\square`$
 
@@ -163,7 +163,7 @@ The recomputed step of a fixing round is the step of `lmpar` for a smaller probl
 
 ## 5. Lemma 2: the rescaling is a change of scaling
 
-The rescaling of step 10 multiplies the radii at a successful step, which no published radius rule allows. This section shows that it only changes the scaling. Let $`\varrho_0 = 1`$, $`\varrho_{k+1} = \varrho_k r_k`$ after a successful step where step 10 rescales, and $`\varrho_{k+1} = \varrho_k`$ otherwise (always, with `mode` 2).
+The rescaling of step 10 multiplies the radii at a successful step, outside the rules of step 7. This section shows that it only changes the scaling. Let $`\varrho_0 = 1`$, $`\varrho_{k+1} = \varrho_k r_k`$ after a successful step where step 10 rescales, and $`\varrho_{k+1} = \varrho_k`$ otherwise (always, with `mode` 2).
 
 **Lemma 2.** (a) With `mode` 1, $`1 \le \varrho_k \le C := \prod_j d_j^{\max}/d_{j,0}`$, where $`d_j^{\max} = \sup_k d_{j,k} \le \max(1, M)`$. Hence, with either mode, for all $`k`$ and $`j`$,
 
@@ -227,7 +227,7 @@ is the projected-gradient path (3.4) of [[BMT90]](#ref-bmt90) (p. 314) in the va
 
 *Proof.* (a) For $`j \in F`$, $`x_j`$ is on a bound and $`x_j - t g_j/d_j^2`$ is beyond it (or $`\ell_j = u_j`$), so $`s_j(t) = 0`$. If $`s(t) = 0`$ for some $`t \gt 0`$, every $`j`$ has $`g_j = 0`$ or $`b_j = 0`$ with $`-g_j`$ pointing out of the box, which is stationarity.
 
-(b) $`|v_j(t)| \le t a_j`$ gives the first bound, and $`|v_j(t)|^2 \le t a_j |v_j(t)| = t\,(-g_j/d_j)\,v_j(t)`$, summed over $`j`$, gives the second, since $`(D^{-1}g)^\top v = g^\top s`$; this is the inequality that [[BMT90]](#ref-bmt90) derive from (2.6) (p. 324). The monotonicity is Lemma 2.4 of [[BMT90]](#ref-bmt90) (p. 312), and is visible from $`|v_j(t)| = \min(t a_j, b_j)`$.
+(b) $`|v_j(t)| \le t a_j`$ gives the first bound, and $`|v_j(t)|^2 \le t a_j |v_j(t)| = t\,(-g_j/d_j)\,v_j(t)`$, summed over $`j`$, gives the second, since $`(D^{-1}g)^\top v = g^\top s`$; this is the inequality that [[BMT90]](#ref-bmt90) derive from (2.6) (p. 312) on p. 324. The monotonicity is Lemma 2.4 of [[BMT90]](#ref-bmt90) (p. 312), and is visible from $`|v_j(t)| = \min(t a_j, b_j)`$.
 
 (c) $`-g^\top s(t) = \sum_j a_j\min(t a_j, b_j)`$ and $`\hat\chi^2 = \sum_j \min(a_j, b_j)^2`$. For $`t \le 1`$, $`a_j\min(t a_j, b_j) \ge t\,a_j\min(a_j, b_j) \ge t\min(a_j, b_j)^2`$; for $`t \ge 1`$, $`a_j\min(t a_j, b_j) \ge \min(a_j, b_j)^2`$.
 
@@ -336,7 +336,7 @@ Since $`1 - \rho_k = (\phi(x_k + s_k) - \phi(x_k) - q_k(s_k))/\mathrm{dec}_k(s_k
 |1 - \rho_k| \ \le\ \Bigl(\omega\bigl(\tfrac{\mu_2\Delta_k}{d_{\mathrm{lo}}}\bigr) + \tfrac12 M^2\tfrac{\mu_2\Delta_k}{d_{\mathrm{lo}}}\Bigr)\frac{\mu_2\,G}{d_{\mathrm{lo}}\,\kappa\mu_0\,c_D^2\,\epsilon^2} ,
 ```
 
-which tends to 0 with $`\Delta_k`$. Choose $`\delta(\epsilon) \le \delta_0`$ such that the right side is at most 1/4. $`\square`$
+which tends to 0 with $`\Delta_k`$. Choose $`\delta(\epsilon) \le \delta_0`$ such that the right side is at most 1/4. Then $`\phi(x_k + s_k) \lt \phi(x_k)`$, so $`\|f(x_k + s_k)\| \lt \|f_k\|`$, and the `actred` = −1 branch of step 6 does not apply. $`\square`$
 
 **Lemma 8.** $`\liminf_{k\to\infty}\chi(x_k) = 0`$.
 
@@ -356,7 +356,7 @@ The left side sums to at most $`\phi(x_0)`$, so $`\Delta_k \to 0`$ along the suc
 \delta_{GN} = \frac{2\mu_0\,\epsilon'^2\min(1, \bar t)}{G} .
 ```
 
-Choose $`k_2 \ge k_0`$ with $`\Delta_k \le \min(\delta(\epsilon), \delta_{GN}, \delta_{LM})`$ for $`k \ge k_2`$. For $`k \ge k_2`$, Lemma 7 gives $`\rho_k \ge 3/4`$, and Lemma 6 (d) gives $`\Delta_{k+1} \ge \Delta_k`$, except in case E. In case E with $`\lambda_k = 0`$, Lemma 3 (g) gives $`2\|D_kp_k\| \ge 2\mu_0\epsilon'^2\min(1, \bar t)/G = \delta_{GN} \ge \Delta_k`$. In case E with $`\lambda_k \gt 0`$, $`\hat\Delta_k = \Delta_k`$ and $`p_k = p^{\mathrm{lm}}_k`$, so Lemma 5 gives $`2\|D_kp_k\| \ge \Delta_k`$. Either way case E does not occur, so $`\Delta_k \ge \Delta_{k_2} \gt 0`$ for every $`k \ge k_2`$, which contradicts $`\Delta_k \to 0`$. $`\square`$
+Choose $`k_2 \ge k_0`$ with $`\Delta_k \le \min(\delta(\epsilon), \delta_{GN}, \delta_{LM})`$ for $`k \ge k_2`$. For $`k \ge k_2`$, Lemma 7 gives $`\rho_k \ge 3/4`$, and Lemma 6 (d) gives $`\Delta_{k+1} \ge \Delta_k`$, except in case E. In case E with $`\lambda_k = 0`$, Lemma 3 (g) gives $`2\|D_kp_k\| \ge 2\mu_0\epsilon'^2\min(1, \bar t)/G = \delta_{GN} \ge \Delta_k`$. In case E with $`\lambda_k \gt 0`$, $`\hat\Delta_k = \Delta_k`$ and $`p_k = p^{\mathrm{lm}}_k`$, so Lemma 5 gives $`2\|D_kp_k\| \ge \Delta_k`$. Either way case E does not occur, so $`\Delta_k \ge \Delta_{k_2} \gt 0`$ for every $`k \ge k_2`$, with $`\Delta_{k_2}`$ after the first-iteration rule, which contradicts $`\Delta_k \to 0`$. $`\square`$
 
 *Proof of the theorem.* If the solver stops, it is at a stationary point (step 1). Otherwise, suppose that $`\chi(x_k) \ge 2\epsilon`$ for infinitely many $`k`$, for some $`\epsilon \gt 0`$. By Lemma 8, there are indices $`\underline k_1 \lt \overline k_1 \le \underline k_2 \lt \overline k_2 \le \cdots`$ such that $`\chi(x_{\underline k_i}) \ge 2\epsilon`$, $`\chi(x_{\overline k_i}) \lt \epsilon`$, and $`\chi(x_k) \ge \epsilon`$ for $`\underline k_i \le k \lt \overline k_i`$ (take $`\overline k_i`$ the first index after $`\underline k_i`$ with $`\chi \lt \epsilon`$, and $`\underline k_{i+1}`$ the next index after $`\overline k_i`$ with $`\chi \ge 2\epsilon`$). Then (9.1) holds on the successful steps with $`\underline k_i \le k \lt \overline k_i`$, with $`\epsilon' = c_D\epsilon`$. Its left side tends to 0, since $`\phi(x_k)`$ converges, so for $`i`$ large enough the minimum in (9.1) is $`\Delta_k/G`$, and, with $`\|x_{k+1} - x_k\| = \|s_k\| \le \mu_2\Delta_k/d_{\mathrm{lo}}`$ (Lemma 4 (c)),
 
@@ -389,7 +389,7 @@ where $`T(x^*)`$ is the tangent cone of $`\Omega`$ at $`x^*`$ (for example, $`J(
 
 *Proof.* This is Theorem 6.5 of [[BMT90]](#ref-bmt90) (p. 329). Its hypotheses hold: $`f`$ is continuously differentiable on $`\Omega`$; the model is the quadratic (6.3) with $`B_k = J_k^\top J_k`$, bounded by $`M^2`$; and the step satisfies (6.5), $`g_k^\top s_k \le 0`$, by Lemma 4 (d). Its hypothesis (6.4) asks that every limit point $`(x^*, B^*)`$ of $`\{(x_k, B_k)\}`$ satisfy (10.1) with $`B^*`$ in place of $`J(x^*)^\top J(x^*)`$; its proof (pp. 329-330) uses (6.4) only at the given $`x^*`$, where $`B^* = J(x^*)^\top J(x^*)`$ since $`J`$ is continuous, so (10.1) is enough. The proof also uses their Lemma 6.4 (pp. 328-329), which holds for any sequence in $`\Omega`$, $`q_k(s_k) \le 0`$ and $`x_k + s_k \in \Omega`$ (Lemma 4 (a) and (b)), and the stationarity of $`x^*`$, which the theorem gives. $`\square`$
 
-The results and what their proofs use are in the diagram below (an arrow from A to B: the proof of B uses A, with the parts used on the arrow). Every result assumes (P); Lemmas 1, 4 and 6 also use A0. Lemma 2 also defines the constants $`G`$, $`\beta`$, $`c_D`$, $`\lambda_{\min}`$, $`\underline t`$, $`\bar t`$ and $`d_{\mathrm{lo}}`$ used by the results it points to.
+The results and what their proofs use are in the diagram below (an arrow from A to B: the proof of B uses A, with the parts used on the arrow). Every result assumes (P) and A0. Lemma 2 also defines the constants $`G`$, $`\beta`$, $`c_D`$, $`\lambda_{\min}`$, $`\underline t`$, $`\bar t`$ and $`d_{\mathrm{lo}}`$ used by the results it points to.
 
 ```mermaid
 flowchart TD
@@ -412,11 +412,12 @@ flowchart TD
     L1 -- "(d)" --> L5
     L2 --> L5
     L3 -- "(f)" --> L5
+    L1 -- "(e)" --> L6
     L4 -- "(c), (d)" --> L6
     L2 --> L7
     L3 -- "(e), (f)" --> L7
     L4 -- "(b), (c)" --> L7
-    L3 -- "(e), (g)" --> L8
+    L3 -- "(e), (f), (g)" --> L8
     L4 -- "(b)" --> L8
     L5 --> L8
     L6 -- "(b)-(d)" --> L8
