@@ -1132,8 +1132,8 @@ Each entry links back to the sections that cite it (↩).
 - <a id="ref-galahad"></a>**[GALAHAD]** GALAHAD, including LANCELOT B: https://www.galahad.rl.ac.uk/ [↩ §2](#2-previous-work)
 - <a id="ref-gsl"></a>**[GSL]** GNU Scientific Library, "Nonlinear Least-Squares Fitting": https://www.gnu.org/software/gsl/doc/html/nls.html (The page refuses automated requests and was not re-checked.) [↩ §12](#12-alternatives-considered)
 - <a id="ref-jr75"></a>**[JR75]** F. James, M. Roos, "Minuit - a system for function minimization and analysis of the parameter errors and correlations", Comput. Phys. Commun. 10(6), 343-367, 1975. https://doi.org/10.1016/0010-4655(75)90039-9 [↩ §2](#2-previous-work)
-- <a id="ref-kyf04"></a>**[KYF04]** C. Kanzow, N. Yamashita, M. Fukushima, "Levenberg-Marquardt methods with strong local convergence properties for solving nonlinear equations with convex constraints", J. Comput. Appl. Math. 172, 375-397, 2004. https://doi.org/10.1016/j.cam.2004.02.013. It was published again by mistake in volume 173; the erratum (vol. 177, p. 241, 2005, https://doi.org/10.1016/j.cam.2004.12.022) says to cite volume 172. [↩ §1](#1-introduction) [↩ §2](#2-previous-work) [↩ §12](#12-alternatives-considered)
-- <a id="ref-levmar"></a>**[levmar]** M. I. A. Lourakis, levmar 2.6, https://users.ics.forth.gr/~lourakis/levmar/ (tarball [`levmar-2.6.tgz`](https://users.ics.forth.gr/~lourakis/levmar/levmar-2.6.tgz)). The bounded solver is in `lmbc_core.c`, and the test problems are in `lmdemo.c`. [↩ §2](#2-previous-work) [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ §10](#10-evaluation)
+- <a id="ref-kyf04"></a>**[KYF04]** C. Kanzow, N. Yamashita, M. Fukushima, "Levenberg-Marquardt methods with strong local convergence properties for solving nonlinear equations with convex constraints", J. Comput. Appl. Math. 172, 375-397, 2004. https://doi.org/10.1016/j.cam.2004.02.013. It was published again by mistake in volume 173; the erratum (vol. 177, p. 241, 2005, https://doi.org/10.1016/j.cam.2004.12.022) says to cite volume 172. [↩ §1](#1-introduction) [↩ §2](#2-previous-work) [↩ §12](#12-alternatives-considered) [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-levmar"></a>**[levmar]** M. I. A. Lourakis, levmar 2.6, https://users.ics.forth.gr/~lourakis/levmar/ (tarball [`levmar-2.6.tgz`](https://users.ics.forth.gr/~lourakis/levmar/levmar-2.6.tgz)). The bounded solver is in `lmbc_core.c`, and the test problems are in `lmdemo.c`. [↩ §2](#2-previous-work) [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ §10](#10-evaluation) [↩ App. A](#appendix-a-the-test-problems)
 - <a id="ref-lm99"></a>**[LM99]** C.-J. Lin, J. J. Moré, "Newton's method for large bound-constrained optimization problems", SIAM J. Optim. 9(4), 1100-1127, 1999 (TRON). https://doi.org/10.1137/S1052623498345075 [↩ §2](#2-previous-work) [↩ §12](#12-alternatives-considered)
 - <a id="ref-lmfit"></a>**[lmfit]** lmfit's constraint hint, archived: https://web.archive.org/web/20190204223728/http://apps.jcns.fz-juelich.de/doku/sc/lmfit:constraints [↩ §2](#2-previous-work)
 - <a id="ref-lmfit-py"></a>**[lmfit-py]** lmfit-py, "Bounds implementation": https://lmfit.github.io/lmfit-py/bounds.html [↩ §2](#2-previous-work) [↩ §10](#10-evaluation)
@@ -1157,10 +1157,436 @@ Each entry links back to the sections that cite it (↩).
 
 ### Test problems and benchmarking
 
+- <a id="ref-acmx92"></a>**[ACMX92]** B. M. Averick, R. G. Carter, J. J. Moré, G.-L. Xue, "The MINPACK-2 test problem collection", Argonne National Laboratory, ANL/MCS-TM-150 (Revised), 1992 (preprint MCS-P153-0692); section 2.6, the human heart dipole, and sections 2.7 and 2.8, the combustion of propane. https://doi.org/10.2172/79972. The Fortran code is at https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/ ([`dhhdfj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dhhdfj.f), [`dcpffj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dcpffj.f) and [`dcprfj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dcprfj.f); [`dhhdfj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dhhdfj.f) was read from the Internet Archive's copy, the server returning errors when the problems were transcribed). (The ftp.mcs.anl.gov files refuse automated requests and were not re-checked.) [↩ App. A](#appendix-a-the-test-problems)
 - <a id="ref-cgt88b"></a>**[CGT88b]** A. R. Conn, N. I. M. Gould, Ph. L. Toint, "Testing a class of methods for solving minimization problems with simple bounds on the variables", Math. Comp. 50(182), 399-430, 1988. https://doi.org/10.1090/S0025-5718-1988-0929544-3 [↩ §10](#10-evaluation)
+- <a id="ref-df95"></a>**[DF95]** S. P. Dirkse, M. C. Ferris, "MCPLIB: a collection of nonlinear mixed complementarity problems", Optim. Methods Softw. 5(4), 319-345, 1995. https://doi.org/10.1080/10556789508805619. The GAMS files are at ftp://ftp.cs.wisc.edu/math-prog/mcplib/gams/ (`mathinum.gms`). [↩ App. A](#appendix-a-the-test-problems)
 - <a id="ref-dm02"></a>**[DM02]** E. D. Dolan, J. J. Moré, "Benchmarking optimization software with performance profiles", Math. Programming 91, 201-213, 2002. https://doi.org/10.1007/s101070100263 [↩ §10](#10-evaluation)
-- <a id="ref-les91"></a>**[Les91]** M. Lescrenier, "Convergence of trust region algorithms for optimization with bounds when strict complementarity does not hold", SIAM J. Numer. Anal. 28(2), 476-495, 1991 (NONSCOMP). https://doi.org/10.1137/0728026 [↩ §2](#2-previous-work)
-- <a id="ref-mgh81"></a>**[MGH81]** J. J. Moré, B. S. Garbow, K. E. Hillstrom, "Testing unconstrained optimization software", ACM Trans. Math. Software 7(1), 17-41, 1981 (the problems in cminpack's [`examples/ssqfcn.c`](../examples/ssqfcn.c) and [`examples/vecfcn.c`](../examples/vecfcn.c)). https://doi.org/10.1145/355934.355936 [↩ §3](#3-problem-notation-and-minpacks-iteration)
-- <a id="ref-scipy-tests"></a>**[SciPy-tests]** SciPy's tests, [`scipy/optimize/tests/test_least_squares.py`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/tests/test_least_squares.py) (commit `e40beba`). [↩ §3](#3-problem-notation-and-minpacks-iteration)
+- <a id="ref-dstvb18"></a>**[dSTVB18]** D. di Serafino, G. Toraldo, M. Viola, J. Barlow, "A two-phase gradient method for quadratic programming problems with a single linear constraint and bounds on the variables", SIAM J. Optim. 28(4), 2809-2838, 2018; section 5.1 spells out the generator of [[MT89]](#ref-mt89). https://doi.org/10.1137/17M1128538, https://arxiv.org/abs/1705.01797 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-fjs97"></a>**[FJS97]** F. Facchinei, J. Júdice, J. Soares, "Generating box-constrained optimization problems", ACM Trans. Math. Software 23(3), 443-447, 1997, https://doi.org/10.1145/275323.275331; and "Algorithm 774: FORTRAN subroutines for generating box-constrained optimization problems", ibid., 448-450, https://doi.org/10.1145/275323.275332 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-fp99"></a>**[FP99]** C. A. Floudas, P. M. Pardalos et al., *Handbook of Test Problems in Local and Global Optimization*, Kluwer, 1999. https://doi.org/10.1007/978-1-4757-3040-1 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-got15"></a>**[GOT15]** N. I. M. Gould, D. Orban, Ph. L. Toint, "CUTEst: a constrained and unconstrained testing environment with safe threads for mathematical optimization", Comput. Optim. Appl. 60, 545-557, 2015 (HATFLDB, HATFLDC). https://doi.org/10.1007/s10589-014-9687-3 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-hs81"></a>**[HS81]** W. Hock, K. Schittkowski, *Test Examples for Nonlinear Programming Codes*, Lecture Notes in Economics and Mathematical Systems 187, Springer, 1981. https://doi.org/10.1007/978-3-642-48320-2 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-kp07"></a>**[KP07]** C. Kanzow, S. Petra, "Projected filter trust region methods for a semismooth least squares formulation of mixed complementarity problems", Optim. Methods Softw. 22(5), 713-735, 2007. https://doi.org/10.1080/10556780701296455 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-ks86"></a>**[KS86]** M. Kojima, S. Shindo, "Extension of Newton and quasi-Newton methods to systems of PC¹ equations", J. Oper. Res. Soc. Japan 29(4), 352-375, 1986; problem 1, p. 369. https://doi.org/10.15807/jorsj.29.352 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-les91"></a>**[Les91]** M. Lescrenier, "Convergence of trust region algorithms for optimization with bounds when strict complementarity does not hold", SIAM J. Numer. Anal. 28(2), 476-495, 1991 (NONSCOMP). https://doi.org/10.1137/0728026 [↩ §2](#2-previous-work) [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-mat87"></a>**[Mat87]** L. Mathiesen, "An algorithm based on a sequence of linear complementarity problems applied to a Walrasian equilibrium model: an example", Math. Programming 37, 1-18, 1987. https://doi.org/10.1007/BF02591680 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-mgh81"></a>**[MGH81]** J. J. Moré, B. S. Garbow, K. E. Hillstrom, "Testing unconstrained optimization software", ACM Trans. Math. Software 7(1), 17-41, 1981 (the problems in cminpack's [`examples/ssqfcn.c`](../examples/ssqfcn.c) and [`examples/vecfcn.c`](../examples/vecfcn.c)). https://doi.org/10.1145/355934.355936 [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-minlplib"></a>**[MINLPLib]** MINLPLib, a library of mixed-integer and continuous nonlinear programming instances, https://www.minlplib.org/ (`ex14_1_3.gms` and its solution file `ex14_1_3.p1.sol`). [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-mt89"></a>**[MT89]** J. J. Moré, G. Toraldo, "Algorithms for bound constrained quadratic programming problems", Numer. Math. 55, 377-400, 1989. https://doi.org/10.1007/BF01396045 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-nas84"></a>**[Nas84]** S. G. Nash, "Newton-type minimization via the Lanczos method", SIAM J. Numer. Anal. 21(4), 770-788, 1984 (GENROSEB). https://doi.org/10.1137/0721052 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-pm88"></a>**[PM88]** S. K. Park, K. W. Miller, "Random number generators: good ones are hard to find", Commun. ACM 31(10), 1192-1201, 1988. https://doi.org/10.1145/63039.63042 [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-scipy-tests"></a>**[SciPy-tests]** SciPy's tests, [`scipy/optimize/tests/test_least_squares.py`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/tests/test_least_squares.py) (commit `e40beba`). [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ App. A](#appendix-a-the-test-problems)
+- <a id="ref-sif"></a>**[SIF]** The CUTEst SIF test problems, https://github.com/ralna/sif at commit [`5458867`](https://github.com/ralna/sif/tree/54588673de0b7105a0e78d432a767236cbfd27a4): [`HATFLDB.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/HATFLDB.SIF), [`HATFLDC.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/HATFLDC.SIF), [`NONSCOMP.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/NONSCOMP.SIF), [`GENROSEB.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/GENROSEB.SIF), [`HS25.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/HS25.SIF), [`DECONVB.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/DECONVB.SIF), [`LINVERSE.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/LINVERSE.SIF) and [`PALMER1.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/PALMER1.SIF). The first five were read from the original Bitbucket workspace, now deactivated, and the other three from this mirror. [↩ App. A](#appendix-a-the-test-problems)
 
+## Appendix A. The test problems
 
+This appendix gives the sources, bounds, starting points and solutions of the 24 problems of [`tlmbcc`](../examples/tlmbcc.c) listed in [section 3.4](#34-the-test-problems), what each one stresses, the construction of the FJS problems, and the problems of the second hard set that `tlmbcc` does not include.
+
+### A.1 The problems of `tlmbcc`
+
+The table has no numerical results; $`n`$ is the number of variables and $`m`$ of residuals. Problems 1 to 11 come mostly from levmar's demo program [[levmar]](#ref-levmar) (`lmdemo.c`; levmar is distributed as a tarball, so its code is cited by file and line) or from SciPy's tests [[SciPy-tests]](#ref-scipy-tests), so that the same cases can be run with those solvers. Problems 12 to 17 come from a search for problems that are hard *because of the bounds*: degenerate and nearly degenerate solutions, nonzero residuals with many active bounds, bad scaling, and functions undefined outside the box. They were transcribed from their primary sources: the CUTEst SIF files [[SIF]](#ref-sif) (NONSCOMP, GENROSEB, HS25; SIF variables have a lower bound of 0 unless declared free), the MINPACK-2 report and its Fortran code [[ACMX92]](#ref-acmx92), the paper of Kojima and Shindo [[KS86]](#ref-ks86), and the generator of Moré and Toraldo [[MT89]](#ref-mt89) as spelled out by [[dSTVB18]](#ref-dstvb18). Problems 18 to 24 come from the second hard set of [section 10.2](#102-test-sets-and-success-criterion): the SIF files again (DECONVB, LINVERSE, PALMER1), the Fortran code of MINPACK-2 (the heart dipole), MINLPLib [[MINLPLib]](#ref-minlplib) (EX14_1_3, from [[FP99]](#ref-fp99)), MCPLIB [[DF95]](#ref-df95) (Mathiesen's equilibrium [[Mat87]](#ref-mat87)), and our least-squares adaptation of the generator of Facchinei, Júdice and Soares [[FJS97]](#ref-fjs97), described after the table.
+
+| # | Problem and source | $`n`$, $`m`$ | Bounds | Start | Solution |
+|---|---|---|---|---|---|
+| 1 | **HS1**: Rosenbrock with one bound ([[HS81]](#ref-hs81) problem 1; `lmdemo.c` lines 377 and 1029) | 2, 2 | $`x_2 \ge -1.5`$ | $`(-2, 1)`$ | $`(1, 1)`$, bound inactive |
+| 2 | **Rosenbrock** with the bounds of SciPy's [`test_rosenbrock_bounds`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/tests/test_least_squares.py#L506-L528), five runs | 2, 2 | $`x_2 \ge 1.5`$; $`x_1 \le 1`$ and $`x_2 \ge 1.5`$; $`[1, 3] \times [1.5, 3]`$; $`[-50, 0.5] \times [0, 100]`$ | $`(2, 2)`$ and $`(-2, 2)`$; $`(0, 2)`$; $`(2, 2)`$; $`(-1.2, 1)`$ | $`(1, 1.5)`$ and $`(0.5, 0.25)`$ checked |
+| 3 | **Modified HS21** ([[HS81]](#ref-hs81) problem 21, without its linear constraint, which is inactive; `lmdemo.c` lines 400 and 1045) | 2, 2 | $`2 \le x_1 \le 50`$, $`-50 \le x_2 \le 50`$ | $`(3, -1)`$ | $`(2, 0)`$, on a bound |
+| 4 | **HATFLDB** (levmar's version, `lmdemo.c` lines 424 and 1061; also in CUTEst [[GOT15]](#ref-got15)): $`f_1 = x_1 - 1`$, $`f_i = x_{i-1} - \sqrt{x_i}`$; also with a "huge Jacobian", a derivative of $`1/(2\varepsilon)`$ at 0 | 4, 4 | $`x \ge 0`$, $`x_2 \le 0.8`$, as in `lmdemo.c` (CUTEst's [`HATFLDB.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/HATFLDB.SIF) has $`x \ge 10^{-7}`$) | $`x_i = 0.1`$; also with $`x_3 = 0`$, with $`x_2 = 0`$, and with $`x_3 = x_4 = 0`$ | $`(0.947214, 0.8, 0.64, 0.4096)`$ |
+| 5 | **HATFLDC**, levmar's version (`lmdemo.c` lines 463 and 1079): $`f_1 = x_1 - 1`$, $`f_i = x_{i-1} - \sqrt{x_i}`$ for $`1 \lt i \lt n`$, $`f_n = x_n - 1`$. CUTEst's [`HATFLDC.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/HATFLDC.SIF) [[GOT15]](#ref-got15) is another function, with $`n = 25`$, $`f_i = x_{i+1} - x_i^2`$ and $`x_n`$ free | 4, 4 | $`0 \le x \le 10`$ | $`x_i = 0.9`$ | $`(1, 1, 1, 1)`$, interior |
+| 6 | **Equilibrium combustion** ([[FP99]](#ref-fp99) problem 14.1.2; `lmdemo.c` lines 672 and 1096; [[KYF04]](#ref-kyf04), Table 1): the reduced formulation of the combustion of propane of MINPACK-2 ([[ACMX92]](#ref-acmx92) section 2.8, [`dcprfj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dcprfj.f), after Meintjes and Morgan), except for one coefficient: `lmdemo.c` has `3*R10*x2^2` in $`f_2`$ where MINPACK-2's report and [`dcprfj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dcprfj.f) have `2*R10*x2^2`, and this test keeps `3*R10` to stay comparable with levmar. MINPACK-2's version is the one consistent with the full formulation (problem 15): its positive root is the image of the solution of problem 15 in the element variables, to 12 digits, so `3*R10` is a typo in `lmdemo.c`. MINPACK-2's system has four real solutions, only one with all components positive | 5, 5 | $`10^{-4} \le x \le 100`$ | every $`x_i`$ on its lower bound | $`(0.0034, 31.3265, 0.0684, 0.8595, 0.0370)`$, zero residual |
+| 7 | **Bounded Broyden tridiagonal** ([[MGH81]](#ref-mgh81) problem 30, as in [`vecfcn.c`](../examples/vecfcn.c); bounds as in SciPy's [`BroydenTridiagonal`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/tests/test_least_squares.py#L93-L107)) | 100, 100 | $`\ell`$ from $`-2`$ to $`-1.5`$, $`u`$ from $`-0.8`$ to $`0`$, perturbed with a fixed seed | $`x_i = -1`$, perturbed, strictly feasible | many active bounds |
+| 8 | **Degenerate bound**: Rosenbrock | 2, 2 | $`x_1 \le 1`$ | $`(-1.2, 1)`$ | $`(1, 1)`$, on the bound with $`g_1 = 0`$ |
+| 9 | **A bound right next to the start**: Rosenbrock | 2, 2 | $`x_1 \le -1.2 + 100\,\varepsilon \cdot 1.2`$ | $`(-1.2, 1)`$ | on the bound |
+| 10 | **A narrow box and equal bounds** (HATFLDC) | 4, 4 | problem 5, with $`x_1 \in [1 - \sqrt{\varepsilon}/10,\ 1 + \sqrt{\varepsilon}/10]`$ and $`\ell_3 = u_3 = 1`$ | $`x_i = 0.9`$, except $`x_1 = \ell_1`$ and $`x_3 = 1`$ | $`(1, 1, 1, 1)`$ |
+| 11 | **Linear function, full rank** (MGH 1 in [`ssqfcn.c`](../examples/ssqfcn.c), from [[MGH81]](#ref-mgh81)), three runs | 5, 10 | $`x_1 \ge c`$, $`c \in \{0, 2\sqrt{\varepsilon}, -2\sqrt{\varepsilon}\}`$ | $`x_i = 1`$ | $`(c, -1, \dots, -1)`$ |
+| 12 | **NONSCOMP** ([`NONSCOMP.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/NONSCOMP.SIF); [[Les91]](#ref-les91)): $`f_1 = x_1 - 1`$, $`f_i = 2(x_i - x_{i-1}^2)`$ (the SIF group scale 0.25 gives the factor 2) | 10, 10; and 25, 25 | $`-100 \le x \le 100`$, and $`x_i \ge 1`$ for odd $`i`$ | $`x_i = 3`$ | $`x = 1`$, zero residual, every bound $`x_i \ge 1`$ active with $`g_i = 0`$ |
+| 13 | **GENROSEB** ([`GENROSEB.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/GENROSEB.SIF), the generalized Rosenbrock function of [[Nas84]](#ref-nas84), problem 5, with bounds): $`f_1 = 1`$ (the SIF constant group), then $`10(x_i - x_{i-1}^2)`$ and $`x_i - 1`$ for $`i = 2, \dots, n`$ | 5, 9 and 10, 19 | $`0.2 \le x \le 0.5`$ | $`x_i = i/(n+1)`$, projected onto the box (the SIF start is outside it) | computed: $`(0.5, t, 0.2, \dots, 0.2)`$, $`t = 0.3193983219241599585\ldots`$ |
+| 14 | **HS25** ([[HS81]](#ref-hs81) problem 25; [`HS25.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/HS25.SIF)): $`f_i = \exp\bigl(-(u_i - x_2)^{x_3}/x_1\bigr) - i/100`$, $`u_i = 25 + (-50\ln(i/100))^{2/3}`$, $`i = 1, \dots, 99`$ | 3, 99 | $`0.1 \le x_1 \le 100`$, $`0 \le x_2 \le 25.6`$, $`0 \le x_3 \le 5`$ | $`(100, 12.5, 3)`$, $`x_1`$ on its upper bound; with `mode` 1 and with `mode` 2 | $`(50, 25, 1.5)`$, zero residual, interior |
+| 15 | **Combustion of propane, full formulation** ([[ACMX92]](#ref-acmx92) section 2.7, [`dcpffj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dcpffj.f), with MINPACK-2's parameters `p` = 40 and `R` = 10): 11 equations in the moles of 10 products and their total, with square roots of products of variables and $`p/x_{11}`$ | 11, 11 | $`x \ge 0`$ | MINPACK-2's $`x_s`$, and $`10\,x_s`$ | computed, all positive, zero residual: $`x_1 = 2.915725423895224`$, $`x_6 = 7.227665908841685 \cdot 10^{-4}`$, $`x_8 = 4.210996933917681 \cdot 10^{-4}`$, $`x_{11} = 27.06223781579009`$ (all 11 to 22 digits in [`tlmbcc.c`](../examples/tlmbcc.c)) |
+| 16 | **Kojima-Shindo** ([[KS86]](#ref-ks86), problem 1), a nonlinear complementarity problem $`x \ge 0`$, $`F(x) \ge 0`$, $`x^\top F(x) = 0`$, as the bounded system $`(F(x) - y,\ x_1 y_1, \dots, x_4 y_4) = 0`$ in $`z = (x, y)`$ (this least-squares form is ours) | 8, 8 | $`z \ge 0`$ | $`x = (2, 2, 2, 2)`$ and $`(1, 0, 0, 1)`$ (their $`(1, -1, -1, 1)`$ projected), $`y = \max(F(x), 0)`$ | $`x^* = (\sqrt6/2, 0, 0, 1/2)`$, $`y^* = F(x^*) = (0, 2 + \sqrt6/2, 0, 0)`$, degenerate: $`x_3 = 0`$ and $`F_3 = 0`$ |
+| 17 | **Moré-Toraldo generator** ([[MT89]](#ref-mt89), as in [[dSTVB18]](#ref-dstvb18) section 5.1), five seeds, as linear least squares (below) | 30, 30 | $`[-1, 1]`$, with $`\ell_j`$ or $`u_j`$ at $`x^*_j`$ for the active variables | about a fraction `nax0` of the variables on a bound, the others at the midpoint | $`x^*`$ by construction |
+| 18 | **DECONVB** ([`DECONVB.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/DECONVB.SIF), a deconvolution problem of J. P. Rasson): $`f_k = \sum_{i=1}^{11} s_i c_{k-i+1} - t_k`$, $`k = 1, \dots, 40`$, with $`c_j = 0`$ for $`j \le 0`$ (the SIF fixes them), padded with 11 zero residuals, since MINPACK needs $`m \ge n`$ | 51, 51 | $`c \ge 0`$, $`0 \le s \le 3`$ | the SIF's: $`c = 0`$, and $`s_6 = 3`$ (41 variables on a bound) | zero residual, not unique |
+| 19 | **LINVERSE** ([`LINVERSE.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/LINVERSE.SIF), with its parameter $`N = 10`$): residuals bilinear in the diagonal $`A_i`$ and subdiagonal $`B_i`$ of a lower bidiagonal matrix, with coefficients $`\sin i \cos j`$ (written out in [`tlmbcc.c`](../examples/tlmbcc.c)) | 19, 27 | $`A_i \ge 10^{-8}`$ | $`-1`$, projected: every $`A_i`$ on its bound | $`\lVert f\rVert ^2 = 6`$, not unique |
+| 20 | **Human heart dipole**, data sets 1 and 3 ([[ACMX92]](#ref-acmx92) section 2.6, [`dhhdfj.f`](https://ftp.mcs.anl.gov/pub/MINPACK-2/tprobs/dhhdfj.f)) | 8, 8 | $`-20 \le x \le 20`$ and $`x_1 \le 0`$ (the tasks `XL` and `XU` of `dhhdfj.f`) | `XS`, projected: for set 1, $`x_1 = 0.299`$ becomes 0 | set 1: interior, zero residual, computed: $`x_1 = -6.32 \cdot 10^{-3}`$ (all 8 to 22 digits in [`tlmbcc.c`](../examples/tlmbcc.c)); set 3: $`\lVert f\rVert  = 2.2 \cdot 10^{-3}`$, on the bound $`x_8 = -20`$ |
+| 21 | **FJS**: our least-squares adaptation of [[FJS97]](#ref-fjs97) (below), on extended Rosenbrock ([[MGH81]](#ref-mgh81) problem 21, $`n = 10`$), Brown badly scaled (problem 4) and Powell singular (problem 13): FJS_EXTROS_A, FJS_BROWNBS_A and _B, FJS_POWSING_B | 10, 15; 2, 4; 4, 5 | a bound at $`\bar x`$ on 8, 2 and 2 variables (below) | the MGH start, projected | $`\bar x`$, by construction |
+| 22 | **PALMER1** ([`PALMER1.SIF`](https://github.com/ralna/sif/blob/54588673de0b7105a0e78d432a767236cbfd27a4/PALMER1.SIF)): $`f_i = A X_i^2 + B/(C + X_i^2/D) - Y_i`$, 31 data points | 4, 31 | $`B, C, D \ge 10^{-5}`$ | $`(1, 1, 1, 1)`$ | not unique: $`\lVert f\rVert ^2 = 11754.6025\ldots`$ on a curve |
+| 23 | **EX14_1_3** (MINLPLib's `ex14_1_3.gms`; [[FP99]](#ref-fp99) problem 14.1.3, from Bullard and Biegler): the GAMS model minimizes the largest $`\lVert e_i\rVert `$, so the residuals are $`e = (10^4 x_1 x_2 - 1,\ e^{-x_1} + e^{-x_2} - 1.001)`$ | 2, 2 | $`5.49 \cdot 10^{-6} \le x_1 \le 4.553`$, $`0.0021961 \le x_2 \le 18.21`$ | the midpoint of the box, and its lower corner | $`(1.45067 \cdot 10^{-5}, 6.89335)`$, interior, zero residual |
+| 24 | **Mathiesen's Walrasian equilibrium** (MCPLIB's `mathinum.gms`, [[Mat87]](#ref-mat87)), with the price $`p_3 = 3`$ fixed as in the GAMS file: $`x = (y, p_1, p_2) \ge 0`$, $`F(x) \ge 0`$, $`x^\top F(x) = 0`$ with $`F = \bigl(p_2 + 3 - p_1,\ y - 0.9(5p_2 + 9)/p_1,\ 5 - y - 0.1(5p_2 + 9)/p_2\bigr)`$, in the least-squares form of problem 16, $`z = (x, w)`$ | 6, 6 | $`z \ge 0`$, and $`p \ge 10^{-3}`$ | GAMS runs 1 and 3, $`(y, p_1, p_2) = (2.5, 5.5, 1.5)`$ and $`(2.5, 1.5, 1.5)`$, $`w = \max(F, 0)`$ | $`x^* = (3, 3.6, 0.6)`$, $`w^* = 0`$ |
+
+What each problem stresses:
+
+1. The curved valley: steps may hit the bound and be shortened, but the solver must leave it, since it is inactive at the solution.
+2. Solutions on a bound with a nonzero residual, approached from either side of the valley.
+3. Linear residuals, so the model is exact and few iterations should be needed.
+4. The $`\sqrt{x_i}`$ terms are undefined (NaN) below 0 and have an infinite derivative at 0, so no trial point or difference step may leave the box, and $`J`$ is unbounded near the lower bounds. The solution is on the bound $`x_2 \le 0.8`$. The analytic Jacobian uses the derivative at $`\sqrt{\varepsilon}`$ below $`\sqrt{\varepsilon}`$ (the forward difference at 0 is of the same order), and the huge-Jacobian variant tests the scaling rules. The lower bound 0, levmar's, puts the singularity of $`d\sqrt{x}/dx`$ on the face; CUTEst's $`10^{-7}`$ keeps the derivative finite in the box.
+5. Inactive bounds, again with $`\sqrt{x_i}`$: the result must match the unbounded solution.
+6. Starting in a corner, with every variable on a bound at the first iteration, and variables over four orders of magnitude, which tests the scaling. [[KYF04]](#ref-kyf04) report 10 iterations and 11 evaluations.
+7. Many bounds becoming active together. cmpfit's shortening adds at most one active bound per step; the Cauchy step can add many. (SciPy's `BroydenTridiagonal` uses a different coefficient in the same family; this test uses the MGH function of [`vecfcn.c`](../examples/vecfcn.c).)
+8. Strict complementarity fails, so identification is not guaranteed; stationarity and the solution are checked.
+9. The first step is cut to about $`100\,\varepsilon`$, in a variable not yet frozen, and the bound is closer than the difference step.
+10. A box narrower than the finite-difference step, and equal bounds.
+11. The first step lands on the bound and leaves the other variables within rounding of $`c`$.
+12. Degenerate by design [[Les91]](#ref-les91): half of the bounds are active at the solution with a zero gradient, and the iterates approach those bounds from inside, where the Newton step overshoots them ($`x_i = 1 - (x_{i-1} - 1)^2`$ after a Newton step that puts $`x_{i-1}`$ at 1). The Jacobian is lower bidiagonal with a condition number of about $`2^{n-1}`$.
+13. A nonzero residual with many active bounds: the box excludes the unconstrained minimizer, and at the solution $`x_1`$ is on its upper bound, $`x_3, \dots, x_n`$ on their lower bounds (all non-degenerate), and only $`x_2`$ is free. The SIF file gives the unconstrained minimum value, not this solution, which was computed: the solvers give this active set in every precision, and the first-order conditions on $`x_2`$ reduce to $`200t^3 + 61t - 26 = 0`$, whose derivative is positive, so $`t`$ is its only real root, computed with 50-digit Newton iterations; the gradient components on the active bounds then have the right signs.
+14. Bad scaling at the start: the residuals there are flat ($`\exp(-(u_i - 12.5)^3/100) \le e^{-22}`$), so the Jacobian columns of $`x_2`$ and $`x_3`$ have norms of about $`10^{-9}`$, and $`x_1`$ starts on a bound. The bound $`x_2 \le 25.6`$ is 0.032 from $`u_{99} = 25.632`$, where $`(u_i - x_2)^{x_3}`$ stops being defined. The SIF file truncates the exponent $`2/3`$ to 0.66666666666; the test uses $`2/3`$, which gives the zero residual at $`(50, 25, 1.5)`$.
+15. Square roots of products of variables and of $`p/x_{11}`$, so the function is undefined outside the box; MINPACK-2 notes that from $`10\,x_s`$ an unconstrained solver is likely to generate an iterate with a negative component. The derivatives of the square roots use the cap of problem 4. MINPACK-2 gives no solution; the one in the table was computed with the three solvers from both starts (the same point, $`\|f\| \approx 10^{-14}`$) and checked independently by Newton's method in 50-digit decimal arithmetic, which converges quadratically from it and moves it by $`3 \cdot 10^{-15}`$; all its components are positive, so no bound is active.
+16. A degenerate complementarity solution: at $`x^*`$, $`x_3 = y_3 = 0`$, both on their bounds, so the residual $`x_3 y_3`$ has a zero gradient there and $`J`$ is singular. Kojima and Shindo's problem has a second, non-degenerate solution, $`x = (1, 0, 3, 0)`$; from both starts, the three solvers reach the degenerate one. A semismooth least-squares formulation, as in [[KP07]](#ref-kp07), would be another test.
+17. Known solutions with a chosen structure. The generator ([[dSTVB18]](#ref-dstvb18) section 5.1, for bound-constrained quadratic programs, `linear` = 0) draws $`x^* \in (-1, 1)^n`$, $`H = G \Lambda G^\top`$ with $`G`$ a product of three Householder reflections and $`\Lambda = \mathrm{diag}(10^{\text{ncond}\,(i-1)/(n-1)})`$, a set of active variables (fraction `naxsol`), of which a fraction `degvar` are degenerate (a zero gradient component $`g^*_i`$) and the others have $`|g^*_i| = 10^{-\theta_i\,\text{ndeg}}`$, $`\theta_i \in (0, 1)`$, and the bounds that make $`x^*`$ stationary. Here $`H`$ is positive definite (`zeroeig` = `negeig` = 0), so $`x^*`$ is the solution, and the problem is written as $`f(x) = J(x - x^*) + \Lambda^{-1/2}G^\top g^*`$ with $`J = \Lambda^{1/2}G^\top`$, so that $`J^\top J = H`$ and the gradient at $`x^*`$ is $`g^*`$: a nonzero residual. The random numbers come from the minimal standard generator of Park and Miller [[PM88]](#ref-pm88), drawn in a fixed order (described in [`tlmbcc.c`](../examples/tlmbcc.c)), so the problems are the same on every platform and in every precision. The five seeds: (1) degenerate, `degvar` = 0.5 (13 of the 16 active bounds degenerate); (2) and (3) nearly degenerate, `ndeg` = 3 and 6 (gradient components on the active bounds down to $`1.3 \cdot 10^{-3}`$ and $`1.9 \cdot 10^{-6}`$), with 10% of the variables on a bound at the start for seed 3; (4) `ncond` = 4, half the variables on a bound at the start; (5) `ncond` = 6, 28 of the 30 bounds active, 90% of the variables on a bound at the start.
+18. A zero residual with minimizers on faces, many variables starting on a bound, and $`n = 51`$. SciPy's `trf`, and cminpack with `mode` 2 under the reject rule of [section 12.2](#122-the-safeguards-repair), stop at a face minimizer with $`\|f\| = 0.058`$ and 20 active bounds.
+19. Nearly degenerate bounds: at the solutions found, six $`A_i`$ are on their bounds with multipliers of $`2 \cdot 10^{-10}`$ to $`5 \cdot 10^{-8}`$; cmpfit stopped at $`\|f\| = 2.685`$, against $`\sqrt 6 = 2.449`$.
+20. Set 1: $`x_1`$ starts on its bound, and the solution is $`0.006`$ inside it; `mode` 1 and `mode` 2 reach different points. Its solution was computed with [`lmder1_bc`](../src/lmder1.c) and refined by Newton's method in 60-digit arithmetic, which converges quadratically from it. Set 3: both zero-residual points lie outside the box, so, contrary to [[ACMX92]](#ref-acmx92), which says that the solutions lie in $`[-20, 20]^8`$, the solution has a nonzero residual, with $`x_8 = -20`$ active and a multiplier of $`2 \cdot 10^{-5}`$ (found by random multistart). From `XS`, every solver of [section 10.4](#104-the-second-hard-set) stops at a local minimizer with $`x_1 = 0`$ and $`x_7 = -20`$, $`\|f\| = 0.10`$.
+21. Known multipliers, from degenerate to 1, with the free variables and the singular or badly scaled directions of the MGH functions (below).
+22. Rank deficiency next to a bound: $`f`$ depends on $`B`$, $`C`$ and $`D`$ only through $`BD`$ and $`CD`$, so $`J`$ has rank 3, and the solutions form a curve that ends on $`C = 10^{-5}`$. Every solver of [section 10.4](#104-the-second-hard-set) but levmar stops with a stationarity measure of $`7 \cdot 10^{-3}`$ to 1.
+23. Bad scaling, $`\|f(x_0)\| = 2 \cdot 10^5`$ from the midpoint. cminpack stops at stationary points on bounds from both starts, from the corner at a local minimizer on $`x_2 = 0.0021961`$ ($`g_2 = 18.6`$, $`\|f\| = 0.95`$), where SciPy (both starts) and cmpfit (from the corner) find the root.
+24. A second complementarity problem, non-degenerate, whose function has poles at $`p = 0`$, next to the bounds.
+
+### A.2 The FJS problems
+
+**The FJS problems.** The generator of [[FJS97]](#ref-fjs97) makes a chosen point $`\bar x`$ stationary on a box with chosen multipliers $`\beta_i`$, by adding $`\pm\beta_i (x_i - \bar x_i)`$ to a function. Our least-squares adaptation takes an MGH residual $`r`$ whose only zero in the box is $`\bar x`$, and appends one residual per bound active at $`\bar x`$ with $`\beta_k \gt 0`$ (on the variable $`i_k`$):
+
+```math
+e_k(x) = 1 + s_k \beta_k \,(x_{i_k} - \bar x_{i_k}), \qquad s_k = \begin{cases} 1 & \text{lower bound},\\ -1 & \text{upper bound}. \end{cases}
+```
+
+In the box, $`s_k (x_{i_k} - \bar x_{i_k}) \ge 0`$, so $`\|f\|^2 \ge K`$, the number of the $`e_k`$, with equality only at $`\bar x`$: $`\bar x`$ is the unique global minimizer in the box, and the gradient there is $`s_k \beta_k`$ on the active bounds. $`\tfrac12 e_k^2`$ is FJS's linear term plus a constant and a curvature $`\beta_k^2`$ that the original does not have; a degenerate bound ($`\beta = 0`$) gets no residual. The four instances of `tlmbcc` start from the MGH starting points, projected onto the box; the box extends from $`\bar x`$ by 3 (extended Rosenbrock), by 4 (Powell singular) or without limit (Brown badly scaled), except on the side of an active bound (no numerical results in the table):
+
+| Instance | $`\bar x`$ | Active bounds at $`\bar x`$ (variable: bound, $`\beta`$) | Free variables | What it stresses |
+|---|---|---|---|---|
+| FJS_EXTROS_A | $`1`$ | $`x_1`$: lower, 1; $`x_2`$: lower, 0; $`x_4`$: upper, 0; $`x_5`$: upper, $`10^{-3}`$; $`x_6`$: upper, 0.1; $`x_7`$: upper, $`10^{-6}`$; $`x_9`$: lower, 0; $`x_{10}`$: lower, $`10^{-4}`$ | $`x_3`$, $`x_8`$ | multipliers from $`10^{-6}`$ to 1, three degenerate bounds, and six variables starting on a bound |
+| FJS_BROWNBS_A | $`(10^6, 2 \cdot 10^{-6})`$ | $`x_1`$: upper, 1; $`x_2`$: lower, 0 | none | $`J^\top J \approx 10^{12}`$ on $`x_2`$, a degenerate bound |
+| FJS_BROWNBS_B | $`(10^6, 2 \cdot 10^{-6})`$ | $`x_1`$: upper, 0; $`x_2`$: lower, $`10^{-2}`$ | none | the same, with the degenerate bound on $`x_1`$ |
+| FJS_POWSING_B | $`0`$ | $`x_1`$: lower, $`10^{-6}`$; $`x_2`$: upper, 0 | $`x_3`$, $`x_4`$ | a degenerate and a nearly degenerate bound, and a singular free subspace: at $`\bar x`$, the Jacobian of $`r`$ in $`(x_3, x_4)`$ has rank 1, so $`x`$ stops about $`10^{-3}`$ from $`\bar x`$, as for Powell singular without bounds |
+
+The instances that the other solvers of [section 10.4](#104-the-second-hard-set) ran follow the same rule, with the same active sets and multipliers, but their definitions were not kept: the instances of `tlmbcc` are reconstructions, and the other solvers' results on FJS instances do not apply to them exactly.
+
+### A.3 The other problems of the second hard set
+
+**The problems.** Each was transcribed from its primary source and checked at its start, and at the solution or another point, against an independent transcription in Python: $`f`$ agrees to $`3.6 \cdot 10^{-15}`$ relative (to $`2.3 \cdot 10^{-13}`$ relative to $`\|f(x_0)\|`$ on EX14_1_7, whose residuals cancel terms of about 200), and the Jacobians agree with central differences to $`5 \cdot 10^{-9}`$ ($`2 \cdot 10^{-6}`$ on FJS_HELIX_A, truncation error near the origin). HHD_$`k`$ is the heart dipole with data set $`k`$; `_MID` and `_LO` are the midpoint and the lower corner of the box. Besides problems 18 to 24:
+- **The CUTEst search.** The classification lines of the SIF files [[SIF]](#ref-sif) list 76 problems `SB..` (sum of squares, bounds only); six are in [`tlmbcc`](../examples/tlmbcc.c) (GENROSEB, HATFLDB, HATFLDC, HS1, HS25, NONSCOMP), and of the other 70, only DECONVB, PALMER1, LINVERSE and TRIGON1B have a bound active at the solution. TRIGON1B was dropped, since its corner solution is reached in 3 evaluations. The others are interior or easy (among them WEEDS, KOEBHELB, YFIT, EXP2B, HATFLDA, POWERSUMB, CHEBYQAD, SCOND1LS, 3PK, SPECAN, HS2 and HS110), multimodal global-optimization boxes (DEVGLA1B and 2B, EGGCRATEB, ELATVIDUB, JUDGEB, PRICE3B and 4B, QINGB, STRTCHDVB, TRIGON2B, WAYSEA1B and 2B, the LEVYMONT problems, SANTALS), the other PALMER problems, or were not checked (FBRAINLS, FBRAIN2LS and BLEACHNG, with large data files; CYCLOOCTLS, whose bounds only fix variables); AIRCRFTB, AIRCRFTB2, BIGGS3, BIGGS5, BOX2 and DECONVU are `SX..`, with fixed variables only.
+- **PALMER1A** ($`n = 6`$, $`m = 35`$), **PALMER1B** (4, 35), **PALMER5B** (9, 12) and **PALMER7A** (6, 13): $`B, C \ge 10^{-5}`$, from 1, interior solutions, kept for context. 5B is ill-conditioned, and 7A has a flat valley ($`B \approx 4.6 \cdot 10^4`$). The SIF solution values of PALMER5B, 6A, 7A, 8A and 5E to 8E are copies of those of 4A or 4E, so they are wrong.
+- **HHD_2, 4 and 5**: HHD_2 has two roots in the box, so no solution check; HHD_4 and HHD_5 have zero-residual interior solutions. From `XS`, every solver stops on HHD_3 to HHD_5 at local minimizers with $`x_1 = 0`$ ($`\|f\| = 0.10`$ to 0.15).
+- **EX14_1_4, 6, 7, 8 and 9** (MINLPLib, from [[FP99]](#ref-fp99), chapter 14), turned into square systems as EX14_1_3, with the bounds of the `.gms` files. EX14_1_6 from the midpoint and EX14_1_7 from the corner were dropped: gradient components there are exactly 0 and stay 0. The `.p1.sol` points of 14_1_6, 14_1_7 and 14_1_8 are not zero-residual points; `.p2`, `.p3` and `.p2` are. 14_1_4 has two interior roots, 14_1_6 (INTBIS) 16, and 14_1_9 (Smith) three, so no solution check, and on its bound $`J`$ has a factor of about $`3 \cdot 10^{-33}`$; 14_1_7 (circuit design) has one root, and from the midpoint every solver stops at $`\|f\| = 0.249`$ with $`x_6 = 10`$ and $`x_7 = 0`$; 14_1_8 (CSTRs) has one root and two interior local minimizers, which every solver reaches.
+- **FJS_ROSEN_A and _B, FJS_HELIX_A and FJS_POWSING_A** (a vertex, with a singular $`J`$): the rule of [appendix A.2](#a2-the-fjs-problems) on Rosenbrock, the helical valley and Powell singular. A first design, with bounds $`x_2 \ge 1`$, had a spurious local minimizer, so its bounds were changed.
+- **Not added:** from MCPLIB, `josephy` (close to Kojima-Shindo), `billups` (in this least-squares form, its start is a local minimizer that is not a solution) and `degen` (easy); COPS 3.0 has no small box-constrained least-squares problems; SciPy's [`lsq_problems.py`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/benchmarks/benchmarks/lsq_problems.py), Ceres's [`nist.cc`](https://github.com/ceres-solver/ceres-solver/blob/5858496d4c74c11df354736fc9493f6fe007f276/examples/nist.cc), GSL's nonlinear least-squares documentation and NIST StRD have no bounds. The test sets of [[KP07]](#ref-kp07) and STRSCNE are behind paywalls and were not read, and the CoDoSol site was unreachable.
+
+## Appendix B. Per-run comparison results
+
+This appendix gives the runs behind the summaries of [sections 10.3](#103-the-hard-set) and [10.4](#104-the-second-hard-set), with the settings and the success criterion given there. The other solvers were run once, on the drivers described there; the cminpack runs are those of the method as it is.
+
+### B.1 The hard set
+
+cminpack, cost in evaluations (lower is better); every run is solved.
+
+| Run | `mode` 1: `lmder_bc` / `lmdif_bc` / `lmstr_bc` (evaluations, lower is better) | `mode` 2: `lmder_bc` / `lmdif_bc` / `lmstr_bc` (evaluations, lower is better) |
+|---|---|---|
+| NONSCOMP n=10 | 133 / 144 / 133 | 89 / 89 / 89 |
+| NONSCOMP n=25 | 287 / 287 / 287 | 339 / 236 / 339 |
+| GENROSEB n=5 | 49 / 49 / 49 | 49 / 49 / 49 |
+| GENROSEB n=10 | 111 / 111 / 111 | 100 / 100 / 100 |
+| HS25 | 80 / 80 / 80 | 83 / 83 / 83 |
+| propane x_s | 61 / 61 / 61 | 61 / 61 / 61 |
+| propane 10x_s | 172 / 172 / 172 | 157 / 146 / 157 |
+| Kojima-Shindo x=2 | 118 / 92 / 109 | 128 / 125 / 119 |
+| Kojima-Shindo x=(1,0,0,1) | 55 / 86 / 82 | 82 / 86 / 82 |
+| M-T seed 1 | 156 / 156 / 187 | 342 / 342 / 342 |
+| M-T seed 2 | 621 / 621 / 621 | 559 / 559 / 559 |
+| M-T seed 3 | 249 / 249 / 249 | 156 / 156 / 156 |
+| M-T seed 4 | 342 / 342 / 342 | 280 / 280 / 311 |
+| M-T seed 5 | 962 / 962 / 931 | 1086 / 962 / 1055 |
+| **total** | 3396 / 3412 / 3414 | 3511 / 3274 / 3502 |
+
+The other solvers, per run. Each cell: solved (**yes**/no), cost (evaluations, lower is better), stationarity (dimensionless, lower is better), and "**k out**" for k calls outside the box (lower is better).
+
+Analytic Jacobians:
+
+| Run | cmpfit | levmar `bc_der` | SciPy `trf` | SciPy `dogbox` | Ceres |
+|---|---|---|---|---|---|
+| NONSCOMP n=10 | **yes** 1055, 0e+00 | **yes** 1079, 1e-10 | no 7030, 5e-08 | **yes** 110, 4e-11 | **yes** 6011, 1e-12 |
+| NONSCOMP n=25 | **yes** 446, 0e+00 | no 26994, 4e-15 | no 632, 1e-06 | **yes** 1482, 1e-08 | no 331, 4e-11 |
+| GENROSEB n=5 | **yes** 86, 4e-07 | **yes** 13850, 2e-08 | **yes** 72, 6e-06 | **yes** 66, 5e-06 | no 584, 1e-02 |
+| GENROSEB n=10 | **yes** 244, 7e-07 | **yes** 17235, 4e-08 | **yes** 121, 5e-07 | **yes** 165, 1e-05 | no 1021, 1e-02 |
+| HS25 | **yes** 169, 4e-15 | no 5001, 1e-08 | **yes** 86, 2e-11 | no 4, 1e-08 | **yes** 110, 5e-11 |
+| propane x_s | **yes** 62, 4e-15 | **yes** 253, 2e-11 | **yes** 228, 4e-10 | **yes** 60, 2e-13 | **yes** 356, 6e-11 |
+| propane 10x_s | **yes** 62, 2e-19 | no 391148, 7e-01 | **yes** 180, 3e-12 | **yes** 60, 2e-13 | **yes** 559, 9e-13 |
+| Kojima-Shindo x=2 | **yes** 83, 9e-15 | no 26764, 5e-03 | no 189, 4e-05 | **yes** 90, 9e-12 | no 1245, 2e-02 |
+| Kojima-Shindo x=(1,0,0,1) | **yes** 65, 6e-15 | no 25588, 5e-04 | no 144, 3e-05 | no 28, 1e-01 | no 1228, 7e-07 |
+| M-T seed 1 | **yes** 249, 9e-15 | **yes** 18600, 2e-08 | **yes** 558, 2e-05 | **yes** 248, 3e-15 | no 3005, 2e-01 |
+| M-T seed 2 | **yes** 1520, 6e-17 | **yes** 14629, 9e-09 | **yes** 496, 1e-07 | no 93000, 4e-02 | no 3071, 1e-01 |
+| M-T seed 3 | **yes** 560, 4e-06 | **yes** 15566, 3e-09 | **yes** 558, 5e-06 | **yes** 1023, 2e-04 | no 2832, 9e-02 |
+| M-T seed 4 | **yes** 1024, 5e-15 | no 35054, 1e-02 | **yes** 930, 1e-05 | no 248, 7e-04 | no 3956, 5e-02 |
+| M-T seed 5 | **yes** 2202, 2e-13 | no 32399, 9e-02 | **yes** 1736, 2e-07 | no 279, 6e-05 | no 4627, 3e-01 |
+
+Finite differences:
+
+| Run | cmpfit | levmar `bc_dif` | SciPy `trf` | SciPy `dogbox` | lmfit-py | Ceres |
+|---|---|---|---|---|---|---|
+| NONSCOMP n=10 | **yes** 1055, 0e+00 | **yes** 1189, 2e-09 | no 7030, 5e-08 | **yes** 110, 7e-11 | **yes** 22003, 3e-07 | **yes** 6501, 3e-12 |
+| NONSCOMP n=25 | **yes** 314, 0e+00 | no 27994, 3e-12 | no 632, 1e-06 | **yes** 1482, 2e-08 | no 886, 7e-10 | no 344, 5e-11 |
+| GENROSEB n=5 | **yes** 86, 4e-07 | **yes** 3076, 2e-05, **47 out** | **yes** 72, 6e-06 | **yes** 66, 5e-06 | no 51, 2e-02 | no 693, 1e-02, **257 out** |
+| GENROSEB n=10 | **yes** 244, 7e-07 | **yes** 2591, 1e-05, **34 out** | **yes** 121, 5e-07 | **yes** 165, 1e-05 | no 65, 1e-02 | no 1120, 1e-02, **217 out** |
+| HS25 | **yes** 219, 4e-15 | no 6001, 1e-08, **1000 out** | **yes** 70, 4e-09 | no 4, 1e-08 | no 22, 5e-01 | **yes** 139, 1e-13, **18 out** |
+| propane x_s | **yes** 62, 1e-14 | **yes** 274, 1e-12 | **yes** 228, 4e-10 | **yes** 60, 1e-13 | **yes** 64, 3e-12 | **yes** 387, 4e-13 |
+| propane 10x_s | **yes** 62, 2e-14 | no 1592, 7e-01 | **yes** 180, 3e-12 | **yes** 60, 2e-13 | **yes** 100, 2e-13 | **yes** 595, 6e-11 |
+| Kojima-Shindo x=2 | **yes** 83, 3e-15 | no 27770, 5e-03 | no 189, 4e-05 | **yes** 90, 9e-12 | **yes** 2735, 1e-11 | no 1403, 2e-02 |
+| Kojima-Shindo x=(1,0,0,1) | **yes** 65, 2e-14 | no 26588, 5e-04 | no 144, 3e-05 | **yes** 72, 1e-10 | **yes** 193, 3e-12 | no 1374, 7e-07 |
+| M-T seed 1 | **yes** 250, 3e-08 | **yes** 20027, 2e-09, **2531 out** | **yes** 558, 2e-05 | **yes** 279, 5e-09 | no 36597, 2e-04 | no 3104, 2e-01, **361 out** |
+| M-T seed 2 | **yes** 1552, 9e-09 | **yes** 12898, 7e-09, **1746 out** | **yes** 496, 1e-07 | no 93000, 4e-02 | no 35, 2e-02 | no 3172, 1e-01, **518 out** |
+| M-T seed 3 | **yes** 560, 5e-06 | **yes** 17212, 2e-10, **1623 out** | **yes** 558, 5e-06 | **yes** 1023, 2e-04 | no 13325, 1e-04 | no 2925, 9e-02, **138 out** |
+| M-T seed 4 | **yes** 1339, 1e-09 | no 35854, 1e-02, **8246 out** | **yes** 930, 1e-05 | no 248, 7e-04 | no 2132, 1e-02 | no 4086, 5e-02, **1005 out** |
+| M-T seed 5 | **yes** 2110, 2e-08 | no 33399, 9e-02, **6613 out** | **yes** 1364, 2e-07 | no 279, 6e-05 | **yes** 5617, 5e-06 | no 4779, 3e-01, **1153 out** |
+
+### B.2 The second hard set
+
+cminpack, on the problems of `tlmbcc` for problems 18 to 24 and on reconstructions of the other runs ([section 10.4](#104-the-second-hard-set)); cost in evaluations (lower is better), struck out when the run is not solved.
+
+| Run | `lmder_bc` | `lmstr_bc` | `lmdif_bc` | `lmder_bc` mode 2 | `lmstr_bc` mode 2 | `lmdif_bc` mode 2 |
+|---|---|---|---|---|---|---|
+| DECONVB | 2917 | 1665 | 234 | 3381 | 2029 | 379 |
+| PALMER1 | ~~90~~ | ~~90~~ | ~~90~~ | ~~161~~ | ~~159~~ | ~~172~~ |
+| PALMER1A | 103 | 103 | 103 | 334 | 334 | 348 |
+| PALMER1B | 70 | 70 | 70 | 121 | 121 | 121 |
+| PALMER5B | 4708 | 4708 | ~~2003~~ | 3089 | 3089 | ~~2004~~ |
+| PALMER7A | ~~3916~~ | ~~3916~~ | ~~1406~~ | ~~3958~~ | ~~3958~~ | ~~1402~~ |
+| LINVERSE | 345 | 345 | 503 | 308 | 308 | 730 |
+| HHD_1 | 150 | 150 | 150 | ~~535~~ | ~~535~~ | ~~535~~ |
+| HHD_2 | 37 | 37 | 37 | 37 | 37 | 37 |
+| HHD_3 | ~~768~~ | ~~768~~ | ~~768~~ | ~~846~~ | ~~846~~ | ~~846~~ |
+| HHD_4 | ~~960~~ | ~~960~~ | ~~960~~ | ~~891~~ | ~~891~~ | ~~891~~ |
+| HHD_5 | ~~659~~ | ~~659~~ | ~~659~~ | ~~894~~ | ~~894~~ | ~~894~~ |
+| EX14_1_3_MID | ~~10~~ | ~~10~~ | ~~10~~ | ~~10~~ | ~~10~~ | ~~10~~ |
+| EX14_1_3_LO | ~~21~~ | ~~21~~ | ~~21~~ | ~~21~~ | ~~21~~ | ~~21~~ |
+| EX14_1_4_MID | 19 | 19 | 19 | 26 | 26 | 26 |
+| EX14_1_4_LO | 19 | 19 | 19 | 16 | 16 | 16 |
+| EX14_1_6_LO | 64 | 64 | 64 | 64 | 64 | 64 |
+| EX14_1_7_MID | ~~307~~ | ~~307~~ | ~~327~~ | ~~1213~~ | ~~392~~ | ~~419~~ |
+| EX14_1_8_MID | ~~51~~ | ~~51~~ | ~~51~~ | ~~63~~ | ~~63~~ | ~~63~~ |
+| EX14_1_8_LO | ~~43~~ | ~~43~~ | ~~43~~ | ~~43~~ | ~~43~~ | ~~43~~ |
+| EX14_1_9_MID | 21 | 21 | 21 | 21 | 21 | 21 |
+| EX14_1_9_LO | 14 | 14 | 12 | 11 | 11 | 11 |
+| FJS_ROSEN_A | 43 | 43 | 43 | 49 | 49 | 49 |
+| FJS_ROSEN_B | 54 | 54 | 54 | 62 | 62 | 62 |
+| FJS_HELIX_A | 20 | 21 | 20 | 16 | 17 | 16 |
+| FJS_POWSING_A | 25 | 25 | 25 | 25 | 25 | 25 |
+| FJS_POWSING_B | ~~56~~ | ~~56~~ | 57 | ~~56~~ | ~~56~~ | 57 |
+| FJS_BROWNBS_A | 46 | 46 | 46 | 58 | 58 | 64 |
+| FJS_BROWNBS_B | 45 | 45 | 45 | 57 | 57 | 63 |
+| FJS_EXTROS_A | 169 | 169 | 169 | 204 | 204 | 204 |
+| MATHIESEN_1 | 43 | 50 | 43 | 43 | 43 | 52 |
+| MATHIESEN_3 | 101 | 108 | 94 | 101 | 94 | 126 |
+
+The other solvers, per run, on their own drivers, whose FJS and Mathiesen instances differ from the reconstructions above. Each cell: solved (**yes**/no), cost (evaluations, lower is better), stationarity (dimensionless, lower is better; rounded to one digit, while the counts of [section 10.4](#104-the-second-hard-set) use the unrounded values, so a cell printed `1e-06` may be above $`10^{-6}`$), and "**k out**" for k calls outside the box (lower is better).
+
+Analytic Jacobians:
+
+| Run | cmpfit | levmar `bc_der` | SciPy `trf` | SciPy `dogbox` | Ceres |
+|---|---|---|---|---|---|
+| DECONVB | no 10425, 3e-08 | no 57190, 5e-07 | no 1196, 3e-09 | no 104, 9e-01 | no 5871, 6e-05 |
+| PALMER1 | no 126, 8e-03 | **yes** 59946, 5e-04 | no 85, 7e-01 | no 160, 9e-01 | no 136, 1e+00 |
+| PALMER1A | **yes** 115, 6e-08 | **yes** 2727, 4e-06 | **yes** 127, 6e-06 | **yes** 251, 1e-06 | no 636, 1e-02 |
+| PALMER1B | **yes** 78, 2e-07 | **yes** 1645, 7e-06 | **yes** 65, 1e-06 | **yes** 60, 1e-06 | **yes** 137, 2e-04 |
+| PALMER5B | no 2025, 4e-01 | no 12954, 3e-02 | **yes** 1675, 1e-05 | **yes** 397, 6e-06 | no 25957, 3e-01 |
+| PALMER7A | no 1458, 1e-01 | no 7689, 4e-01 | no 3312, 9e-02 | **yes** 490, 4e-06 | no 13102, 3e-01 |
+| LINVERSE | no 283, 3e-01 | **yes** 22549, 4e-04 | no 2892, 8e-04 | no 13217, 2e-02 | no 1413, 3e-03 |
+| HHD_1 | **yes** 158, 4e-15 | no 11787, 4e-03 | no 856, 4e-08 | no 487, 1e-07 | no 1504, 2e-01 |
+| HHD_2 | **yes** 47, 4e-14 | **yes** 37, 6e-12 | **yes** 54, 6e-11 | **yes** 45, 4e-14 | **yes** 85, 1e-09 |
+| HHD_3 | no 781, 5e-10 | no 74817, 8e-04 | no 1107, 3e-03 | no 791, 2e-03 | no 1502, 2e-01 |
+| HHD_4 | no 971, 6e-10 | no 51774, 3e-03 | no 2005, 9e-05 | no 472, 1e-06 | no 1380, 1e-01 |
+| HHD_5 | no 668, 5e-07 | no 38600, 3e-03 | no 1038, 2e-05 | no 367, 2e-05 | no 1317, 3e-02 |
+| EX14_1_3_MID | no 13, 8e-12 | no 4056, 2e-07 | **yes** 208, 1e-10 | **yes** 22, 7e-12 | **yes** 156, 6e-10 |
+| EX14_1_3_LO | **yes** 109, 4e-12 | **yes** 1432, 2e-07 | **yes** 160, 3e-11 | **yes** 108, 9e-12 | **yes** 248, 3e-10 |
+| EX14_1_4_MID | **yes** 23, 0e+00 | **yes** 16, 1e-09 | **yes** 21, 2e-12 | **yes** 18, 1e-09 | **yes** 30, 1e-09 |
+| EX14_1_4_LO | **yes** 20, 9e-16 | **yes** 13, 1e-10 | **yes** 24, 3e-10 | **yes** 18, 1e-15 | **yes** 22, 3e-13 |
+| EX14_1_6_LO | **yes** 65, 2e-16 | **yes** 55, 4e-12 | **yes** 90, 6e-15 | **yes** 90, 6e-11 | **yes** 102, 1e-09 |
+| EX14_1_7_MID | no 377, 5e-09 | no 48308, 7e-01 | no 437, 3e-09 | no 243, 5e-07 | no 1406, 5e-02 |
+| EX14_1_8_MID | no 66, 4e-07 | no 6059, 9e-07 | no 77, 7e-08 | no 55, 2e-07 | no 80, 1e-07 |
+| EX14_1_8_LO | no 43, 4e-08 | no 1148, 4e-10 | no 147, 9e-06 | no 50, 5e-06 | no 928, 4e-02 |
+| EX14_1_9_MID | **yes** 22, 0e+00 | **yes** 39, 1e-10 | **yes** 22, 0e+00 | **yes** 20, 1e-11 | **yes** 28, 1e-11 |
+| EX14_1_9_LO | **yes** 12, 0e+00 | **yes** 21, 6e-14 | **yes** 12, 4e-12 | no 10, 1e-10 | **yes** 13, 0e+00 |
+| FJS_ROSEN_A | **yes** 44, 0e+00 | **yes** 162, 0e+00 | **yes** 80, 5e-06 | **yes** 55, 0e+00 | **yes** 81, 0e+00 |
+| FJS_ROSEN_B | **yes** 54, 0e+00 | **yes** 76, 0e+00 | **yes** 81, 2e-09 | **yes** 68, 0e+00 | **yes** 89, 0e+00 |
+| FJS_HELIX_A | **yes** 21, 0e+00 | **yes** 36, 0e+00 | **yes** 88, 2e-06 | **yes** 20, 0e+00 | **yes** 24, 0e+00 |
+| FJS_POWSING_A | **yes** 31, 1e-12 | **yes** 15, 0e+00 | **yes** 90, 3e-06 | **yes** 55, 9e-13 | **yes** 22, 0e+00 |
+| FJS_POWSING_B | **yes** 78, 1e-15 | no 10901, 9e-06 | no 90, 1e-06 | no 50, 2e-05 | no 72, 8e-05 |
+| FJS_BROWNBS_A | **yes** 46, 5e-11 | no 4001, 5e-01 | **yes** 105, 7e-06 | **yes** 111, 5e-11 | **yes** 17, 5e-11 |
+| FJS_BROWNBS_B | **yes** 46, 0e+00 | no 4001, 1e+00 | no 108, 8e-03 | **yes** 117, 0e+00 | **yes** 20, 1e-04 |
+| FJS_EXTROS_A | **yes** 293, 0e+00 | **yes** 15365, 4e-07 | **yes** 401, 1e-05 | **yes** 247, 1e-05 | no 591, 4e-03 |
+| MATHIESEN_1 | **yes** 44, 0e+00 | **yes** 36, 1e-09 | no 126, 1e-05 | **yes** 42, 2e-10 | **yes** 78, 2e-10 |
+| MATHIESEN_3 | **yes** 87, 9e-16 | **yes** 84, 3e-10 | no 126, 1e-05 | **yes** 85, 1e-12 | **yes** 116, 6e-13 |
+
+Finite differences:
+
+| Run | cmpfit | levmar `bc_dif` | SciPy `trf` | SciPy `dogbox` | lmfit-py | Ceres |
+|---|---|---|---|---|---|---|
+| DECONVB | **yes** 1410, 7e-10 | no 58190, 5e-07, **1000 out** | no 1196, 6e-09 | no 104, 9e-01 | no 104003, 8e-04 | no 5985, 6e-05, **37 out** |
+| PALMER1 | no 165, 3e-02 | no 4824, 7e-02 | no 81, 5e-01 | no 1976, 9e-01 | no 197, 9e-01 | no 167, 1e+00 |
+| PALMER1A | **yes** 108, 3e-07 | **yes** 2152, 2e-05 | **yes** 127, 6e-06 | **yes** 251, 2e-06 | **yes** 669, 3e-06 | no 736, 1e-02 |
+| PALMER1B | **yes** 78, 1e-07 | **yes** 1938, 1e-04 | **yes** 65, 1e-06 | **yes** 60, 1e-07 | **yes** 90, 5e-05 | **yes** 169, 2e-04 |
+| PALMER5B | no 2023, 4e-01 | no 13693, 2e-02 | **yes** 1675, 1e-05 | **yes** 407, 3e-05 | no 194, 1e-03 | no 28650, 3e-01 |
+| PALMER7A | no 1458, 4e-01 | no 8689, 4e-01 | no 3306, 9e-02 | no 790, 1e-01 | no 88, 2e-03 | no 3191, 7e-02 |
+| LINVERSE | no 816, 5e-04 | no 23524, 3e-03 | no 2892, 8e-04 | no 18935, 4e-02 | no 33, 6e-01 | no 1486, 3e-03 |
+| HHD_1 | **yes** 158, 4e-15 | no 12788, 6e-03, **1000 out** | no 856, 3e-08 | no 488, 1e-07 | no 21, 2e-01 | no 1683, 2e-01, **165 out** |
+| HHD_2 | **yes** 47, 8e-14 | **yes** 41, 2e-10 | **yes** 54, 6e-11 | **yes** 45, 8e-14 | **yes** 40, 3e-12 | **yes** 95, 2e-09 |
+| HHD_3 | no 781, 4e-08 | no 77036, 1e-02, **44 out** | no 1107, 3e-03 | no 791, 2e-03 | no 1528, 2e-04 | no 1679, 2e-01, **176 out** |
+| HHD_4 | no 961, 7e-06 | no 50116, 2e-03, **339 out** | no 2016, 8e-07 | no 473, 1e-06 | no 3752, 3e-05 | no 1543, 1e-01, **159 out** |
+| HHD_5 | no 668, 5e-07 | no 49468, 5e-03, **255 out** | no 1038, 2e-05 | no 367, 2e-05 | no 774, 4e-05 | no 1473, 3e-02, **150 out** |
+| EX14_1_3_MID | no 14, 1e-09 | no 4997, 2e-07 | **yes** 208, 1e-10 | **yes** 22, 8e-12 | **yes** 70, 9e-06 | **yes** 219, 6e-10 |
+| EX14_1_3_LO | **yes** 109, 6e-12 | **yes** 1483, 1e-07 | **yes** 160, 3e-11 | **yes** 108, 4e-12 | **yes** 111, 8e-06 | **yes** 355, 3e-10 |
+| EX14_1_4_MID | **yes** 23, 0e+00 | **yes** 25, 2e-12 | **yes** 21, 2e-12 | **yes** 18, 1e-09 | **yes** 25, 4e-16 | **yes** 42, 1e-09 |
+| EX14_1_4_LO | **yes** 20, 0e+00 | **yes** 17, 5e-10 | **yes** 24, 3e-10 | **yes** 18, 0e+00 | no 61, 1e-05 | **yes** 31, 3e-13 |
+| EX14_1_6_LO | **yes** 65, 6e-17 | **yes** 61, 4e-12, **2 out** | **yes** 90, 6e-15 | **yes** 90, 6e-11 | **yes** 131, 4e-10 | **yes** 114, 1e-09, **4 out** |
+| EX14_1_7_MID | no 367, 2e-07 | no 49271, 7e-01 | no 437, 2e-07 | no 243, 6e-07 | no 981, 5e-05 | no 1556, 5e-02, **456 out** |
+| EX14_1_8_MID | no 66, 4e-07 | no 1398, 3e-07 | no 77, 9e-08 | no 55, 2e-07 | no 87, 1e-07 | no 113, 5e-08 |
+| EX14_1_8_LO | no 40, 4e-08 | no 1804, 3e-06 | no 151, 7e-06 | no 50, 5e-06 | no 136, 7e-06 | no 959, 4e-02, **20 out** |
+| EX14_1_9_MID | **yes** 22, 0e+00 | **yes** 58, 4e-10 | **yes** 22, 0e+00 | **yes** 20, 1e-11 | **yes** 28, 0e+00 | **yes** 47, 7e-11 |
+| EX14_1_9_LO | **yes** 12, 0e+00 | **yes** 31, 6e-14 | **yes** 12, 4e-12 | no 10, 1e-10 | **yes** 43, 0e+00 | **yes** 22, 0e+00 |
+| FJS_ROSEN_A | **yes** 44, 0e+00 | **yes** 190, 0e+00, **3 out** | **yes** 80, 5e-06 | **yes** 55, 0e+00 | no 18, 5e-02 | **yes** 117, 0e+00, **14 out** |
+| FJS_ROSEN_B | **yes** 54, 0e+00 | **yes** 92, 0e+00, **3 out** | **yes** 81, 2e-09 | **yes** 68, 0e+00 | no 16, 1e-01 | **yes** 122, 0e+00, **5 out** |
+| FJS_HELIX_A | no 14, 1e-02 | **yes** 44, 0e+00, **12 out** | **yes** 88, 2e-06 | **yes** 20, 0e+00 | **yes** 119, 7e-06 | **yes** 31, 0e+00, **13 out** |
+| FJS_POWSING_A | **yes** 31, 3e-13 | **yes** 18, 0e+00, **1 out** | **yes** 90, 3e-06 | **yes** 55, 9e-13 | no 1896, 5e-04 | **yes** 27, 0e+00, **2 out** |
+| FJS_POWSING_B | no 57, 3e-06 | no 11967, 7e-06 | no 90, 1e-06 | no 50, 2e-05 | no 66, 5e-05 | no 88, 8e-05 |
+| FJS_BROWNBS_A | **yes** 106, 5e-11 | no 5001, 5e-01 | **yes** 105, 7e-06 | **yes** 123, 5e-11 | no 61, 7e-08 | **yes** 24, 5e-11, **2 out** |
+| FJS_BROWNBS_B | **yes** 49, 0e+00 | no 5001, 1e+00 | no 108, 8e-03 | **yes** 125, 5e-04 | no 64, 2e-10 | **yes** 28, 1e-04, **3 out** |
+| FJS_EXTROS_A | **yes** 293, 4e-13 | **yes** 16315, 4e-07, **7884 out** | **yes** 401, 1e-05 | **yes** 258, 1e-05 | no 23, 4e-02 | no 648, 4e-03, **86 out** |
+| MATHIESEN_1 | **yes** 44, 1e-15 | **yes** 41, 4e-09 | no 126, 1e-05 | **yes** 42, 2e-10 | **yes** 151, 7e-13 | **yes** 90, 2e-10 |
+| MATHIESEN_3 | **yes** 87, 6e-16 | **yes** 95, 2e-10 | no 126, 1e-05 | **yes** 86, 5e-24 | **yes** 137, 7e-13 | **yes** 134, 4e-13 |
+
+**Not verified:** the results are from one platform and compiler, and several runs change with multiply-add contraction (DECONVB: [appendix C.4](#c4-the-fixing-rule)); most reference solutions are computed, not published; the EX14 starts are ours, and the handbook's were not checked; the FJS problems are our adaptation, not the TOMS 774 generator; costs count an analytic Jacobian as $`n`$ evaluations even when $`f`$ comes with it (cmpfit with `side` = 3, Ceres), and Ceres's extra Jacobian evaluations were not traced.
+
+## Appendix C. Evidence for the adopted rules
+
+This appendix gives the measurements behind some decisions of [section 12](#12-alternatives-considered) that its tables summarize. Unless stated otherwise, they are in double precision with Apple clang on arm64, with the settings of [section 10.2](#102-test-sets-and-success-criterion).
+
+### C.1 The Cauchy search
+
+The halvings of the search of [section 5.8](#58-the-cauchy-step) were counted with an instrumented copy of the library (not in the repository), before the last try was added, and the effect of the last try afterwards. Counts are numbers of runs or of searches; no direction is better.
+
+| Set (runs) | Cauchy searches (count) | Runs where the 60 halvings ran out (count) | Where | Last-try successes (of the searches that ran out) |
+|---|---|---|---|---|
+| hard set (84) | 1622 | 6 | only in the last two steps of a run | 4 of 109, over both sets |
+| MGH probe (774) | 42394 | 43 | only in the last two steps of a run, except 4 runs on Bard (MGH 8, $`n = 3`$, a bound on $`x_1`$, no minimizer in the box), 15 to 17 times each | |
+
+The most halvings in a solved run were 56, on Kojima-Shindo from $`(1, 0, 0, 1)`$ with [`lmder_bc`](../src/lmder.c). The last try changed no result on the hard set or the MGH probe. In [`tlmbcc`](../examples/tlmbcc.c), it fires 19 times in double precision and 82 times with the x87 long double, and changes 2 runs in double precision (HATFLDB with the huge Jacobian, [`lmstr1_bc`](../src/lmstr1.c) from $`x_2 = 0`$ and [`lmstr_bc`](../src/lmstr.c) with `mode` 2 from there, which become cheaper) and 7 with the x87 long double (HATFLDB with the huge Jacobian, and Kojima-Shindo from $`x = 2`$ with [`lmder1_bc`](../src/lmder1.c), which becomes dearer); all still pass. At a converged point, the last try can find a decrease at rounding level and so delay the final stop. The scale-back of [section 5.4](#54-the-levenberg-marquardt-step-and-the-scale-back) never fired in these tests, and the largest $`\|Ds\|/\Delta`$ of a repaired step, measured with zeroing instead of the fixing rule, was 1.093, against the bound 1.49 of H1 ([section 9.2](#92-the-hypotheses-of-the-theory)).
+
+### C.2 The scaling
+
+The rules of [section 5.3](#53-the-scaling), measured in `tlmbcc` calls (lower is better) when each was added to a method with the reject rule of [section 12.2](#122-the-safeguards-repair) and a single radius; later changes alter these counts, and `tlmbcc` prints the current ones. HATFLDB has its derivative of $`\sqrt{x}`$ capped at $`x = c`$. The first rule ($`d_j`$ not updated on a bound), from the standard start with `lmder1_bc`:
+
+| Cap $`c`$ | Calls without the rule (lower is better) | Calls with the rule (lower is better) |
+|---|---|---|
+| $`\sqrt{\varepsilon}`$ | 48 | 36 |
+| $`\varepsilon`$ | 83 | 55 |
+| $`10^{-30}`$ | 137 | 87 |
+| $`\varepsilon^2`$ | wrong point (`info` 1) | 87 |
+
+On the MGH problems with inactive or halfway bounds, no run changed between pass and fail, and the evaluation totals changed by $`-0.1\%`$ to $`+7\%`$, almost all on MGH 14 from $`100\,x_0`$, which is not stationary either way. The second rule ($`d_j = 1`$ at the first iteration for a variable on a bound), from $`x_3 = 0`$:
+
+| Cap $`c`$ | `lmder1_bc` without (calls, lower is better) | `lmder1_bc` with the rule | `lmstr1_bc` without | `lmstr1_bc` with the rule |
+|---|---|---|---|---|
+| $`\sqrt{\varepsilon}`$ | 968 | 38 | 2411 | 92 |
+| $`\varepsilon`$ | wrong point (`info` 1) | 58 | wrong point (`info` 1) | 142 |
+| $`10^{-30}`$ | wrong point (`info` 2) | 102 | wrong point (`info` 2) | 252 |
+| $`\varepsilon^2`$ | wrong point (`info` 2) | 106 | wrong point (`info` 2) | 262 |
+
+With the second rule, [`lmdif1_bc`](../src/lmdif1.c), whose differences do not see the cap, went from 151 to 92 calls, and combustion (problem 6), where every variable starts on its lower bound, became cheaper with the three solvers, with the same solution.
+
+The column norm as the scale of a variable that leaves its bound ([section 12.4](#124-the-scaling-and-the-xtol-test)), against the adopted method; the changed runs are those where a variable starts on a bound and its column norm is below 1 once it leaves (combustion and HS25). Costs, lower is better:
+
+| Set | Runs | Changed | Cost, adopted rule | Cost, column norm |
+|---|---|---|---|---|
+| hard set, `mode` 1, `lmder_bc` / `lmdif_bc` / `lmstr_bc` (evaluations) | 42 | 3 (HS25, 80 to 71 each) | 5668 / 5726 / 5593 | 5659 / 5717 / 5584 |
+| hard set, `mode` 2 (evaluations) | 42 | 0 ($`D`$ is the user's) | 7099 / 6444 / 7078 | 7099 / 6444 / 7078 |
+| `tlmbcc`, double (calls) | 205 | 6 | 51555 | 51327 |
+| `tlmbcc`, single (calls) | 202 | 5 | 35037 | 34694 |
+| MGH probe (evaluations) | 774 | 0 | 408038 | 408038 |
+
+Every row was measured with zeroing instead of the fixing rule. Testing $`d_j = 1`$ exactly, instead of a flag, needs no storage, but a variable whose column norm is exactly 1 could then decrease its scale again, which weakens the bound on $`D`$ that H5 uses.
+
+### C.3 The rules that a single radius and the reject rule lacked
+
+The repair, $`\Delta_L`$, the rescaling of the radii and the `xtol` test of [section 5.12](#512-the-stopping-tests) were each added against a run of `tlmbcc` that failed with the reject rule of [section 12.2](#122-the-safeguards-repair) and a single radius. The table gives the outcome of these runs with those rules and with the adopted method, in evaluations (lower is better); the outcome alone is given where the earlier cost was counted otherwise.
+
+| Failure | Run | Solver | Reject rule, single radius | Adopted method (evaluations) |
+|---|---|---|---|---|
+| slow progress next to a bound | HATFLDB from $`x_2 = 0`$ | [`lmder1_bc`](../src/lmder1.c) / [`lmdif1_bc`](../src/lmdif1.c) / [`lmstr1_bc`](../src/lmstr1.c) | `maxfev`, far from the solution (each) | 101 / 101 / 101 |
+| | Moré-Toraldo seed 5 | `lmder_bc`, `mode` 1 / `lmdif1_bc` | 5550 / 5891 (of 6200 allowed) | 962 / 962 |
+| false stop at the start | HATFLDB with the huge Jacobian, from $`x_3 = x_4 = 0`$ | `lmder1_bc` / `lmstr1_bc` / [`lmder_bc`](../src/lmder.c), `mode` 2 | `info` 2 at the start (each) | 243 / 243 / 92 |
+| stall in a curved valley | NONSCOMP, $`n = 25`$ | the three short forms | `maxfev`, far from the solution | 287 / 287 / 287 |
+| | NONSCOMP, $`n = 10`$, long forms | `lmder_bc` / `lmdif_bc` / `lmstr_bc` | 1352 / 1362 / 1362 | 133 / 144 / 133 |
+| false stop from a flat start | HS25, `mode` 1, long forms | the same | 13 each, `info` 2 at a wrong point | 80 / 80 / 80 |
+
+**Slow progress next to a bound.** When a variable is close to a bound but neither on it nor frozen, the LM step can point outward in it, and the whole step is scaled by a small $`\alpha`$. At the next iteration, zeroing the outward component can leave a step that increases the model, so the safeguard takes the Cauchy step, which moves the variable off the bound again. On HATFLDB from $`x_2 = 0`$, $`x_2`$ alternated between $`0.8`$ and $`0.8 - 2.3 \cdot 10^{-6}`$, the LM step was scaled by $`\alpha \approx 3 \cdot 10^{-5}`$, and the radius, about 640, never bound. On seed 5, 176 of the 178 steps of `lmder1_bc` were shortened and 139 replaced by the Cauchy step, all 111 rejections for a bound of the Cauchy point left. The repair keeps most of those steps, and $`\Delta_L`$ makes the next LM steps short enough to fit in the box.
+
+**A false stop at the start.** From $`x_3 = x_4 = 0`$ with the derivative capped at $`\varepsilon^2`$, $`x_4`$ is on its bound with $`g_4 = 0`$, so it is not frozen, and the Cauchy point leaves it there. The LM step moved $`x_4`$ by about $`10^{-30}`$, and the reject rule replaced it, although its model decrease was about 160 times that of the Cauchy step. The Cauchy step needed 52 to 55 halvings, since $`d_3 = 1`$ under a column of norm about $`10^{15}`$, and moved $`x_3`$ by $`3 \cdot 10^{-16}`$; the poor-step rule then made $`\Delta`$ of order $`10^{-15}`$, and the `xtol` test stopped the solver. The repair puts $`x_4`$ back on its bound and keeps the rest of the LM step.
+
+**A stall in a curved valley.** NONSCOMP with $`n = 25`$, from $`x = 3`$: the first steps were cut by the bound $`x_{25} \ge 1`$ ($`\alpha = 3 \cdot 10^{-4}`$, then $`2 \cdot 10^{-3}`$) and replaced by Cauchy steps, which led the iterates into the valley of [section 11.1](#111-minpacks-stall-at-a-constant-radius), where every step was a full LM step with $`\|Dp\| = 0.93\,\Delta`$ and $`\rho = 0.595`$, so MINPACK kept $`\Delta = 9.5 \cdot 10^{-5}`$. With $`\Delta_L`$, the steps after the first shortened ones fit in the box, and the iterates no longer enter the valley.
+
+**A false stop from a flat start.** HS25 from $`(100, 12.5, 3)`$ with `mode` 1: the flat residuals give $`x_2`$ and $`x_3`$ scales of about $`8 \cdot 10^{-10}`$ and $`9 \cdot 10^{-9}`$, while $`x_1`$, on its bound, has the provisional scale 1. After a full Gauss-Newton step, MINPACK's rule set $`\Delta = 2\|Ds\| = 3.7 \cdot 10^{-8}`$, while $`\|Dx\| = 100`$ came from the provisional scale of $`x_1`$, and the `xtol` test stopped the solver at $`(100, 25.6, 2.828)`$; the unbounded [`lmder1`](../src/lmder1.c) stops at a wrong point too. The rescaling of the radii and the `xtol` test that leaves out the provisional scales address the two factors; each alone is not enough. cmpfit's tolerances of $`10^{-10}`$, or `mode` 2, also avoid this stop, and with cminpack's $`\sqrt{\varepsilon}`$ tolerances, cmpfit makes the same stop.
+
+On 96 runs of HATFLDB (4 derivative caps, 4 starts, 3 solvers, 2 modes), the reject rule with a single radius solved 74, and the adopted method all 96.
+
+**Margins.** The Moré-Toraldo seed 3 passes the stationarity test of `tlmbcc` by a factor of about 8 in double precision with every compiler tried (2 with the reject rule and a single radius), and 1.5 with the x87 long double (3.8).
+
+### C.4 The fixing rule
+
+**The 44 DECONVB starts.** With zeroing instead of the fixing rule, whether a run on DECONVB (problem 18) reached the zero residual, to $`\|f\| \le 1.2 \cdot 10^{-7}`$ (the success threshold $`10^{-8}(1 + \|f(x_0)\|)`$, with $`\|f(x_0)\| = 10.5`$), depended on the rounding errors along the path: multiply-add contraction in the residual function alone changed the outcome. The outcomes are therefore counted over 44 starts a rounding error apart: the SIF start with one of its 11 variables $`s_i`$ multiplied by $`1 - k\varepsilon`$, $`k = 1, \dots, 4`$; short forms, `tol` $`= \sqrt\varepsilon`$, the library and the residuals compiled with the default contraction ("on") or `-ffp-contract=off` ("off", the path of gcc without contraction). Costs are calls of the user function, one per Jacobian row for `lmstr1_bc`.
+
+| Solver, contraction | Solved, zeroing / fixing rule (of 44, higher is better) | $`\lVert f\rVert  \gt 10^{-5}`$, same order (of 44, lower is better) | Median $`\lVert f\rVert `$, same order (lower is better) | Median calls, same order (lower is better) |
+|---|---|---|---|---|
+| [`lmder1_bc`](../src/lmder1.c), on | 11 / 44 | 10 / 0 | $`6.5 \cdot 10^{-7}`$ / $`4.4 \cdot 10^{-10}`$ | 755 / 61 |
+| `lmder1_bc`, off | 5 / 44 | 15 / 0 | $`8.7 \cdot 10^{-7}`$ / $`4.4 \cdot 10^{-10}`$ | 644 / 64 |
+| [`lmstr1_bc`](../src/lmstr1.c), on | 14 / 44 | 6 / 0 | $`5.2 \cdot 10^{-7}`$ / $`4.4 \cdot 10^{-10}`$ | 14379 / 1513 |
+| `lmstr1_bc`, off | 17 / 44 | 9 / 0 | $`4.9 \cdot 10^{-7}`$ / $`4.4 \cdot 10^{-10}`$ | 20594 / 1719 |
+| [`lmdif1_bc`](../src/lmdif1.c), on | 2 / 44 | 27 / 0 | $`2.3 \cdot 10^{-5}`$ / $`4.6 \cdot 10^{-9}`$ | 4419 / 229 |
+| `lmdif1_bc`, off | 2 / 44 | 36 / 0 | $`4.3 \cdot 10^{-5}`$ / $`3.1 \cdot 10^{-9}`$ | 4873 / 543 |
+
+The method also solves the 44 starts with each solver with the x87 long double (median calls 70, 1615 and 1028 for `lmder1_bc`, `lmstr1_bc` and `lmdif1_bc`) and with BLAS and LAPACK (Accelerate, contraction on), where zeroing solved 8, 13 and 0 of 44. From the SIF start itself, `lmdif1_bc` went from 1743 evaluations and $`\|f\| = 1.2 \cdot 10^{-6}`$ to 234 and $`5.5 \cdot 10^{-9}`$, and with `mode` 2 the three long forms from $`\|f\| \approx 0.05`$ to at most $`1.4 \cdot 10^{-9}`$.
+
+**The trace.** With zeroing, the runs that stopped short all ended in the same regime. $`\rho`$ was typically about 1, so the model was accurate, but the steps cycled. A few LM steps, each doubling $`\Delta_L`$, reached a point where a variable on its bound was no longer frozen ($`-g`$ pushed it inward) but the LM step moved it outward. Its component was zeroed, the zeroed step failed the safeguard, and the Cauchy step that replaced it ($`\|Ds\| \approx 4 \cdot 10^{-8}`$) left another variable about $`4 \cdot 10^{-10}`$ from its bound; the next LM steps were blocked there ($`\alpha \approx 2 \cdot 10^{-5}`$), each of these short steps halved $`\Delta_L`$, and the `ftol` test stopped the iteration when the predicted reduction of one of them fell below it. The stops were not local minimizers, and the cause was not the rank deficiency of $`J`$ on the solution manifold: without bounds, [`lmder1`](../src/lmder1.c), [`lmdif1`](../src/lmdif1.c) and [`lmstr1`](../src/lmstr1.c) solve all 44 starts. The fixing rule removes the zeroed LM steps at their source: the recomputed step is an LM step on the face, which passes the safeguard.
+
+**Rules tried before the fixing rule**, against the method with zeroing, on 22 of the 44 starts in the two builds (44 runs per solver), and on `tlmbcc` in double and single precision:
+- **V1:** no `ftol` stop (`info` 1 or 3) after a shortened step;
+- **V2:** $`\Delta_L^+ = \max(2\|Ds\|, \Delta_L)`$ after a good shortened step, without the halving;
+- **V3:** the halving only when $`\alpha \lt 1`$ or a component was zeroed, not after a repair or a Cauchy step alone;
+- **V4:** $`x + p`$ projected onto the box instead of the whole-step $`\alpha`$;
+- **V5, V6:** the blocking variables with $`\alpha_j \le 10^{-3}`$ (V5) or $`\le 0.1`$ (V6) put on their bound, and the rest of the step scaled by the $`\alpha`$ of the others;
+- **V7** (`lmdif_bc` only): the difference step $`\eta`$ instead of $`\eta|x_j|`$ when $`|x_j| \lt \eta`$. In the regime, `lmdif1_bc` takes steps with $`\rho`$ as low as $`-3800`$: a variable left $`7 \cdot 10^{-12}`$ from its bound gets the difference step $`\eta|x_j| = 10^{-19}`$, its column is rounding noise, and the poor-step rule then collapses both radii.
+
+| Rule | Solved, `lmder1_bc` / `lmstr1_bc` / `lmdif1_bc` (of 44, higher is better) | $`\lVert f\rVert  \gt 10^{-5}`$, same order (of 44, lower is better) | DECONVB calls, total over the 44 runs and the 3 solvers (lower is better) | `tlmbcc` failed checks, double / single (lower is better) | `tlmbcc` calls, double / single (lower is better) |
+|---|---|---|---|---|---|
+| zeroing | 6 / 20 / 2 | 12 / 7 / 32 | 1317030 | 0 / 0 | 69902 / 47822 |
+| V1 | 19 / 29 / 2 | 0 / 0 / 32 | 4463919 | 2 / 3 | 71838 / 48744 |
+| V2 | 12 / 19 / 18 | 0 / 1 / 9 | 3366192 | 18 / 4 | 208575 / 48297 |
+| V3 | 6 / 20 / 2 | 13 / 7 / 32 | 1315695 | 0 / 0 | 69888 / 47817 |
+| V4 | 17 / 9 / 14 | 18 / 13 / 18 | 1460046 | 6 / 0 | 150863 / 55956 |
+| V5 | 6 / 13 / 3 | 5 / 7 / 21 | 1286922 | 0 / 0 | 68867 / 45916 |
+| V6 | 6 / 6 / 9 | 4 / 1 / 20 | 1490088 | 0 / 0 | 81805 / 55404 |
+| V7 | 6 / 20 / 2 | 12 / 7 / 31 | 1431182 | 0 / 0 | 78428 / 45306 |
+
+V1 ends the regime by never stopping in it, at 3 times the calls and with `maxfev` stops, and loses runs where converged points on a bound end with shortened steps (`info` 6 on MGH 1, Moré-Toraldo seeds 1 and 3, LINVERSE). V2 shows that the halving of $`\Delta_L`$ sets the cycle, but it brings back the zigzag next to a bound on HATFLDB from $`x_2 = 0`$ ([appendix C.3](#c3-the-rules-that-a-single-radius-and-the-reject-rule-lacked)), and fails HATFLDB with the huge Jacobian from $`x_2 = 0`$ and from $`x_3 = x_4 = 0`$. V5 keeps `tlmbcc` (with the x87 long double too) and shortens the tail, but solves fewer `lmstr1_bc` runs; V6 trades more of the same. V7 removes the noisy columns but not the regime. The hard set and the MGH probe were not run, since no rule was kept.
+
+**The fixing rule against zeroing, on the second hard set** (the drivers of [section 10.4](#104-the-second-hard-set)). "Gained" lists runs (no run is lost); costs are in evaluations, over the runs that both solve (lower is better).
+
+| Solver | Solved, zeroing / fixing rule (of 32, higher is better) | Gained | Cost, zeroing / fixing rule (evaluations, lower is better) |
+|---|---|---|---|
+| `lmder_bc` | 21 / 21 | — | 10725 / 9013 |
+| `lmstr_bc` | 21 / 21 | — | 9628 / 7776 |
+| `lmdif_bc` | 20 / 21 | DECONVB | 1514 / 1594 |
+| `lmder_bc`, `mode` 2 | 19 / 20 | DECONVB | 4773 / 4642 |
+| `lmstr_bc`, `mode` 2 | 19 / 20 | DECONVB | 4753 / 4636 |
+| `lmdif_bc`, `mode` 2 | 19 / 20 | DECONVB | 1808 / 2092 |
+
+With differences, LINVERSE costs more (387 to 503 and 420 to 730 evaluations), which accounts for the higher costs of `lmdif_bc`.
+
+### C.5 The restart
+
+The rules of [section 12.8](#128-the-restart) on the start $`x = (0.5, 0, 0, 0)`$ of HATFLDB with the huge Jacobian and `mode` 2, which `tlmbcc` checks (one or two failed checks per solver where it fails): D, R0 and R1 leave it at a wrong point in double precision, and D, R0 and R-once with the x87 long double. With `mode` 1, the 500 random starts of [section 11.3](#113-huge-jacobians-on-a-face) leave these runs at a wrong point (`lmder_bc` / `lmstr_bc`, of 500, lower is better):
+
+| Rule, `mode` 1 | Double | x87 long double |
+|---|---|---|
+| none | 62 / 79 | 51 / 73 |
+| **restart (adopted)**, and R-once | 32 / 50 | 24 / 47 |
+| R0 | 38 / 59 | 28 / 55 |
+| R1 | 34 / 56 | 25 / 52 |
+| B | 62 / 50 | 51 / 51 |
+
+B rescues only `lmstr_bc` runs. R0 and R1 rescue the standard start only because the next step happens to grow the radius above the `xtol` threshold. Besides the MGH probe, the restart changes no run of the problems of `tlmbcc` with the long forms in either mode, on arm64 in single and double precision, except from $`x = (0.5, 0, 0, 0)`$, and with the x87 long double except the standard start of HATFLDB with the huge Jacobian and `mode` 2; on x86_64, one other run restarts in double precision (Mathiesen, `lmstr1_bc`, 57 calls instead of 50, the same $`\|f\|`$). With BLAS and LAPACK, only Kojima-Shindo from $`(1, 0, 0, 1)`$ with `lmder_bc` and `lmdif_bc` takes more calls on the hard sets (`lmder_bc` 91 instead of 82 with `mode` 1 and 100 instead of 82 with `mode` 2, `lmdif_bc` 108 instead of 88 in both modes), and is still solved.
