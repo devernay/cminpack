@@ -32,11 +32,12 @@ q_k(s) = g_k^\top s + \tfrac12\|J_k s\|^2 = \tfrac12\|f_k + J_k s\|^2 - \phi(x_k
 
 the quadratic model (3.2) of [[BMT90]](#ref-bmt90) (p. 313) with $`B_k = J_k^\top J_k`$. The **frozen set** $`F_k`$ is that of [§5.2 of the study](box-constraints.md#52-freezing) ([`lmbc_frozen`](../src/lmbc.c#L38-L51)): $`\ell_j = u_j`$, or $`x_{k,j} = \ell_j`$ and $`g_{k,j} \gt 0`$, or $`x_{k,j} = u_j`$ and $`g_{k,j} \lt 0`$. $`\tilde J_k`$ is $`J_k`$ with the columns in $`F_k`$ set to zero ([`lmder.c`](../src/lmder.c#L338-L344)), $`\tilde g_k = \tilde J_k^\top f_k`$ ($`g_k`$ with the components in $`F_k`$ set to zero), and $`S_k = \{v : v_j = 0 \text{ for } j \in F_k\}`$. For $`v \in S_k`$, $`J_k v = \tilde J_k v`$, so the decrease that the code computes from the QR factorization $`\tilde J_k\Pi = QR`$ ([§5.7 of the study](box-constraints.md#57-the-exact-predicted-reduction), [`lmbc_decrease`](../src/lmbc.c#L69-L95)) is exactly $`\mathrm{dec}_k(v)`$. Every step below lies in $`S_k`$.
 
-The constants of the method are below (dimensionless parameters, not measurements: neither higher nor lower is better). One constant, $`\mu_0`$, serves for the decrease test of the Cauchy step and for the safeguard; the code writes it as two literals 0.1.
+The constants of the method are below (dimensionless parameters, not measurements: neither higher nor lower is better). $`\mu_0`$ and $`\kappa`$ are both 0.1 but are separate parameters of [`lmbc.c`](../src/lmbc.c): $`\mu_0`$ is the constant of the Cauchy decrease test ([L159-L162](../src/lmbc.c#L159-L162)) and $`\kappa`$ that of the safeguard ([L469-L471](../src/lmbc.c#L469-L471)); changing one does not change the other.
 
 | Constant | Value | Role |
 |---|---|---|
-| $`\mu_0`$ | 0.1 | decrease test of the Cauchy step, and the safeguard |
+| $`\mu_0`$ | 0.1 | decrease test of the Cauchy step |
+| $`\kappa`$ | 0.1 | the safeguard: decrease at least $`\kappa`$ times that of the Cauchy step |
 | $`\eta_1`$ | $`10^{-4}`$ | acceptance of a step |
 | $`\eta_2`$ | 3/4 | very successful step |
 | | 1.1 | [`lmpar`](../src/lmpar.c)'s tolerance on $`\Vert Dp\Vert`$, and the scale-back |
@@ -80,7 +81,7 @@ and $`x_{C,k} = x_k + s_{C,k}`$. The search **succeeds** if some trial value pas
 ```math
 s^R_{k,j} = \begin{cases} s_{C,k,j} & j \in I_k,\\ \hat s_{k,j} & j \notin I_k,\end{cases}
 \qquad
-s_k = \begin{cases} s^R_k & \text{if } \mathrm{dec}_k(s^R_k) > 0 \text{ and } \mathrm{dec}_k(s^R_k) \ge \mu_0\,\mathrm{dec}_k(s_{C,k}),\\ s_{C,k} & \text{otherwise.}\end{cases}
+s_k = \begin{cases} s^R_k & \text{if } \mathrm{dec}_k(s^R_k) > 0 \text{ and } \mathrm{dec}_k(s^R_k) \ge \kappa\,\mathrm{dec}_k(s_{C,k}),\\ s_{C,k} & \text{otherwise.}\end{cases}
 ```
 
 If the search failed, there is no repair: $`s_k = \hat s_k`$ if $`\mathrm{dec}_k(\hat s_k) \gt 0`$, and $`s_k = 0`$ otherwise. The flag $`\nu_k \in \{0, 1\}`$ (the code's `shortened`) is 1 if the step was scaled back, if step 3 made a fixing round, if $`\alpha \lt 1`$ or a component was zeroed in step 3, if $`s^R_k \ne \hat s_k`$, or if $`s_k = s_{C,k}`$. In exact arithmetic, snapping moves only the blocking component, so $`\nu_k = 1`$ whenever $`s_k \ne p_k`$. The predicted reduction and the directional derivative (`prered`, `dirder`) are those of the step $`s_k`$.
@@ -251,11 +252,11 @@ which plays the role of the constant $`\mu_2`$ of condition (3.8) of [[BMT90]](#
 **Lemma 4.** Under A0, if $`x_k`$ is not stationary, the step $`s_k`$ satisfies:
 
 - (a) $`x_k + s_k \in \Omega`$ and $`s_k \in S_k`$;
-- (b) $`\mathrm{dec}_k(s_k) \ge \mu_0\,\mathrm{dec}_k(s_{C,k}) \gt 0`$;
+- (b) $`\mathrm{dec}_k(s_k) \ge \kappa\,\mathrm{dec}_k(s_{C,k}) \gt 0`$;
 - (c) $`\|D_k s_k\| \le \mu_2\Delta_k`$, and $`\|D_k s_k\| \le 1.1\Delta_k`$ unless $`s_k = s^R_k \ne \hat s_k`$;
 - (d) $`g_k^\top s_k \lt 0`$.
 
-*Proof.* By Lemma 3 (d), the search succeeds, so $`s_k`$ is $`s_{C,k}`$ or $`s^R_k`$. If $`s_k = s_{C,k}`$, (a) is clear, (b) is $`\mu_0 \le 1`$ with $`\mathrm{dec}_k(s_{C,k}) \ge \mu_0(-g_k^\top s_{C,k}) \gt 0`$, and (c) is $`\|D_k s_{C,k}\| \le \Delta_k`$ (Lemma 3 (b)). Otherwise $`s_k = s^R_k`$, and (b) is the test of step 5.
+*Proof.* By Lemma 3 (d), the search succeeds, so $`s_k`$ is $`s_{C,k}`$ or $`s^R_k`$. If $`s_k = s_{C,k}`$, (a) is clear, (b) is $`\kappa \le 1`$ with $`\mathrm{dec}_k(s_{C,k}) \ge \mu_0(-g_k^\top s_{C,k}) \gt 0`$, and (c) is $`\|D_k s_{C,k}\| \le \Delta_k`$ (Lemma 3 (b)). Otherwise $`s_k = s^R_k`$, and (b) is the test of step 5.
 
 (a) For $`j \in I_k`$, $`x_{k,j} + s^R_{k,j} = x_{C,k,j} \in [\ell_j, u_j]`$; for $`j \notin I_k`$, it is $`x_{k,j} + \hat s_{k,j} \in [\ell_j, u_j]`$ (step 3). If $`j \in F_k`$, $`x_{k,j}`$ is on a bound and the projection brings $`x_{k,j} - t g_{k,j}/d_{j,k}^2`$ back to it, so $`j \in I_k`$ and $`s^R_{k,j} = s_{C,k,j} = 0`$.
 
@@ -318,7 +319,7 @@ In what follows, the solver does not stop, so no $`x_k`$ is stationary, and $`\p
 *Proof.* Let $`\delta_0 = G\min(1, \underline t)`$, $`K = \{z \in \Omega : \mathrm{dist}(z, \mathcal L) \le \mu_2\delta_0/d_{\mathrm{lo}}\}`$, which is compact, and $`\omega`$ a modulus of continuity of $`\nabla\phi`$ on $`K`$. Let $`\chi(x_k) \ge \epsilon`$ and $`\Delta_k \le \delta_0`$. By Lemma 3 (f), $`\hat\chi_k \ge c_D\epsilon`$. Since $`\Delta_k/\|D_k^{-1}g_k\| \ge \Delta_k/G`$, $`0.9/\hat\beta_k \ge \underline t`$ and $`\Delta_k/G \le \min(1, \underline t)`$, Lemma 3 (e) and Lemma 4 (b) give
 
 ```math
-\mathrm{dec}_k(s_k) \ \ge\ \mu_0^2\,c_D^2\epsilon^2\,\frac{\Delta_k}{G} .
+\mathrm{dec}_k(s_k) \ \ge\ \kappa\mu_0\,c_D^2\epsilon^2\,\frac{\Delta_k}{G} .
 ```
 
 By Lemma 4 (c), $`\|s_k\| \le \|D_ks_k\|/d_{\mathrm{lo}} \le \mu_2\Delta_k/d_{\mathrm{lo}}`$, so the segment $`[x_k, x_k + s_k]`$ is in $`K`$ ($`\Omega`$ is convex). By the mean-value theorem, for some $`\theta \in (0, 1)`$,
@@ -332,7 +333,7 @@ By Lemma 4 (c), $`\|s_k\| \le \|D_ks_k\|/d_{\mathrm{lo}} \le \mu_2\Delta_k/d_{\m
 Since $`1 - \rho_k = (\phi(x_k + s_k) - \phi(x_k) - q_k(s_k))/\mathrm{dec}_k(s_k)`$,
 
 ```math
-|1 - \rho_k| \ \le\ \Bigl(\omega\bigl(\tfrac{\mu_2\Delta_k}{d_{\mathrm{lo}}}\bigr) + \tfrac12 M^2\tfrac{\mu_2\Delta_k}{d_{\mathrm{lo}}}\Bigr)\frac{\mu_2\,G}{d_{\mathrm{lo}}\,\mu_0^2\,c_D^2\,\epsilon^2} ,
+|1 - \rho_k| \ \le\ \Bigl(\omega\bigl(\tfrac{\mu_2\Delta_k}{d_{\mathrm{lo}}}\bigr) + \tfrac12 M^2\tfrac{\mu_2\Delta_k}{d_{\mathrm{lo}}}\Bigr)\frac{\mu_2\,G}{d_{\mathrm{lo}}\,\kappa\mu_0\,c_D^2\,\epsilon^2} ,
 ```
 
 which tends to 0 with $`\Delta_k`$. Choose $`\delta(\epsilon) \le \delta_0`$ such that the right side is at most 1/4. $`\square`$
@@ -346,7 +347,7 @@ which tends to 0 with $`\Delta_k`$. Choose $`\delta(\epsilon) \le \delta_0`$ suc
 *Infinitely many successful steps.* On a successful step $`k \ge k_0`$, by $`\rho_k \ge \eta_1`$, Lemma 4 (b) and Lemma 3 (e),
 
 ```math
-\phi(x_k) - \phi(x_{k+1}) \ \ge\ \eta_1\,\mathrm{dec}_k(s_k) \ \ge\ \eta_1\mu_0^2\,\epsilon'^2 \min\Bigl(1,\ \frac{\Delta_k}{G},\ \underline t\Bigr). \qquad\text{(9.1)}
+\phi(x_k) - \phi(x_{k+1}) \ \ge\ \eta_1\,\mathrm{dec}_k(s_k) \ \ge\ \eta_1\kappa\mu_0\,\epsilon'^2 \min\Bigl(1,\ \frac{\Delta_k}{G},\ \underline t\Bigr). \qquad\text{(9.1)}
 ```
 
 The left side sums to at most $`\phi(x_0)`$, so $`\Delta_k \to 0`$ along the successful steps. Between two successful steps $`k_i \lt k_{i+1}`$, $`\Delta_k \le \sigma_3\Delta_{k_i}`$ by Lemma 6 (b) and (c), so $`\Delta_k \to 0`$. Let
@@ -361,7 +362,7 @@ Choose $`k_2 \ge k_0`$ with $`\Delta_k \le \min(\delta(\epsilon), \delta_{GN}, \
 
 ```math
 \phi(x_k) - \phi(x_{k+1}) \ \ge\ c\,\|x_{k+1} - x_k\|,
-\qquad c = \frac{\eta_1\mu_0^2\,\epsilon'^2\, d_{\mathrm{lo}}}{G\,\mu_2} .
+\qquad c = \frac{\eta_1\kappa\mu_0\,\epsilon'^2\, d_{\mathrm{lo}}}{G\,\mu_2} .
 ```
 
 This also holds on the rejected steps, where both sides are 0. Summing from $`\underline k_i`$ to $`\overline k_i - 1`$,
