@@ -47,7 +47,7 @@ The constants of the method are below (dimensionless parameters, not measurement
 
 ### 3.1 One iteration
 
-The algorithm is that of `lmcore` ([`src/lmder.c`](../src/lmder.c)), `lmstrcore` ([`src/lmstr.c`](../src/lmstr.c)) and `lmbc_step` ([`src/lmbc.c`](../src/lmbc.c)), with at least one finite bound; the study's [§4](box-constraints.md#4-overview-of-the-method) and §5 explain each rule. At trial $`k`$, with $`x_k \in \Omega`$:
+The algorithm is that of `lmcore` ([`src/lmder.c`](../src/lmder.c)), `lmstrcore` ([`src/lmstr.c`](../src/lmstr.c)) and `lmbc_step` ([`src/lmbc.c`](../src/lmbc.c)), with at least one finite bound; the study's [§4](box-constraints.md#4-overview-of-the-method) and [§5](box-constraints.md#5-the-stages-of-an-iteration) explain each rule. At trial $`k`$, with $`x_k \in \Omega`$:
 
 **1. Stop** if $`x_k`$ is stationary. (In exact arithmetic, the `gtol` test with `gtol` = 0 fires exactly then ([`lmder.c` L437-L457](../src/lmder.c#L437-L457)): MINPACK's `gnorm` skips the zero columns, so it is 0 if and only if $`\tilde g_k = 0`$, that is, $`g_{k,j} = 0`$ for every $`j \notin F_k`$, which is stationarity.)
 
