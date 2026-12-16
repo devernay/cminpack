@@ -32,8 +32,8 @@ int __cminpack_func__(lmbc_check)(int n, const real *x, const real *lb,
     return finite;
 }
 
-/* variable j is frozen if it has equal bounds (lb == ub), or on a bound with the
-   steepest-descent direction -g pointing out of the box. */
+/* variable j is frozen if it has equal bounds (lb == ub), or on a bound
+   with the steepest-descent direction -g pointing out of the box. */
 __cminpack_attr__
 int __cminpack_func__(lmbc_frozen)(int j, const real *x, const real *lb, const real *ub,
 	const real *g)
@@ -66,7 +66,7 @@ static int lmbc_outward(int j, const real *x, const real *lb, const real *ub,
         (ub != NULL && x[j] == ub[j] && s[j] > 0.);
 }
 
-/* model decrease m(0) - m(v) = -g'v - |Jv|^2/2 for a step v with v[j] = 0
+/* model decrease q(0) - q(v) = -g'v - |Jv|^2/2 for a step v with v[j] = 0
    on the frozen variables, scaled by 1/fnorm^2. |Jv| = |R P'v| with the QR
    factorization J P = Q R of the frozen Jacobian (R is in the upper triangle
    of fjac, P is given by ipvt). Also returns gv = g'v/fnorm^2. wa: work array
@@ -109,12 +109,12 @@ static real lmbc_decrease(int n, const real *fjac, int ldfjac,
    under a huge column with a small scale), t = min(t0, LMBC_LASTT/beta) is
    tried last, with beta = |R P' D^-1|_F^2 = |J D^-1|_F^2 >= |J D^-1|^2, for
    which the condition holds in exact arithmetic (docs/box-constraints.md,
-   "The Cauchy step"). Stores xc and sc = xc - x, and returns the scaled model decrease of sc,
-   with gc = g'sc/fnorm^2. The condition holds for every small enough t if
-   the projected path moves, so the search fails only if it does not (g = 0
-   on the variables that are not frozen) or by rounding: then there is no
-   Cauchy point, xc = x, sc = 0, gc = 0, and the return value is 0. wa: work
-   array of length n. */
+   "The Cauchy step"). Stores xc and sc = xc - x, and returns the scaled
+   model decrease of sc, with gc = g'sc/fnorm^2. The condition holds for
+   every small enough t if the projected path moves, so the search fails
+   only if it does not (g = 0 on the variables that are not frozen) or by
+   rounding: then there is no Cauchy point, xc = x, sc = 0, gc = 0, and the
+   return value is 0. wa: work array of length n. */
 __cminpack_attr__
 static real lmbc_cauchy(int n, const real *x, const real *lb, const real *ub,
 	const real *diag, const real *g, real delta, const real *fjac,
@@ -292,11 +292,12 @@ static void lmbc_move(int n, real *r, int ldr, int *ipvt, real *qtf,
    not p (variables fixed, alpha < 1, zeroed components, a repair, or the
    Cauchy step), 0 otherwise. Returns |D s|. On output, fjac, ipvt and
    qtf hold a QR factorization of the same matrix, in the same column
-   order: R and qtf are restored up to rounding and the signs of their
-   rows (lmbc_givens gives each new diagonal element the sign of the
-   larger of its two inputs), so R'R is unchanged. wab: g on input, then work space,
-   the Cauchy point and step (length 3*n); wa and wa4: work arrays of
-   length n. */
+   order: R, and the first rank(J) components of qtf, are restored up to
+   rounding and the signs of their rows (lmbc_givens gives each new
+   diagonal element the sign of the larger of its two inputs), so R'R is
+   unchanged; the other components of qtf face zero rows of R. wab: g on
+   input, then work space, the Cauchy point and step (length 3*n); wa and
+   wa4: work arrays of length n. */
 __cminpack_attr__
 real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const real *ub,
 	const real *diag, real delta, real deltap, real par, real *fjac,

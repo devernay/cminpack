@@ -4,8 +4,8 @@
    1. API tests: without finite bounds the results (and nfev, njev) are
       bit-identical to lmder1/lmdif1/lmstr1 and lmder/lmdif/lmstr; invalid
       bounds or a starting point outside the box give info = 0 without
-      calling the function; a variable with equal bounds costs no function evaluation in
-      lmdif_bc, and nfev counts every call.
+      calling the function; a variable with equal bounds costs no function
+      evaluation in lmdif_bc, and nfev counts every call.
    2. Bound-constrained test problems, solved with lmder1_bc (analytic
       Jacobian), lmdif1_bc (finite differences) and lmstr1_bc (analytic
       Jacobian, one row at a time), and a few with the long forms and
@@ -1801,8 +1801,8 @@ static void invalid_input(void)
            "work\n");
 }
 
-/* API test 3: lmdif_bc with equal bounds on a variable counts every evaluation in
-   nfev, and spends none on that variable's column. */
+/* API test 3: lmdif_bc with equal bounds on a variable counts every
+   evaluation in nfev, and spends none on that variable's column. */
 static void fixed_variable(void)
 {
     real x[4], lb[4], ub[4], diag[4], qtf[4], w[4 * 4 + 3 * 4];
@@ -1965,10 +1965,10 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
            precision and with the x87 long double, every trial was rejected
            down to the xtol threshold next to the face x4 = 0, and lmder_bc
            and lmstr_bc stopped with info 2 at a wrong point (|f| 0.71);
-           the restart of docs/box-constraints.md ("The restart") accepts the last
-           trial, which decreased f, and they converge (in double, at -O0
-           and -O3, with and without FMA contraction). In single precision,
-           they converge without a restart. */
+           the restart of docs/box-constraints.md ("The restart") accepts
+           the last trial, which decreased f, and they converge (in double,
+           at -O0 and -O3, with and without FMA contraction). In single
+           precision, they converge without a restart. */
         if (k == 1) {
             xs[0] = (real).5;
             xs[1] = xs[2] = xs[3] = 0;
