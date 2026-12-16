@@ -833,37 +833,324 @@ No solver solves 6 runs: the heart dipole sets 3 to 5, EX14_1_7 from the midpoin
 
 Against cmpfit with an analytic Jacobian, cminpack solves DECONVB (cmpfit stops at its iteration limit, $`\|f\| = 7 \cdot 10^{-6}`$), PALMER5B (its iteration limit, stationarity 0.4) and LINVERSE (cmpfit: $`\|f\| = 2.685`$, stationarity 0.3), and cmpfit solves EX14_1_3 from the corner, where cminpack stops at the local minimizer of problem 23, and FJS_POWSING_B. With differences, `lmdif_bc` solves LINVERSE, FJS on the helical valley and FJS_POWSING_B, and cmpfit EX14_1_3 from the corner. On the other runs, both solve or both stop in the same basin. cmpfit is more often stationary to $`10^{-6}`$, because of its tighter `ftol`. The calls outside the box are those of [section 10.3](#103-the-hard-set): only levmar's `bc_dif` and Ceres's differences make them. [Appendix B](#appendix-b-per-run-comparison-results) gives the results run by run, and the remaining limitations of the results: they are from one platform and compiler, several runs change with multiply-add contraction, most reference solutions are computed rather than published, the EX14 starts are ours, and the FJS problems are our adaptation, not the TOMS 774 generator.
 
+## 11. Limitations
+
+The evaluation of [section 10](#10-evaluation) leaves some runs unsolved, and the theory of [section 9](#9-convergence) does not cover where the solver stops. This section describes the known limitations, with their mechanisms where they are understood, and ends with the open questions.
+
+### 11.1 MINPACK's stall at a constant radius
+
+In the middle band, $`1/4 \lt \rho \lt 3/4`$ with $`\lambda \gt 0`$, MINPACK keeps $`\Delta`$ ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), and the iterates can then creep at a constant radius until `maxfev`, with or without bounds. Traced in double precision with Apple clang on arm64, the stall has two mechanisms:
+- **A radius pinned by curvature** (NONSCOMP with $`n = 25`$: a zero residual and a curved valley along a nearly null direction of $`J`$). The unbounded [`lmder1`](../src/lmder1.c), started from a point in the valley ($`\|f\| = 5.3 \cdot 10^{-9}`$, every residual tiny, far from the solution along $`x_i = x_{i-1}^2`$), reaches `maxfev` with $`x_{25} - 1 = 0.091`$. Its steps first alternate between $`\rho \approx 0.96`$ at $`\Delta`$ and $`\rho \approx 0.1`$ at $`2\Delta`$, then stay in the middle band: $`\Delta`$ already has the size that the curvature allows, and a rule that grows it only oscillates around that size. From $`x = 3`$ without bounds (long forms, `factor` 100, tolerances $`\sqrt\varepsilon`$), [`lmdif`](../src/lmdif.c) and [`lmstr`](../src/lmstr.c) reach `maxfev` too in `mode` 1, and all three solvers in `mode` 2; whether a run enters the valley depends on rounding and on the first steps, and the bounded solvers, whose $`\Delta_L`$ keeps the first steps in the box, do not enter it from that start.
+- **A ratio independent of the radius** (Watson with $`n = 12`$, MGH 11, with a bound on $`x_1`$: a nonzero residual and an ill-conditioned $`J`$). With $`S = \sum_i f_i \nabla^2 f_i`$, an LM step $`s`$ with parameter $`\lambda`$ has, to second order, $`\rho = 1 - s^\top S s / (\|Js\|^2 + 2\lambda\|Ds\|^2)`$; when $`\lambda\|Ds\|^2 \ll \|Js\|^2`$, this is $`1 - s^\top S s / \|Js\|^2`$, which does not depend on the length of $`s`$, so $`\rho`$ stays in the band and $`\Delta`$ neither grows nor shrinks. [`lmder_bc`](../src/lmder.c) with `mode` 2 stays there with a median $`\rho = 0.38`$ and reaches `maxfev` at $`\|f\| = 0.594`$, where 0.5038 is reachable; with $`\Delta^+ = 2\|Ds\|`$ at each step of the band, $`\rho`$ stays in the band while $`\Delta`$ grows, and the run converges in 758 evaluations instead of reaching `maxfev` at 16588 (table below).
+
+| Watson $`n = 12`$, `lmder_bc`, `mode` 2: rule in the middle band | Steps in the band (of all steps) | $`\Delta`$ in the band (units of $`x`$, $`D = I`$) | $`\rho`$ in the band |
+|---|---|---|---|
+| MINPACK's, $`\Delta^+ = \Delta`$ | 1210 of 1308 | $`7.5 \cdot 10^{-3}`$, constant | median 0.38 |
+| $`\Delta^+ = 2\lVert Ds\rVert `$ | not counted | doubles from 1.4 to 22 | 0.42 to 0.68 |
+
+The table describes the paths: for none of its columns is higher or lower better. MINPACK's radius rule is nevertheless kept, for reasons that [section 12.9](#129-the-middle-band) gives with the measurements.
+
+### 11.2 Blocked steps
+
+The step is still scaled as a whole by $`\alpha`$ when one variable hits a bound ([section 5.6](#56-shortening-and-snapping)). The repair, $`\Delta_L`$ and the fixing rule make the resulting zigzag of tiny steps next to a bound rare, but do not remove it.
+
+### 11.3 Huge Jacobians on a face
+
+A Jacobian that is very large near a face can still slow a solver or stop it at a wrong point. The mechanism is clearest on HATFLDB (problem 4) with the huge Jacobian, from the standard start and with `mode` 2. The first step, which is repaired, puts $`x_4`$ exactly on its bound 0, where its column has the norm $`1/(2\varepsilon)`$; the second moves it off by the Gauss-Newton increment under that column, about $`0.65\,\varepsilon`$, to a point $`a`$, and is accepted ($`\rho = 0.012`$). There, with $`D = I`$, the square of the column $`1/(2\sqrt a)`$ dwarfs $`\lambda`$, so every LM step moves $`x_4`$ to nearly $`a + 2r\sqrt a`$ whatever the radius, where $`r \approx 0.3216`$ is the residual $`x_3 - \sqrt{x_4}`$ at $`a`$, which the linear model predicts the step to cancel. As $`\Delta`$ shrinks, $`\rho`$ tends to
+
+```math
+\rho_\infty \approx \frac{2\sqrt 2\, a^{1/4}}{\sqrt r} ,
+```
+
+below the acceptance threshold $`10^{-4}`$ with every long double, so that the poor-step rule shrinks $`\Delta`$ to the `xtol` threshold, where the restart of [section 5.11](#511-the-restart) accepts the last trial, and above it in double precision:
+
+| HATFLDB, huge Jacobian, `mode` 2, from the third iteration | double | x87 long double | quad long double | double-double |
+|---|---|---|---|---|
+| $`x_4 = a`$ after the second step | $`1.4 \cdot 10^{-16}`$ | $`7.0 \cdot 10^{-20}`$ | $`1.2 \cdot 10^{-34}`$ | $`1.6 \cdot 10^{-32}`$ |
+| norm of the column of $`x_4`$, $`1/(2\sqrt a)`$ | $`4.2 \cdot 10^{7}`$ | $`1.9 \cdot 10^{9}`$ | $`4.5 \cdot 10^{16}`$ | $`4.0 \cdot 10^{15}`$ |
+| $`x_4`$ at the trial points, $`\approx 2r\sqrt a`$ | $`7.7 \cdot 10^{-9}`$ | $`1.7 \cdot 10^{-10}`$ | $`7.2 \cdot 10^{-18}`$ | $`8.1 \cdot 10^{-17}`$ |
+| change in $`\sqrt{x_4}`$ (predicted: 0.32) | $`8.8 \cdot 10^{-5}`$ | $`1.3 \cdot 10^{-5}`$ | $`2.7 \cdot 10^{-9}`$ | $`9.0 \cdot 10^{-9}`$ |
+| $`\rho_\infty`$ | $`5.5 \cdot 10^{-4}`$ | $`8.1 \cdot 10^{-5}`$ | $`1.7 \cdot 10^{-8}`$ | $`5.6 \cdot 10^{-8}`$ |
+| outcome | step accepted at $`\rho = 2.7 \cdot 10^{-4}`$, converges | every trial rejected down to the `xtol` threshold, the last at $`\rho = 8.1 \cdot 10^{-5}`$; the restart accepts it, and the run converges | the restart accepts a trial, and the run converges | the restart accepts a trial, and the run converges |
+
+$`x_4`$ is in units of $`x`$, the change in $`\sqrt{x_4}`$ in units of $`f`$, and the column norm in units of $`f`$ per unit of $`x`$; measured with Apple clang on arm64 (double) and on x86_64 under Rosetta (x87), and with gcc on Linux aarch64 (quad) and ppc64le (double-double); for the quad and double-double long doubles, the trial point and $`\rho_\infty`$ are those of the trial that the restart accepts. The table describes the paths, and for none of its rows is higher or lower better, except that a step is accepted only if $`\rho \ge 10^{-4}`$ or by the restart. The point that the restart accepts with the x87 long double has $`x_4 = 1.7 \cdot 10^{-10}`$, where the column of $`x_4`$ has the norm $`3.8 \cdot 10^4`$ and the model is accurate again. No acceptance threshold or safeguarded step does this in every precision. The Cauchy step moves $`x_4`$ by about the same increment, with 95% of the model decrease of the LM step, so a step that passes the safeguard must move $`x_4`$ by at least about 5% of the increment, and for such a step $`\rho \le 2.3\,\rho_\infty`$; with $`a \approx 0.65\,\varepsilon`$, this bound falls as $`\varepsilon^{1/4}`$. The residual $`x_3 - \sqrt{x_4}`$ is outside the hypothesis of the convergence theory that $`f`$ is continuously differentiable on an open set containing the box: its derivative is unbounded at the face and it is undefined below it, and `tlmbcc` gives a capped derivative there. `mode` 1 converges from this start in every precision.
+
+From other starts, stops at a wrong point remain with the huge Jacobian, mostly with `mode` 1 (not analysed), and none with the moderate cap of `tlmbcc`'s HATFLDB, the derivative at $`\sqrt\varepsilon`$ below $`\sqrt\varepsilon`$:
+
+| HATFLDB, 500 random starts: runs at a wrong point (of 500, lower is better) | single | double | x87 long double |
+|---|---|---|---|
+| huge Jacobian, `mode` 2, `lmder_bc` | 1 | 7 | 7 |
+| huge Jacobian, `mode` 2, `lmstr_bc` | 1 | 7 | 9 |
+| huge Jacobian, `mode` 1, `lmder_bc` | 2 | 32 | 24 |
+| huge Jacobian, `mode` 1, `lmstr_bc` | 2 | 50 | 47 |
+| moderate cap, either mode and solver | 0 | 0 | 0 |
+
+*Protocol:* each $`x_{0,i}`$ is 0 with probability 1/4 and otherwise uniform in $`(0, 1)`$, with $`x_{0,2}`$ cut to 0.8 (with [`drand48`](https://pubs.opengroup.org/onlinepubs/9799919799/functions/drand48.html) seeded with 42, one draw for the choice and one for the value); the long forms with $`D = I`$ in `mode` 2, `ftol` = `xtol` = $`\sqrt\varepsilon`$ ($`10^{-6}`$ in single precision), `gtol` = 0, `factor` 100 and `maxfev` = 500; Apple clang `-O3`, on arm64 for single and double precision and on x86_64 under Rosetta for the x87 long double. A run is at a wrong point if `info` is not 1 to 4 or $`\max_j |x_j - x^*_j|/(1 + |x^*_j|) \gt 10^{-3}`$. [`lmstr_bc`](../src/lmstr.c) is the less robust choice on such problems: [`rwupdt`](../src/rwupdt.c) applies unpivoted Givens rotations to columns of norm about $`10^{15}`$. The advice of [section 7](#7-edge-cases) follows: cap the derivative moderately; `mode` 2 can help, or else move the bound off the singularity.
+
+### 11.4 Precision-dependent stops
+
+On DECONVB (problem 18), a zero-residual problem with many variables on a bound, the solvers reach the zero residual, to $`\|f\| \le 1.2 \cdot 10^{-7}`$, from every start tried in double precision and with the x87 long double. In single precision that threshold is the rounding level of the residuals, and `lmdif1_bc` still stops on `ftol` with $`\|f\| \gt 10^{-5}`$ from half the starts: its difference columns for the variables a rounding error from a bound are rounding noise. With the quad and double-double long doubles, they reach it from the SIF start too. In single precision, NONSCOMP with $`n = 25`$ and `lmder_bc` in `mode` 2 stops on `ftol` and `xtol` (`info` 3) at $`\|f\| = 7.2 \cdot 10^{-7}`$, $`1.3 \cdot 10^{-2}`$ from $`x^*`$, which is why `tlmbcc` checks only the guarantees there; in half precision, a few MGH runs stop with `info` 1 or 2 at stationarity measures of 0.3 to 0.9, which with 11 bits are rounding noise.
+
+### 11.5 Rank deficiency next to a bound
+
+On PALMER1 (problem 22), whose solutions form a curve that ends on a bound, the three solvers stop with a stationarity measure of $`8 \cdot 10^{-3}`$ to 0.6, as every Levenberg-Marquardt solver of [section 10.4](#104-the-second-hard-set) but levmar does, but at the optimal $`\|f\|`$.
+
+### 11.6 Where the solver stops
+
+`info` 1 to 4 reports convergence, but MINPACK's tests do not prove stationarity, and the tests of `tlmbcc` check it separately. At a nonzero residual, the relative `ftol` test can also stop just short of an exact solution. On FJS_EXTROS_A (problem 21, $`\|f(\bar x)\|^2 = 5`$), `lmder1_bc` and `lmstr1_bc` in single precision stop that way: their last trial point is $`\bar x`$ itself, but its relative decrease of $`\|f\|^2`$, $`6.8 \cdot 10^{-9}`$, is below $`\varepsilon`$, so $`\rho = 0`$, and the `ftol` test then stops at the previous point, $`1.5 \cdot 10^{-5}`$ from $`\bar x`$, with a stationarity measure of $`1.3 \cdot 10^{-3}`$, within the $`6 \cdot 10^{-3}`$ that an `ftol` stop allows there; in double precision, the runs end at $`\bar x`$. Whether the last accepted step lands on $`\bar x`$ depends on the path, not on the bounded steps: putting $`x_8`$ at $`\bar x_8`$ from $`2 \cdot 10^{-6}`$ away reduces $`\|f\|^2`$ by a relative $`8 \cdot 10^{-11}`$, far below `ftol`. On the large-residual MGH problems (the rank-1 linear functions MGH 2 and 3, Freudenstein-Roth MGH 7), an `ftol` stop near the minimum likewise leaves a large stationarity measure.
+
+### 11.7 Open questions
+
+- **Huge Jacobians on a face:** the stops at a wrong point that remain with the huge Jacobian of HATFLDB, mostly with `mode` 1 ([section 11.3](#113-huge-jacobians-on-a-face)).
+- **Blocked steps:** a treatment of the steps still scaled as a whole by $`\alpha`$ ([section 11.2](#112-blocked-steps)) that keeps away from the zigzag next to a bound.
+- **Basin-dependent runs:** on the heart dipole sets 3 to 5 and EX14_1_7 and _8, every solver of the comparison stops at a local minimizer or another stationary point, and on EX14_1_3 from the corner cminpack does where cmpfit and SciPy find the root; whether a different choice of step at the first iterations would reach the solution, without a global method, is open.
+- **The generalized Cauchy point** of [[CGT88a]](#ref-cgt88a), the exact first minimizer of the model along the projected path, instead of backtracking: it would let identification rest on Theorem 14 of [[CGT88a]](#ref-cgt88a).
+- **A proof of identification** of the active bounds for this Cauchy point and radius rule, for example through [[BMT90]](#ref-bmt90), Theorem 7.2.
+- **The cost on easier problems.** The comparison of [section 10](#10-evaluation) is on problems that are hard because of the bounds; on the easier problems of `tlmbcc`, no comparison with other solvers has been run with the method as it is.
+
+## 12. Alternatives considered
+
+Each rule of [section 5](#5-the-stages-of-an-iteration) was chosen against alternatives, which were implemented and measured on the sets of [section 10.2](#102-test-sets-and-success-criterion), with the success criterion defined there. Most measurements were made while other rules of the method were still different from the final ones; each table says against which method it was measured, and its counts are comparable only within the table. The MGH probe counts in particular use the $`\|f\|_{\text{best}}`$ of their own comparison:
+
+| Comparison (section) | Baseline method | $`\lVert f\rVert _{\text{best}}`$ over | MGH probe solved, baseline (of 774, higher is better) |
+|---|---|---|---|
+| the fixing rule ([12.7](#127-the-fixing-rule)) | the method with zeroing instead of the fixing rule | the variants of the fixing rule | 684 |
+| the Cauchy point ([12.3](#123-the-cauchy-point)) | the same | the two Cauchy points | 665 |
+| the middle band ([12.9](#129-the-middle-band)) | the same | every rule, mode and solver of the comparison, also unbounded | 582 |
+| the adopted method | — | the variants of the fixing rule | 713, at 410441 evaluations |
+
+The rest of this section takes the decisions in the order of the method: the overall approach, then the stages of [section 5](#5-the-stages-of-an-iteration), then the interface. Further measurements behind some decisions are in [appendix C](#appendix-c-evidence-for-the-adopted-rules).
+
+### 12.1 The approach
+
+Five options were compared before any code was written (qualitative; no numerical columns):
+
+| Option | Library change | Solution on a bound | Unbounded results unchanged | Convergence theory |
+|---|---|---|---|---|
+| A. Change of variables, packaged as a helper ([section 2.1](#21-changes-of-variables)) | none | approached, never reached | yes | MINPACK's, but in $`v`$ |
+| B. cmpfit's method as is ([section 2.2](#22-minpack-with-clipped-steps-cmpfit)) | in [`lmdif`](../src/lmdif.c)/[`lmder`](../src/lmder.c) | exact | yes | none, and a wrong predicted reduction |
+| **B′. cmpfit's method, fixed and safeguarded (chosen)** | the same places, plus the safeguard | exact | yes | yes |
+| C. [[KYF04]](#ref-kyf04), reimplemented ([section 2.3](#23-projected-levenberg-marquardt-steps-and-line-searches)) | new line-search code | exact | yes | for equations; the fast local rate only with a zero residual |
+| D. Trust-region reflective, as SciPy's `trf` [[BCL99]](#ref-bcl99) ([section 2.5](#25-interior-and-reflective-methods)) | a new solver | exact | n/a | yes |
+
+B′ keeps MINPACK's iteration, its stopping tests and its results when no bound is active, reaches solutions on a bound exactly, and gets a convergence theory for a modest amount of code. A does not reach solutions on a bound, B has no theory and a known error, C targets equations rather than fits, and D would be a new solver with a different behaviour on unbounded problems.
+
+### 12.2 The safeguard's repair
+
+Freezing already zeroes the steps that the gradient pushes out of the box, so a candidate leaves a bound active at the Cauchy point only through a variable on a bound with $`g_j = 0`$, or through a variable off its bound that the Cauchy path reaches and the candidate does not. Four treatments of such candidates were compared: rejecting them outright (replacing them by the Cauchy step), the adopted repair, the repair only when the unrepaired step passes the decrease test, and dropping the condition altogether (testing only the decrease). Costs in evaluations, lower is better:
+
+| Rule | Keeps H6 | Moré-Toraldo seed 5, `lmder_bc`, `mode` 1 | Moré-Toraldo seed 3 | Kojima-Shindo from $`x = 2`$, `lmstr_bc`, `mode` 1 | Hard set, `mode` 1, `lmder_bc` / `lmdif_bc` / `lmstr_bc` |
+|---|---|---|---|---|---|
+| reject, with a single radius | yes | 5550 (139 of 179 steps replaced by Cauchy steps) | not measured | not measured | not measured |
+| **repair (adopted)** | yes | 2822 (21 of 91 steps replaced) | 311 | 109 (13 iterations) | 5668 / 5726 / 5593 |
+| repair only if the unrepaired step passes | yes | 1706 | 404 | not measured | not measured |
+| no active-bound condition | no | not measured | not measured | 667 (75 iterations) | 5621 / 6570 / 6182 |
+
+The measurements are on the method with zeroing instead of the fixing rule; the reject row has, in addition, a single radius and no rescaling. Rejecting replaced most LM steps on seed 5 by Cauchy steps, although those LM steps often had 10 to 20 times the Cauchy decrease. Repairing only the steps that already pass changes the costs both ways, and repairing first and testing once is the simpler code. Dropping the condition solves the same 84 hard runs at a similar cost, and `tlmbcc` passes, but it gives up H6, the hypothesis of the identification theorems ([[CGT88a]](#ref-cgt88a), Lemma 13 and Theorems 14 and 15; [[CGT00]](#ref-cgt00), Lemma 12.3.7, Theorem 12.3.8 and Corollary 12.3.9; [[BMT90]](#ref-bmt90), Theorem 7.2) and of [[BMT90]](#ref-bmt90), Theorem 6.6 and Corollary 6.7, and its cost shows on Kojima-Shindo, where the active set changes until iteration 73. Applying the condition only to the bounds with $`g_j \ne 0`$ had no effect on seed 5, where every rejection was a bound that the Cauchy path reaches, and `tlmbcc` failed 4 checks there.
+
+### 12.3 The Cauchy point
+
+The backtracking Cauchy point of [section 5.8](#58-the-cauchy-step) was compared with the generalized Cauchy point of [[CGT88a]](#ref-cgt88a), the exact first local minimizer of the model along the projected path, with the repair in both cases, and with a backtracking search that starts at the model minimizer along $`-D^{-2}g`$, at $`\min(t_0, t^*)`$ instead of $`t_0`$:
+
+| Cauchy point | MGH probe solved (of 774, higher is better) | Hard set, `mode` 1, cost relative to backtracking (lower is better) | Other effects |
+|---|---|---|---|
+| **backtracking from $`t_0`$ (adopted)** | 665 | 1 | — |
+| generalized Cauchy point | 705 | 1.08 to 1.38 | a regression on Meyer (MGH 10) with `mode` 2, not understood; about 80 lines for the breakpoint search |
+| backtracking from $`\min(t_0, t^*)`$ | not measured | not measured | 21% more function evaluations with inactive bounds, 3 more failures (Watson $`n = 12`$, Osborne 1, `maxfev`), and 40% more when measured again on another probe |
+
+The generalized Cauchy point and the adopted one were measured on the method with zeroing instead of the fixing rule; the search from the model minimizer on the method without the repair, $`\Delta_L`$ and the rescaling, on the inactive-bounds probe of [section 8](#8-cost) and with bounds on $`x_1`$ to $`x_3`$, where it helped `lmder_bc` (7323 to 6782 function evaluations) but not `lmdif_bc` (35717 to 37702). In the runs that it slowed, most LM steps are shortened a lot and lose to a better Cauchy point, so the iteration becomes projected steepest descent. The generalized Cauchy point solves more MGH probe runs, but costs more on the hard set and has an unexplained regression; it remains an open question ([section 11.7](#117-open-questions)). Excluding the frozen components from $`\|D^{-1}g\|`$ in $`t_0`$ had no measurable effect.
+
+### 12.4 The scaling and the `xtol` test
+
+The rules of [sections 5.3](#53-the-scaling) and [5.12](#512-the-stopping-tests) were added one by one, each against a run that failed without it; with HATFLDB's derivative of $`\sqrt{x}`$ capped at $`x = c`$, which gives a column norm of about $`1/(2\sqrt{c})`$ on a face, and HS25 from its flat start. The table gives the outcome of each rule on the run that required it (costs in evaluations, lower is better; "wrong point" with its `info`):
+
+| Rule, on the run that required it | Without the rule | With the rule |
+|---|---|---|
+| $`d_j`$ not updated on a bound: HATFLDB from the standard start, `lmder1_bc`, cap $`c = \varepsilon^2`$ | wrong point (`info` 1) | solved |
+| $`d_j = 1`$ at the start for a variable on a bound: HATFLDB from $`x_3 = 0`$, `lmder1_bc`, caps $`\varepsilon`$, $`10^{-30}`$, $`\varepsilon^2`$ | wrong point (`info` 1 or 2) | solved |
+| the rescaling of the radii and the `xtol` test without the provisional scales: HS25, `mode` 1, `lmder1_bc` / `lmdif1_bc` / `lmstr1_bc` | wrong point (`info` 2) at $`\lVert f\rVert  = 3.52`$, stationarity 0.43 | 80 / 80 / 80 |
+| the rescaling alone, or the `xtol` change alone, on the same runs | — | not enough |
+
+Three alternatives were dropped. The scale $`d_j = \min(1, \|Je_j\|)`$ for a variable that starts on a bound, instead of the `xtol` change, loses HS25 with `lmdif_bc` in `mode` 1, where the difference column of $`x_1`$ at the flat start is exactly 0, so $`d_1`$ falls back to 1. The `xtol` test over the free variables (without every variable on a bound) gives the same runs and costs as the adopted test, but changes the meaning of `xtol` for more variables. The column norm as the scale of a variable that leaves its bound, $`d_j = \|Je_j\|`$ even below 1 while $`d_j`$ is still the provisional 1, changes few runs and solves or loses none ([appendix C.2](#c2-the-scaling)), but needs $`n`$ flags that persist between iterations, for which `wab` has no room, and a larger `wab` would change the API and ABI.
+
+### 12.5 The second radius
+
+$`\Delta_L`$ and its rules ([section 5.10](#510-the-trust-region-radii)) were measured against a single radius and against variants of each rule:
+
+| Rule | Measured on | Outcome |
+|---|---|---|
+| a single radius, with the reject rule of [section 12.2](#122-the-safeguards-repair) | `tlmbcc`: HATFLDB from $`x_2 = 0`$, NONSCOMP $`n = 25`$, seed 5 | zigzag next to a bound (HATFLDB, seed 5) and a stall in NONSCOMP's curved valley: `maxfev` far from the solution ([appendix C.3](#c3-the-rules-that-a-single-radius-and-the-reject-rule-lacked)) |
+| **the adopted rules** | the same | solved |
+| $`\Delta_L^+ = 2\lVert Ds\rVert `$ after a good shortened step, without the floor $`\Delta_L/2`$ | `tlmbcc` | fails on HATFLDB with the huge Jacobian from $`x_3 = 0`$ |
+| $`\Delta_L^+ = \max(2\lVert Ds\rVert , \Delta_L)`$ after a good shortened step, without the halving | hard set, `mode` 2 | about 70000 evaluations for `lmder_bc` and for `lmstr_bc`, against 3500 (lower is better): the zigzag comes back |
+| $`\Delta_L^+ = \min(\Delta, 2\Delta_L)`$ in the middle band | NONSCOMP $`n = 25`$, `mode` 2 | a step with $`\rho = -82`$, after which both radii collapse and the iterates stall at $`\Delta = \Delta_L = 3.7 \cdot 10^{-5}`$ until `maxfev` |
+| $`\Delta^+ = 2\lVert Ds\rVert `$ when $`\Delta_L`$ binds, instead of keeping $`\Delta`$ | hard set | about 15% cheaper, but the radius can then shrink after a very successful step, a new departure from H4 |
+| $`\Delta^+ = \max(\Delta, 2\lVert Ds\rVert )`$ after every good step, not only shortened ones | the helical valley with inactive bounds, `lmdif_bc`, three starts | 187, 212 and 190 evaluations, against 35, 56 and 39 with the adopted rule ([`lmdif`](../src/lmdif.c): 35, 65 and 67; lower is better): the radius never shrinks after Gauss-Newton steps, so the `xtol` test cannot end the iteration |
+
+The adopted rule without the halving was measured with the fixing rule; the others on the method with zeroing instead of it.
+
+### 12.6 Shortening and snapping
+
+The whole-step scaling by $`\alpha`$ was kept, and the snapping tolerance $`\varepsilon\max(|\ell_j|, |x_j|)`$, which is 0 for a variable leaving a bound at 0, was compared with two tolerances that snap such a variable back: $`\varepsilon\max(|\ell_j|, |x_j|, 1)`$ (S1) and $`\varepsilon\max(|\ell_j|, |x_j|, \|Dx\|/d_j)`$ (S2). On HATFLDB with the huge Jacobian ([section 11.3](#113-huge-jacobians-on-a-face)), both snap $`x_4`$ back onto its bound, where no LM step moves it by more than a rounding error, so it stays there and every run with the huge Jacobian stops at a wrong point (`info` 2 or 3). A tolerance relative to the step, $`\varepsilon|s_j|`$, or to a finite opposite bound would not snap $`x_4`$ there, since $`|s_4| \approx x_4`$ and $`u_4 = \infty`$. Measured with `tlmbcc`, on the method with zeroing instead of the fixing rule (lower is better in every column):
+
+| Snapping tolerance | Failed checks, double | Failed checks, single | Failed checks, x87 long double | `tlmbcc` calls, double | single | x87 long double |
+|---|---|---|---|---|---|---|
+| $`\varepsilon\max(\lvert\ell_j\rvert, \lvert x_j\rvert)`$ (adopted) | 0 | 0 | 0 (2 runs exempted) | 69902 | 47822 | 85223 |
+| S1 | 32 | 32 | 24 | 68393 | 47607 | 84278 |
+| S2 | 34 | 33 | 25 | 88578 | 45464 | 84252 |
+
+Two treatments of blocked steps ([section 11.2](#112-blocked-steps)) were also tried and dropped, against the slow progress on DECONVB: projecting $`x + p`$ onto the box instead of scaling the whole step, and putting the blocking variables on their bound and scaling the rest of the step by the $`\alpha`$ of the others ([appendix C.4](#c4-the-fixing-rule)).
+
+### 12.7 The fixing rule
+
+Before the fixing rule, a variable on a bound that the LM step moved outward had its component zeroed, as in cmpfit. On DECONVB, this stopped most runs on `ftol` far from the solution: the zeroed steps failed the safeguard, the Cauchy steps that replaced them left another variable a rounding error from its bound, and the next LM steps were blocked there ([appendix C.4](#c4-the-fixing-rule) gives the trace). The fixing rule was compared with zeroing and with variants that fix other variables or recompute less often: fixing only the variable that blocks the step (the one that limits $`\alpha`$), fixing both that variable and those that the step moves outward (always, or only when the blocking $`\alpha`$ is below 0.5, 0.1 or $`10^{-3}`$), and a lazy rule that recomputes only when the zeroed step fails the safeguard. The prototypes recomputed the step from a new QR factorization, the adopted rule from the reordered one, with the same results. DECONVB was run from 44 starts a rounding error apart ([appendix C.4](#c4-the-fixing-rule)):
+
+| Rule | DECONVB solved, `lmder1_bc` / `lmdif1_bc` / `lmstr1_bc`, contraction on (of 44, higher is better) | `tlmbcc` failed checks, double / single / x87 long double (lower is better) | `tlmbcc` calls, same order (lower is better) | Hard set: solved (of 84, higher is better), evaluations (lower is better) | MGH probe: solved (of 774, higher is better), evaluations (lower is better) |
+|---|---|---|---|---|---|
+| zeroing | 11 / 2 / 14 | 0 / 0 / 0 | 69902 / 47822 / 85223 | 84, 37608 | 684, 408038 |
+| **the fixing rule (adopted)** | **44 / 44 / 44** | 0 / 2 / 0 (0 / 0 / 0 with the gate of [section 10.1](#101-the-test-program-tlmbcc)) | 57659 / 37853 / 60712 | 84, 20509 | 713, 410441 |
+| the blocking variable only | 33 / 28 / 21 | 3 / 0 / 2 | 76322 / 32692 / 90419 | 83, 11594 | 695, 331502 |
+| both | **44 / 44 / 44** | 0 / 0 / 0 | 49347 / 31619 / 51783 | 82, 9258 | 702, 331360 |
+| both, blocking $`\alpha \lt 0.5`$ / $`0.1`$ / $`10^{-3}`$ | **44 / 44 / 44** each | 0 / not run / not run; 0 / 2 / not run; 0 / not run / not run | 52279 / 53953 / 54999 (double) | 84, 13079 / 16990 / 19456 | 708 / 711 / 714, 5.6% / 3.0% / 4.1% more than the adopted rule |
+| lazy | 41 / 24 / 36 | 0 / 0 / 0 | 90446 / 42627 / 175859 | 84, 25502 | 714, 404232 |
+
+The "both" rules are the cheapest, but fixing the blocking variable changes the basin of many runs: "both" changes 606 of the 774 MGH runs, losing 43 (mostly other local minimizers: Bard and Kowalik-Osborne from $`10\,x_0`$, Watson) and gaining 61, and loses Kojima-Shindo from $`x = 2`$ and LINVERSE with `mode` 2; already with a blocking $`\alpha`$ of 0.55, fixing the blocking variable changes the basin. The lazy rule solves fewer DECONVB runs at a higher cost, since a zeroed step that passes the safeguard is still a poor step. The adopted rule loses no hard run or second-hard-set run against zeroing, and gains 4 runs of the second hard set, all on DECONVB; its costs, its losses and its results in the other precisions are in [appendix C.4](#c4-the-fixing-rule).
+
+### 12.8 The restart
+
+The restart of [section 5.11](#511-the-restart) was chosen against the x87 stop on HATFLDB with the huge Jacobian ([section 11.3](#113-huge-jacobians-on-a-face)), among rules that change the scaling, the snapping, the step or the acceptance threshold, and variants of the restart:
+- **A1:** the Coleman-Li scaling of SciPy's `trf` ([`CL_scaling_vector`](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/_lsq/common.py#L467-L508)) in the trust region and the Cauchy step, `mode` 2: $`d_j/\sqrt{v_j}`$, with $`v_j`$ the distance to the bound that $`-g`$ points to (at most 1, at least $`\varepsilon`$), and $`v_j = 1`$ otherwise; **A2:** A1 with $`v_j`$ the distance to the nearest finite bound; **A3:** A2 for the LM step only;
+- **B:** freezing, rather than snapping, a variable within $`4\varepsilon\max(1, |\ell_j|)`$ of a bound when $`-g`$ points out of the box;
+- **C:** the Cauchy step after two rejected trials at a point;
+- **D:** the acceptance threshold $`10^{-5}`$ instead of $`10^{-4}`$ with bounds;
+- **R0, R1, R-once:** the restart with the radii kept at their small value and the `xtol` test skipped at the restart (R0), or reset to those before the last update (R1), and the adopted restart at most once per call (R-once).
+
+Each rule was measured on the method with the fixing rule, the rules other than the restart variants without the restart: `tlmbcc` failed checks and calls, and runs at a wrong point from the 500 random starts of [section 11.3](#113-huge-jacobians-on-a-face) with `mode` 2, `lmder_bc` / `lmstr_bc`; every count is lower-is-better:
+
+| Rule | Failed checks, single / double / x87 | `tlmbcc` calls, single / double / x87 | HATFLDB with the huge Jacobian, standard start, x87 | Random starts, double | Random starts, x87 |
+|---|---|---|---|---|---|
+| none | 0 / 2 / 6 | 38000 / 57718 / 60781 | `info` 2, wrong point | 29 / 20 | 128 / 128 |
+| A1 | 0 / 2 / 2 | 37370 / 58220 / 61488 | converges | 23 / 14 | 135 / 135 |
+| A2 | 2 / 11 / 11 | 40388 / 68547 / 70288 | converges | 28 / 28 | 30 / 30 |
+| A3 | 19 / 49 / 46 | 70943 / 59095 / 63071 | `info` 2, wrong point | 294 / 294 | 328 / 328 |
+| B | 0 / 2 / 6 | 37435 / 57709 / 60738 | `info` 2, wrong point | 29 / 20 | 128 / 128 |
+| C | 12 / 21 / 6 | 37930 / 57205 / 61526 | converges | 135 / 126 | 141 / 141 |
+| D | 0 / 2 / 2 | 38000 / 57718 / 60903 | converges | 29 / 20 | 27 / 27 |
+| R0 | 0 / 4 / 4 | 38000 / 57725 / 61047 | converges | 29 / 20 | 31 / 52 |
+| R1 | 0 / 4 / 0 | 38000 / 57725 / 61306 | converges | 28 / 19 | 4 / 8 |
+| R-once | 0 / 0 / 2 | 38000 / 57872 / 60968 | converges | 7 / 7 | 28 / 28 |
+| **restart (adopted)** | 0 / 0 / 0 | 38000 / 57872 / 61086 | converges | 7 / 7 | 7 / 9 |
+
+No rule leaves fewer random starts at a wrong point than the restart in both precisions, and only the restart fails no check in any precision. A1 costs about 1% more calls, but leaves more random starts at a wrong point with the x87 long double than no rule at all; A2, A3 and C fail checks elsewhere in `tlmbcc`; B changes none of these runs with `mode` 2; D moves the limit of [section 11.3](#113-huge-jacobians-on-a-face) below $`\rho_\infty`$ for the x87 long double but not for a quad long double. R1 does better than the adopted restart on the random starts with the x87 long double (4 / 8 against 7 / 9), and worse in double precision (28 / 19 against 7 / 7). The restart changes no run of the MGH probe in half, single, double or x87 long double precision, nor with BLAS and LAPACK, and no solved count on the hard set and the second hard set ([appendix C.5](#c5-the-restart) gives the details and the results with `mode` 1).
+
+### 12.9 The middle band
+
+MINPACK keeps $`\Delta`$ in the middle band, which causes the stall of [section 11.1](#111-minpacks-stall-at-a-constant-radius). Rules that change $`\Delta^+`$ there ($`1/4 \lt \rho \lt 3/4`$, $`\lambda \gt 0`$, step not shortened) were applied to every run ("global") or only when a bound is finite ("bounded only"):
+- **A:** $`\Delta^+ = 2\|Ds\|`$ if $`\rho \ge 1/2`$ and $`\|Ds\| \ge 0.9\Delta`$; **B:** the same for every $`\rho`$ in the band; **C:** B only after 3 such steps in a row;
+- **D:** Nielsen's factor [[Nie99]](#ref-nie99), as Ceres applies it to its radius ([`levenberg_marquardt_strategy.cc` L158-165](https://github.com/ceres-solver/ceres-solver/blob/5858496d4c74c11df354736fc9493f6fe007f276/internal/ceres/levenberg_marquardt_strategy.cc#L158-L165)): $`\Delta^+ = \Delta/\max(1/3, 1 - (2\rho - 1)^3)`$, between $`0.89\Delta`$ and $`1.14\Delta`$;
+- **E:** the rule of TRON ([[LM99]](#ref-lm99), (2.3) p. 1103 and p. 1119; [`tron.cpp` L134-152](https://github.com/cjlin1/liblinear/blob/ad7f66074e46c118915baaa3cb6070c761719674/tron.cpp#L134-L152) in LIBLINEAR) with a cap of $`2\Delta`$ instead of $`4\Delta`$ and the scaled norm $`\|Ds\|`$ instead of $`\|s\|`$: $`\Delta^+ = \max(\Delta/4, \min(t^*\|Ds\|, 2\Delta))`$, where $`t^*`$ minimizes the quadratic that interpolates $`\phi`$ along $`s`$, the quadratic interpolation MINPACK uses for $`\tau`$ after a poor step; **F:** E, but never below $`\Delta`$.
+
+They were measured on the method with zeroing instead of the fixing rule, with the settings of [section 10.2](#102-test-sets-and-success-criterion), on the hard set, the MGH probe and an unbounded probe: the same 27 MGH problems from $`x_0`$ and $`10\,x_0`$ without bounds, with [`lmder`](../src/lmder.c), `lmdif` and [`lmstr`](../src/lmstr.c) in both modes (324 runs). Every rule solves the 84 hard runs. Every global rule changes 6 or 7 of the reference outputs of the unbounded tests ([`examples/ref`](../examples/ref)), and no bounded-only rule changes any; the last column lists the tests that then fail.
+
+| Rule | MGH probe solved /774 (higher is better) | MGH probe evaluations (lower is better) | Unbounded probe solved /324 (higher is better) | Unbounded probe evaluations (lower is better) | `tlmbcc` calls (lower is better) | ctest failures (fewer is better) |
+|---|---|---|---|---|---|---|
+| MINPACK's (adopted) | 582 | 408038 | 266 | 89429 | 51555 | none |
+| A, global | 587 | 373938 | 264 | 90664 | not measured | [`tlmderc_box`](../examples/tlmderc_box.c) |
+| B, global | 602 | 357164 | 261 | 90201 | not measured | `tlmderc_box`, `crosscheck_lmfdrvc` |
+| C, global | 577 | 398084 | 263 | 91997 | not measured | none |
+| D, global | 570 | 432514 | 263 | 90822 | not measured | `tlmderc_box` |
+| E, global | 588 | 334016 | 264 | 93141 | not measured | none |
+| F, global | 580 | 439751 | 266 | 89577 | not measured | none |
+| A, bounded only | 583 | 373134 | 266 | 89429 | 52749 | none |
+| B, bounded only | 587 | 356980 | 266 | 89429 | 53496 | none |
+| E, bounded only | 588 | 332117 | 266 | 89429 | 53418 | none |
+
+Rules within constant multiples of $`\Delta`$ from below and above, as [[BMT90]](#ref-bmt90) (p. 314) allow, keep H4 and the theorem, but none of those tried moves the NONSCOMP valley: from the stalled point, every rule still reaches `maxfev`, with $`x_{25} - 1`$ between 0.090 and 0.094 (0.091 with MINPACK's rule), and so does a geodesic acceleration ([[TS12]](#ref-ts12), as in [[GSL]](#ref-gsl)), whose correction is $`2 \cdot 10^{-6}`$ of the step. Watson (MGH 11) accounts for most of the gains: $`-68973`$ of the $`-75921`$ evaluations of E, bounded only, which gains 13 runs and loses 7, 6 of them by `ftol` stops just above the margin of $`\|f\|_{\text{best}}`$. Applied to every run, the rules change the results of MINPACK's own drivers (B and E raise the total `nfev` of [`lmddrvc`](../examples/lmddrv.c), [`lmfdrvc`](../examples/lmfdrv.c) and [`lmsdrvc`](../examples/lmsdrv.c); B from 2962, 2354 and 3820 to 3082, 2638 and 3959), the test [`tlmderc_box`](../examples/tlmderc_box.c) (the [`lmder`](../src/lmder.c) example [`tlmderc`](../examples/tlmderc.c) with its bounds simulated by the change of variables of [section 2.1](#21-changes-of-variables)) fails with some of them, and they would also have to be applied to the f2c versions. Applied only when a bound is finite, they would change the iteration under inactive bounds, which the restart does only where the `xtol` test would stop the solver, and cost `tlmbcc` 2% to 4% more calls. Making the rule an option would need a new `mode` value, an API change. Among other codes, SciPy's `trf` and `dogbox`, [[GSL]](#ref-gsl) and [[CGT00]](#ref-cgt00) (Algorithm 6.1.5, $`\Delta^+ \le \Delta`$ in the band) do not grow the radius in the middle band; TRON does. MINPACK's rule is kept.
+
+### 12.10 The difference retry
+
+The retry of [section 5.1](#51-the-jacobian-of-lmdif_bc) was reached in two steps. Retrying a difference column only when it is exactly zero cured the linear function with $`x_1 \ge 0`$ (problem 11), but not with $`x_1 \ge \pm 2.98 \cdot 10^{-8}`$, where the column is 1 or 2 ulps of noise and the solver stopped at $`\|f\| = 3.162`$ instead of 2.449. Comparing each change with its own residual then stopped [`lmdif1_bc`](../src/lmdif1.c) on the helical valley with $`x_1 \le 0`$ at a wrong point, which comparing with the largest residual fixes; `tlmbcc` part 3 tests both runs. A difference step $`\eta`$ instead of $`\eta|x_j|`$ when $`|x_j| \lt \eta`$, tried against DECONVB before the fixing rule, removed the noisy columns there but not the slow progress ([appendix C.4](#c4-the-fixing-rule)).
+
+### 12.11 Non-finite Jacobians on a bound
+
+A non-finite Jacobian column stops the solver, also on a bound (`info` 0, [section 7](#7-edge-cases)), rather than freezing the variable when the infinite slope points out of the box ($`g_j = +\infty`$ at $`\ell_j`$, or $`-\infty`$ at $`u_j`$, where $`x_j`$ is optimal along $`e_j`$). Freezing would also need `lmstr_bc` to compute $`g_j`$ from the rows, since one infinite entry makes $`R`$ NaN and loses the sign; it would report a non-finite Jacobian that comes from a bug as a converged run with a zero variance; and the theorem of [section 9.3](#93-what-the-proof-gives), which assumes $`f`$ continuously differentiable on an open set containing the box, covers neither behaviour. A prototype of freezing was run on four problems with a $`\sqrt{x}`$ singularity on a face: HATFLDB from the four starts of `tlmbcc`, where the slope on the face points into the box, and three small ones from ten starts, where it points out of the box, either way (depending on another variable), or is NaN ($`\infty\cdot 0`$ gives a NaN where the residual vanishes on the face). Each start was run with the three long forms in `mode` 1 and 2, 84 runs, 28 of them with `lmdif_bc`, whose differences are finite on the face, with the settings of [section 10.2](#102-test-sets-and-success-criterion); the prototype is not in the repository. A run counts as solved if `info` is 1 to 4 and $`\max_j |x_j - x^*_j|/(1 + |x^*_j|) \le 10^{-3}`$. Runs solved (higher is better):
+
+| Jacobian on the face | `lmder_bc` and `lmstr_bc`, of 56, stopping (adopted) | `lmder_bc` and `lmstr_bc`, of 56, freezing | `lmdif_bc`, of 28, either rule |
+|---|---|---|---|
+| exact (infinite or NaN on the face) | 0 | 24 | 28 |
+| capped at the derivative at $`\sqrt\varepsilon`$ or at $`\varepsilon^2`$ | 56 | 56 (nothing to freeze) | 28 |
+
+Freezing solved the 24 analytic-Jacobian runs whose slope points out of the box; the capped derivative solved all 84 runs, also with the huge cap $`1/(2\varepsilon)`$ (the derivative at $`\varepsilon^2`$), so the advice of a moderate cap rests on [section 11.3](#113-huge-jacobians-on-a-face), not on these runs.
+
+### 12.12 The interface
+
+The interface decisions are qualitative:
+1. **Names:** [`lmder_bc`](../src/lmder.c), [`lmdif_bc`](../src/lmdif.c), [`lmstr_bc`](../src/lmstr.c) ("bound-constrained"), with the short forms [`lmder1_bc`](../src/lmder1.c), [`lmdif1_bc`](../src/lmdif1.c) and [`lmstr1_bc`](../src/lmstr1.c).
+2. **`lmstr_bc` is included**, since freezing carries over to its triangular factor ([section 5.13](#513-lmstr_bc)).
+3. **Argument order:** the bounds right after `x`, which they constrain, and `wab` at the end of the long forms; the rest is exactly `lmder`, `lmdif` or `lmstr`, so existing calls convert mechanically and the existing work arrays keep their meanings.
+4. **A starting point outside the box is an error** (`info` 0, no call), as in SciPy's `least_squares` ([L901-902](https://github.com/scipy/scipy/blob/e40beba8de0c3e57170ced967519c83db7419061/scipy/optimize/_lsq/least_squares.py#L901-L902)); clamping it silently would hide bugs in the caller. levmar projects it with a warning ([section 2.3](#23-projected-levenberg-marquardt-steps-and-line-searches)).
+5. **Equal bounds** are allowed, unlike in SciPy, and cost no evaluation in `lmdif_bc`.
+6. **No bounds for the equation solvers [`hybrd`](../src/hybrd.c) and [`hybrj`](../src/hybrj.c):** a root may not exist inside the box, and `lmder_bc` can be used on the equations instead.
+7. **No f2c versions.** cminpack keeps two implementations of each routine in sync, the pure C one and the f2c conversion of the FORTRAN code. FORTRAN MINPACK has no bounded routines, so there is nothing to convert, and the `_bc` functions exist only in the pure C API, a deliberate exception to that rule.
+8. **cmpfit's predicted-reduction error** was reported upstream, with a proposed fix ([section 2.2](#22-minpack-with-clipped-steps-cmpfit)).
+
+## 13. API summary
+
+The functions are declared in [`include/cminpack.h`](../include/cminpack.h), in every precision: `__cminpack_func__` names them (`lmder_bc`, `slmder_bc`, `ldlmder_bc`), and the callback types are those of [`lmder`](../src/lmder.c), [`lmdif`](../src/lmdif.c) and [`lmstr`](../src/lmstr.c). The man page [lmder_bc(3)](lmder_bc.3), also rendered as [HTML](lmder_bc.html), documents the arguments in full; in brief:
+- **`lb`, `ub`:** arrays of $`n`$ bounds, or `NULL` for no bound on that side, right after `x`; elements may be infinite, and $`\ell_j = u_j`$ keeps $`x_j`$ constant ([section 7](#7-edge-cases)).
+- **`x`:** on input, a starting point in the box; on output, the final estimate, in the box. A variable is on a bound exactly when $`x_j = \ell_j`$ or $`x_j = u_j`$.
+- **`wab`:** a work array of $`3n`$ reals at the end of the long forms (the gradient, which must survive [`lmpar`](../src/lmpar.c), the Cauchy point and the Cauchy step, and between iterations the last step); it may be `NULL` if no bound is finite.
+- **`lwa`:** at least $`8n + m`$ for [`lmder1_bc`](../src/lmder1.c) and [`lmstr1_bc`](../src/lmstr1.c), and $`mn + 8n + m`$ for [`lmdif1_bc`](../src/lmdif1.c).
+- **Return value:** the `info` of the unbounded function ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), with the same meanings (the short forms map 8 to 4), except that with `mode` 1 the `xtol` test leaves out the variables whose scale is still the provisional 1 ([section 5.12](#512-the-stopping-tests)), and 0 for the invalid inputs and non-finite values of [section 7](#7-edge-cases).
+- **Covariance:** [`covar`](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c) and [`covar1`](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar1.c) work on the returned `fjac` and `ipvt`. A frozen variable, or one with equal bounds, has a zero column, which `covar` treats as singular ([`src/covar.c` L79-85](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c#L79-L85)), so its variance is reported as 0, which is not an uncertainty estimate; `covar1` then divides the residual sum of squares by $`m`$ minus the estimated rank of the Jacobian, the number of free variables when the free columns have full rank ([`src/covar1.c` L151-160](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar1.c#L151-L160)).
+
+For example, in C, with any precision's `real`:
+
+```c
+real lb[3] = { 0., 0.1, 0.5 }, ub[3] = { 2., 1.5, 2.3 };
+real x[3] = { 1., 1., 1. }, fvec[15], fjac[15*3], wa[8*3 + 15];
+int ipvt[3];
+int info = __cminpack_func__(lmder1_bc)(fcn, &data, 15, 3, x, lb, ub,
+                                        fvec, fjac, 15, tol, ipvt,
+                                        wa, 8*3 + 15);
+```
+
+[`include/cminpackcpp.hpp`](../include/cminpackcpp.hpp) has the same six functions in namespace `cminpack`, with the same names and arguments, except that any callable (a lambda, a functor, a `std::function` or a plain function) takes the place of `fcn` and `p`; exceptions thrown by the callable, const callables and plain functions behave as in the other wrappers. The C++ API mirrors the C one, with raw pointers: the C++ Core Guidelines would prefer spans (I.13, F.24), but the header is meant to mirror the C API in every precision, header-only and in C++11, and a container-based layer would be a new API.
+
 ## References
 
 Each entry links back to the sections that cite it (↩).
 
 ### Methods and software
 
-- <a id="ref-bcl99"></a>**[BCL99]** M. A. Branch, T. F. Coleman, Y. Li, "A subspace, interior, and conjugate gradient method for large-scale bound-constrained minimization problems", SIAM J. Sci. Comput. 21(1), 1-23, 1999 (SciPy's `trf`). https://doi.org/10.1137/S1064827595289108 [↩ §2](#2-previous-work)
+- <a id="ref-bcl99"></a>**[BCL99]** M. A. Branch, T. F. Coleman, Y. Li, "A subspace, interior, and conjugate gradient method for large-scale bound-constrained minimization problems", SIAM J. Sci. Comput. 21(1), 1-23, 1999 (SciPy's `trf`). https://doi.org/10.1137/S1064827595289108 [↩ §2](#2-previous-work) [↩ §12](#12-alternatives-considered)
 - <a id="ref-ceres"></a>**[Ceres]** Ceres Solver, http://ceres-solver.org/. Bounds handling in [`internal/ceres/trust_region_minimizer.cc`](https://github.com/ceres-solver/ceres-solver/blob/5858496d4c74c11df354736fc9493f6fe007f276/internal/ceres/trust_region_minimizer.cc#L589-L596) (commit `5858496`). [↩ §2](#2-previous-work) [↩ §10](#10-evaluation)
 - <a id="ref-ceres187"></a>**[Ceres187]** Ceres Solver issue 187, "Bounds constrained optimization algorithm is not correct", opened 2015, open as of 2026: https://github.com/ceres-solver/ceres-solver/issues/187 [↩ §2](#2-previous-work)
 - <a id="ref-cgt92"></a>**[CGT92]** A. R. Conn, N. I. M. Gould, Ph. L. Toint, *LANCELOT: A Fortran Package for Large-Scale Nonlinear Optimization (Release A)*, Springer Series in Computational Mathematics 17, Springer, 1992. https://doi.org/10.1007/978-3-662-12211-2 [↩ §2](#2-previous-work)
 - <a id="ref-cmpfit"></a>**[cmpfit]** C. B. Markwardt, cmpfit (MPFIT in C), https://pages.physics.wisc.edu/~craigm/idl/cmpfit.html. The code was read in [`mpfit.c`](https://github.com/acinostroza/cmpfit/blob/96b39e17853e21c6079794f907333e61b5406c31/mpfit.c) of the mirror https://github.com/acinostroza/cmpfit at commit [`96b39e1`](https://github.com/acinostroza/cmpfit/blob/96b39e17853e21c6079794f907333e61b5406c31/mpfit.c). (The page https://pages.physics.wisc.edu/~craigm/idl/cmpfit.html refuses automated requests and was not re-checked.) [↩ §2](#2-previous-work) [↩ §10](#10-evaluation)
 - <a id="ref-cmpfit1"></a>**[cmpfit1]** cmpfit mirror issue 1, "Predicted reduction is too small after a step is shortened at a parameter limit", 2026: https://github.com/acinostroza/cmpfit/issues/1 [↩ §2](#2-previous-work)
 - <a id="ref-galahad"></a>**[GALAHAD]** GALAHAD, including LANCELOT B: https://www.galahad.rl.ac.uk/ [↩ §2](#2-previous-work)
+- <a id="ref-gsl"></a>**[GSL]** GNU Scientific Library, "Nonlinear Least-Squares Fitting": https://www.gnu.org/software/gsl/doc/html/nls.html (The page refuses automated requests and was not re-checked.) [↩ §12](#12-alternatives-considered)
 - <a id="ref-jr75"></a>**[JR75]** F. James, M. Roos, "Minuit - a system for function minimization and analysis of the parameter errors and correlations", Comput. Phys. Commun. 10(6), 343-367, 1975. https://doi.org/10.1016/0010-4655(75)90039-9 [↩ §2](#2-previous-work)
-- <a id="ref-kyf04"></a>**[KYF04]** C. Kanzow, N. Yamashita, M. Fukushima, "Levenberg-Marquardt methods with strong local convergence properties for solving nonlinear equations with convex constraints", J. Comput. Appl. Math. 172, 375-397, 2004. https://doi.org/10.1016/j.cam.2004.02.013. It was published again by mistake in volume 173; the erratum (vol. 177, p. 241, 2005, https://doi.org/10.1016/j.cam.2004.12.022) says to cite volume 172. [↩ §1](#1-introduction) [↩ §2](#2-previous-work)
+- <a id="ref-kyf04"></a>**[KYF04]** C. Kanzow, N. Yamashita, M. Fukushima, "Levenberg-Marquardt methods with strong local convergence properties for solving nonlinear equations with convex constraints", J. Comput. Appl. Math. 172, 375-397, 2004. https://doi.org/10.1016/j.cam.2004.02.013. It was published again by mistake in volume 173; the erratum (vol. 177, p. 241, 2005, https://doi.org/10.1016/j.cam.2004.12.022) says to cite volume 172. [↩ §1](#1-introduction) [↩ §2](#2-previous-work) [↩ §12](#12-alternatives-considered)
 - <a id="ref-levmar"></a>**[levmar]** M. I. A. Lourakis, levmar 2.6, https://users.ics.forth.gr/~lourakis/levmar/ (tarball [`levmar-2.6.tgz`](https://users.ics.forth.gr/~lourakis/levmar/levmar-2.6.tgz)). The bounded solver is in `lmbc_core.c`, and the test problems are in `lmdemo.c`. [↩ §2](#2-previous-work) [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ §10](#10-evaluation)
-- <a id="ref-lm99"></a>**[LM99]** C.-J. Lin, J. J. Moré, "Newton's method for large bound-constrained optimization problems", SIAM J. Optim. 9(4), 1100-1127, 1999 (TRON). https://doi.org/10.1137/S1052623498345075 [↩ §2](#2-previous-work)
+- <a id="ref-lm99"></a>**[LM99]** C.-J. Lin, J. J. Moré, "Newton's method for large bound-constrained optimization problems", SIAM J. Optim. 9(4), 1100-1127, 1999 (TRON). https://doi.org/10.1137/S1052623498345075 [↩ §2](#2-previous-work) [↩ §12](#12-alternatives-considered)
 - <a id="ref-lmfit"></a>**[lmfit]** lmfit's constraint hint, archived: https://web.archive.org/web/20190204223728/http://apps.jcns.fz-juelich.de/doku/sc/lmfit:constraints [↩ §2](#2-previous-work)
 - <a id="ref-lmfit-py"></a>**[lmfit-py]** lmfit-py, "Bounds implementation": https://lmfit.github.io/lmfit-py/bounds.html [↩ §2](#2-previous-work) [↩ §10](#10-evaluation)
 - <a id="ref-mar09"></a>**[Mar09]** C. B. Markwardt, "Non-linear least squares fitting in IDL with MPFIT", ASP Conference Series 411, 251, 2009. https://arxiv.org/abs/0902.2850 [↩ §2](#2-previous-work)
+- <a id="ref-nie99"></a>**[Nie99]** H. B. Nielsen, "Damping parameter in Marquardt's method", technical report IMM-REP-1999-05, Technical University of Denmark, 1999. http://www2.imm.dtu.dk/documents/ftp/tr99/tr05_99.pdf [↩ §12](#12-alternatives-considered)
 - <a id="ref-scipy"></a>**[SciPy]** SciPy `least_squares`: https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.least_squares.html [↩ §2](#2-previous-work) [↩ §10](#10-evaluation)
 - <a id="ref-tgt07"></a>**[TGT07]** A. Tröltzsch, S. Gratton, Ph. L. Toint, "Benchmarking of bound-constrained optimization software", CERFACS working note WN/PA/07/143, 2007. https://www.cerfacs.fr/algor/reports/2007/WN_PA_07_143.pdf [↩ §2](#2-previous-work)
+- <a id="ref-ts12"></a>**[TS12]** M. K. Transtrum, J. P. Sethna, "Improvements to the Levenberg-Marquardt algorithm for nonlinear least-squares minimization", 2012. https://arxiv.org/abs/1201.5885 [↩ §12](#12-alternatives-considered)
 - <a id="ref-vl04"></a>**[VL04]** C. Voglis, I. E. Lagaris, "A rectangular trust region dogleg approach for unconstrained and bound constrained nonlinear optimization", WSEAS International Conference on Applied Mathematics, 2004 (SciPy's `dogbox`; no DOI). https://www.cs.uoi.gr/~lagaris/papers/PREPRINTS/dogbox.pdf [↩ §2](#2-previous-work)
 
 ### Convergence theory
 
 - <a id="ref-bm88"></a>**[BM88]** J. V. Burke, J. J. Moré, "On the identification of active constraints", SIAM J. Numer. Anal. 25(5), 1197-1211, 1988. https://doi.org/10.1137/0725068 [↩ §2](#2-previous-work) [↩ §9](#9-convergence)
-- <a id="ref-bmt90"></a>**[BMT90]** J. V. Burke, J. J. Moré, G. Toraldo, "Convergence properties of trust region methods for linear and convex constraints", Math. Programming 47, 305-336, 1990. https://doi.org/10.1007/BF01580867 [↩ §2](#2-previous-work) [↩ §5](#5-the-stages-of-an-iteration) [↩ §9](#9-convergence)
+- <a id="ref-bmt90"></a>**[BMT90]** J. V. Burke, J. J. Moré, G. Toraldo, "Convergence properties of trust region methods for linear and convex constraints", Math. Programming 47, 305-336, 1990. https://doi.org/10.1007/BF01580867 [↩ §2](#2-previous-work) [↩ §5](#5-the-stages-of-an-iteration) [↩ §9](#9-convergence) [↩ §11](#11-limitations) [↩ §12](#12-alternatives-considered)
 - <a id="ref-cgst93"></a>**[CGST93]** A. R. Conn, N. I. M. Gould, A. Sartenaer, Ph. L. Toint, "Global convergence of a class of trust region algorithms for optimization using inexact projections on convex constraints", SIAM J. Optim. 3(1), 164-221, 1993. https://doi.org/10.1137/0803009 The content cited, (2.13), was not checked against the paper. [↩ §2](#2-previous-work) [↩ §9](#9-convergence)
-- <a id="ref-cgt00"></a>**[CGT00]** A. R. Conn, N. I. M. Gould, Ph. L. Toint, *Trust-Region Methods*, SIAM, 2000. Chapter 12: first-order convergence p. 459, keeping the Cauchy step's active constraints p. 461, identification Theorem 12.3.8 and Corollary 12.3.9. https://doi.org/10.1137/1.9780898719857 [↩ §2](#2-previous-work) [↩ §5](#5-the-stages-of-an-iteration) [↩ §9](#9-convergence)
-- <a id="ref-cgt88a"></a>**[CGT88a]** A. R. Conn, N. I. M. Gould, Ph. L. Toint, "Global convergence of a class of trust region algorithms for optimization with simple bounds", SIAM J. Numer. Anal. 25(2), 433-460, 1988. https://doi.org/10.1137/0725029 [↩ §2](#2-previous-work) [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ §5](#5-the-stages-of-an-iteration) [↩ §9](#9-convergence)
+- <a id="ref-cgt00"></a>**[CGT00]** A. R. Conn, N. I. M. Gould, Ph. L. Toint, *Trust-Region Methods*, SIAM, 2000. Chapter 12: first-order convergence p. 459, keeping the Cauchy step's active constraints p. 461, identification Theorem 12.3.8 and Corollary 12.3.9. https://doi.org/10.1137/1.9780898719857 [↩ §2](#2-previous-work) [↩ §5](#5-the-stages-of-an-iteration) [↩ §9](#9-convergence) [↩ §12](#12-alternatives-considered)
+- <a id="ref-cgt88a"></a>**[CGT88a]** A. R. Conn, N. I. M. Gould, Ph. L. Toint, "Global convergence of a class of trust region algorithms for optimization with simple bounds", SIAM J. Numer. Anal. 25(2), 433-460, 1988. https://doi.org/10.1137/0725029 [↩ §2](#2-previous-work) [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ §5](#5-the-stages-of-an-iteration) [↩ §9](#9-convergence) [↩ §11](#11-limitations) [↩ §12](#12-alternatives-considered)
 - <a id="ref-ckprs13"></a>**[CKPRS13]** P. D. Conejo, E. W. Karas, L. G. Pedroso, A. A. Ribeiro, M. Sachine, "Global convergence of trust-region algorithms for convex constrained minimization without derivatives", Appl. Math. Comput. 220, 324-330, 2013. https://doi.org/10.1016/j.amc.2013.06.041 The content cited was not checked against the paper. [↩ §9](#9-convergence)
 - <a id="ref-mor78"></a>**[Mor78]** J. J. Moré, "The Levenberg-Marquardt algorithm: implementation and theory", in Numerical Analysis, Lecture Notes in Mathematics 630, 105-116, Springer, 1978. https://doi.org/10.1007/BFb0067700 [↩ §1](#1-introduction) [↩ §3](#3-problem-notation-and-minpacks-iteration) [↩ §9](#9-convergence)
 - <a id="ref-mor88"></a>**[Mor88]** J. J. Moré, "Trust regions and projected gradients", in System Modelling and Optimization, Lecture Notes in Control and Information Sciences 113, 1-13, Springer, 1988. https://doi.org/10.1007/BFb0042769 [↩ §2](#2-previous-work) [↩ §5](#5-the-stages-of-an-iteration) [↩ §9](#9-convergence)
