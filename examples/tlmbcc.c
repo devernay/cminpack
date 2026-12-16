@@ -4,7 +4,7 @@
    1. API tests: without finite bounds the results (and nfev, njev) are
       bit-identical to lmder1/lmdif1/lmstr1 and lmder/lmdif/lmstr; invalid
       bounds or a starting point outside the box give info = 0 without
-      calling the function; a fixed variable costs no function evaluation in
+      calling the function; a variable with equal bounds costs no function evaluation in
       lmdif_bc, and nfev counts every call.
    2. Bound-constrained test problems, solved with lmder1_bc (analytic
       Jacobian), lmdif1_bc (finite differences) and lmstr1_bc (analytic
@@ -13,7 +13,7 @@
       is stationary (|P(x - g) - x|_inf <= eps^(1/4) (1 + |g|_inf), with g
       the gradient and P the projection on the box; see run() for that
       tolerance), x matches the solution where it is known (published,
-      exact, or computed and checked: docs/box-constraints.md, 2.3), and
+      exact, or computed and checked: docs/box-constraints.md, appendix A), and
       the function was never called outside the box. lmstr1_bc must also
       reach the |f| of lmder1_bc. A few runs from a known failure are
       printed but only the guarantees (see 4.) are checked, and others
@@ -1801,8 +1801,8 @@ static void invalid_input(void)
            "work\n");
 }
 
-/* API test 3: lmdif_bc with a fixed variable counts every evaluation in
-   nfev, and spends none on the fixed variable's column. */
+/* API test 3: lmdif_bc with equal bounds on a variable counts every evaluation in
+   nfev, and spends none on that variable's column. */
 static void fixed_variable(void)
 {
     real x[4], lb[4], ub[4], diag[4], qtf[4], w[4 * 4 + 3 * 4];
@@ -1938,7 +1938,8 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
            is on its bound with g4 = 0, and the safeguard used to reject
            every LM step, which moved x4 off it: with the huge derivative,
            lmder1_bc stopped at the start (#231). See
-           docs/box-constraints.md, 5.5 and appendix A. */
+           docs/box-constraints.md, "The repair and the safeguard" and
+           appendix C. */
         check_jac = 0;
         for (use_mode2 = 0; use_mode2 < 2; ++use_mode2) {
 #if defined(__cminpack_long_double__) && LDBL_MANT_DIG > 64
@@ -1964,7 +1965,7 @@ static void hatfldb_runs(int solver, const real *x0, const real *lb,
            precision and with the x87 long double, every trial was rejected
            down to the xtol threshold next to the face x4 = 0, and lmder_bc
            and lmstr_bc stopped with info 2 at a wrong point (|f| 0.71);
-           the restart of docs/box-constraints.md, 5.6, accepts the last
+           the restart of docs/box-constraints.md ("The restart") accepts the last
            trial, which decreased f, and they converge (in double, at -O0
            and -O3, with and without FMA contraction). In single precision,
            they converge without a restart. */
@@ -2098,7 +2099,7 @@ int main(void)
         ub[0] = x0[0] + 100 * EPS * FABS(x0[0]);
         run("x1 <= -1.2 + 100 eps", &ROSEN, solver, x0, NULL, ub, NULL, 0);
 
-        /* 10. HATFLDC with a narrow box and a fixed variable */
+        /* 10. HATFLDC with a narrow box and equal bounds */
         for (i = 0; i < 4; ++i) {
             x0[i] = (real).9;
             lb[i] = 0;
@@ -2150,7 +2151,7 @@ int main(void)
         /* 13. GENROSEB, 0.2 <= x <= 0.5, from x_i = i/(n+1) projected
            onto the box. The solution, (0.5, t, 0.2, ..., 0.2) with t the
            real root of 200 t^3 + 61 t - 26 = 0, was computed (see
-           docs/box-constraints.md, 2.3). */
+           docs/box-constraints.md, appendix A). */
         for (i = 0; i < 2; ++i) {
             const problem *pb = i == 0 ? &GENROSEB5 : &GENROSEB10;
             int j;
@@ -2193,7 +2194,7 @@ int main(void)
 
         /* 15. propane, full formulation, x >= 0, from x_s and 10 x_s. The
            solution, all positive, was computed (docs/box-constraints.md,
-           2.3). */
+           appendix A). */
         for (i = 0; i < 2; ++i) {
             static const real prop_sol[11] = {
                 (real)2.915725423895224214171L, (real)3.960942810808877310163L,
@@ -2309,7 +2310,7 @@ int main(void)
            |f| = 6e-5 from most starts, or at a face minimizer with
            |f| = 0.058 with mode 2 (issue #262). With the LM step
            recomputed on the other variables (docs/box-constraints.md,
-           section 5.3), the three solvers reach |f| = 4e-10 to 6e-9 in
+           "The fixing rule"), the three solvers reach |f| = 4e-10 to 6e-9 in
            double precision and with the x87 long double, in both modes,
            so |f| <= 1.2e-7 (about 1e-8 (1 + |f(x0)|), the success
            threshold of the comparisons) is checked there and with the
