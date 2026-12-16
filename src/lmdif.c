@@ -285,7 +285,7 @@ static real lmdif_bc_point(real xj, real h, real lb, real ub)
     return xj;
 }
 
-/* fdjac2 with bounds. A fixed variable (lb[j] == ub[j]) gets a zero column
+/* fdjac2 with bounds. A variable with equal bounds (lb[j] == ub[j]) gets a zero column
    without evaluating fcn_mn. Column j divides by the actual step
    xj - x[j], which may differ from h (rounding, or a step clamped to the
    box). If |x[j]| < 1 and the step h = eps |x[j]| changed no f_i by more

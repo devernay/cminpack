@@ -669,7 +669,7 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
 /*           this one decreased the sum of squares (and the ftol test does */
 /*           not stop the solver), the trial point is accepted, and the */
 /*           radii are those of the first trial at the previous point */
-/*           (docs/box-constraints.md, 5.6). */
+/*           (docs/box-constraints.md, "The restart"). */
 
             restart = bounded && ratio < p0001 && actred > 0. &&
                 prered > 0. && delta <= xtol * xnorm &&

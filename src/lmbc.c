@@ -32,7 +32,7 @@ int __cminpack_func__(lmbc_check)(int n, const real *x, const real *lb,
     return finite;
 }
 
-/* variable j is frozen if it is fixed (lb == ub), or on a bound with the
+/* variable j is frozen if it has equal bounds (lb == ub), or on a bound with the
    steepest-descent direction -g pointing out of the box. */
 __cminpack_attr__
 int __cminpack_func__(lmbc_frozen)(int j, const real *x, const real *lb, const real *ub,
@@ -109,7 +109,7 @@ static real lmbc_decrease(int n, const real *fjac, int ldfjac,
    under a huge column with a small scale), t = min(t0, LMBC_LASTT/beta) is
    tried last, with beta = |R P' D^-1|_F^2 = |J D^-1|_F^2 >= |J D^-1|^2, for
    which the condition holds in exact arithmetic (docs/box-constraints.md,
-   5.5). Stores xc and sc = xc - x, and returns the scaled model decrease of sc,
+   "The Cauchy step"). Stores xc and sc = xc - x, and returns the scaled model decrease of sc,
    with gc = g'sc/fnorm^2. The condition holds for every small enough t if
    the projected path moves, so the search fails only if it does not (g = 0
    on the variables that are not frozen) or by rounding: then there is no
@@ -448,7 +448,7 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
                        fnorm, xc, sc, &gc, wa);
 
 /*     the repair: every bound active at the Cauchy point must stay active */
-/*     (H6 of docs/box-constraints.md, section 6.2). the components that */
+/*     (H6 of docs/box-constraints.md, "Convergence"). the components that */
 /*     leave one are set to the Cauchy point's, which is on that bound, */
 /*     and the model decrease is computed again. */
 
