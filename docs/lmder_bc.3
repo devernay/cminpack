@@ -108,7 +108,7 @@ from those of the first step tried at the previous point, unless the
 test stops the solver.
 .B lmdif_bc
 takes each forward-difference step towards the inside of the box, and spends
-no function evaluation on a fixed variable.
+no function evaluation on a variable with equal bounds.
 .SH ARGUMENTS
 .TP
 .IR lb ", " ub
@@ -122,7 +122,7 @@ for no bound on one variable, and
 .IR lb [ j "] == " ub [ j ]
 keeps
 .IR x [ j ]
-fixed.
+constant.
 .TP
 .I x
 On input, a starting point in the box. On output, the final estimate, in the

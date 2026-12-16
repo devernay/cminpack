@@ -90,7 +90,7 @@
     point, unless the <i>ftol</i> test stops the solver.
     <b>lmdif_bc</b>
     takes each forward-difference step towards the inside of the box, and spends
-    no function evaluation on a fixed variable.</p>
+    no function evaluation on a variable with equal bounds.</p>
 </section>
 <section class="Sh">
 <h2 class="Sh" id="ARGUMENTS"><a class="permalink" href="#ARGUMENTS">ARGUMENTS</a></h2>
@@ -100,7 +100,7 @@
       side. An element may be <b>-HUGE_VAL</b> or <b>HUGE_VAL</b> (or
       <b>-INFINITY</b> or <b>INFINITY</b>) for no bound on one variable, and
       <i>lb</i>[<i>j</i>] == <i>ub</i>[<i>j</i>] keeps <i>x</i>[<i>j</i>]
-    fixed.</dd>
+    constant.</dd>
   <dt id="x"><a class="permalink" href="#x"><i>x</i></a></dt>
   <dd>On input, a starting point in the box. On output, the final estimate, in
       the box. A variable is on a bound exactly when <i>x</i>[<i>j</i>] ==
