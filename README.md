@@ -255,7 +255,7 @@ applied only when those options are on.
 History
 ------
 
-* version 1.4.0 (15/12/2026): bound constraints for the Levenberg-Marquardt solvers.
+* version 1.4.0 (17/12/2026): bound constraints for the Levenberg-Marquardt solvers.
   - **Bound constraints:** the new `lmder_bc`, `lmdif_bc` and `lmstr_bc`, and
     their short forms `lmder1_bc`, `lmdif1_bc` and `lmstr1_bc`, minimize the
     sum of squares subject to `lb <= x <= ub`, in every precision and in the

@@ -398,7 +398,7 @@ when those options are on.</p>
 
 <h2>History</h2>
 <ul>
-  <li>1.4.0 (15/12/2026): bound constraints for the Levenberg-Marquardt solvers.
+  <li>1.4.0 (17/12/2026): bound constraints for the Levenberg-Marquardt solvers.
   <ul>
     <li><b>Bound constraints:</b> the new <code>lmder_bc</code>, <code>lmdif_bc</code> and <code>lmstr_bc</code>, and their short forms <code>lmder1_bc</code>, <code>lmdif1_bc</code> and <code>lmstr1_bc</code>, minimize the sum of squares subject to <code>lb &lt;= x &lt;= ub</code>, in every precision and in the C++ wrapper. With no finite bound, they give the same results as <code>lmder</code>, <code>lmdif</code> and <code>lmstr</code>. See the man page <a href="lmder_bc.html">lmder_bc(3)</a>, the <a href="https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md">design and test study</a> and the <a href="https://github.com/devernay/cminpack/blob/master/docs/box-constraints-proof.md">convergence proof</a> <a href="https://github.com/devernay/cminpack/issues/204">#204</a></li>
     <li><b>Incompatible change, half precision only:</b> the <code>cminpackh</code> functions now have C++ linkage; recompile programs built against an earlier <code>libcminpackh</code> <a href="https://github.com/devernay/cminpack/issues/265">#265</a></li>
