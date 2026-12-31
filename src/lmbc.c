@@ -286,16 +286,16 @@ static void lmbc_move(int n, real *r, int ldr, int *ipvt, real *qtf,
    rest is clamped to the box if that keeps at least LMBC_CLAMP times its
    model decrease, and is otherwise scaled by the largest alpha <= 1 that
    keeps x + alpha p in the box. Points within machine precision of a
-   bound are snapped onto it. If that step leaves a bound active at the Cauchy point, it is
-   repaired: those components are put on their bound, as at the Cauchy
-   point, and the rest is kept. The step is then kept if its model
-   decrease is positive and at least 0.1 times that of the Cauchy step;
-   otherwise the Cauchy step is taken (without a Cauchy point, there is no
+   bound are snapped onto it. If that step leaves a bound active at the
+   Cauchy point, it is repaired: those components are put on their bound,
+   as at the Cauchy point, and the rest is kept. The step is then kept if
+   its model decrease is positive and at least 0.1 times that of the Cauchy
+   step; otherwise the Cauchy step is taken (without a Cauchy point, there is no
    repair, and the step is kept if it decreases the model). On output, s
    is the step, xs = x + s, the scaled predicted reduction and directional
    derivative are in prered and dirder, and *shortened is 1 if the step is
-   not p (variables fixed, clamped or scaled, zeroed components, a repair, or the
-   Cauchy step), 0 otherwise. Returns |D s|. On output, fjac, ipvt and
+   not p (variables fixed, clamped or scaled, zeroed components, a repair,
+   or the Cauchy step), 0 otherwise. Returns |D s|. On output, fjac, ipvt and
    qtf hold a QR factorization of the same matrix, in the same column
    order: R, and the first rank(J) components of qtf, are restored up to
    rounding and the signs of their rows (lmbc_givens gives each new
