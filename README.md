@@ -255,6 +255,14 @@ applied only when those options are on.
 History
 ------
 
+* version 1.4.1 (unreleased):
+  - **Bounded solvers:** a step that leaves the box is clamped to it when that
+    keeps at least 97% of its predicted decrease, instead of always being
+    scaled as a whole. This takes about half the evaluations on the
+    Moré-Toraldo problems, where many bounds are active, and changes little on
+    average on the others; results can differ from those of 1.4.0
+    [#311](https://github.com/devernay/cminpack/issues/311)
+
 * version 1.4.0 (17/12/2026): bound constraints for the Levenberg-Marquardt solvers.
   - **Bound constraints:** the new `lmder_bc`, `lmdif_bc` and `lmstr_bc`, and
     their short forms `lmder1_bc`, `lmdif1_bc` and `lmstr1_bc`, minimize the

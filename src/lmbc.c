@@ -269,6 +269,10 @@ static void lmbc_move(int n, real *r, int ldr, int *ipvt, real *qtf,
     }
 }
 
+/* the fraction of the model decrease of the step p that p clamped to the box
+   must keep to be preferred to alpha p in lmbc_step */
+#define LMBC_CLAMP .97
+
 /* the bounded step. On input, s is the Levenberg-Marquardt step p for the
    radius deltap = min(delta, deltal), computed by lmpar from the
    factorization in fjac, ipvt and qtf with the parameter par, and x + p
@@ -278,19 +282,20 @@ static void lmbc_move(int n, real *r, int ldr, int *ipvt, real *qtf,
    radius (and scaled back to LMBC_PMAX deltap, as in lmcore): the
    factorization is reordered to put the fixed columns last, and restored
    afterwards. The step is then shortened to stay in the box: components
-   that would still move a variable on a bound outward are zeroed, the
-   rest is scaled by the largest alpha <= 1 that keeps x + alpha p in the
-   box, and points within machine precision of a bound are snapped onto
-   it. If that step leaves a bound active at the Cauchy point, it is
-   repaired: those components are put on their bound, as at the Cauchy
-   point, and the rest is kept. The step is then kept if its model
-   decrease is positive and at least 0.1 times that of the Cauchy step;
-   otherwise the Cauchy step is taken (without a Cauchy point, there is no
+   that would still move a variable on a bound outward are zeroed. The
+   rest is clamped to the box if that keeps at least LMBC_CLAMP times its
+   model decrease, and is otherwise scaled by the largest alpha <= 1 that
+   keeps x + alpha p in the box. Points within machine precision of a
+   bound are snapped onto it. If that step leaves a bound active at the
+   Cauchy point, it is repaired: those components are put on their bound,
+   as at the Cauchy point, and the rest is kept. The step is then kept if
+   its model decrease is positive and at least 0.1 times that of the Cauchy
+   step; otherwise the Cauchy step is taken (without a Cauchy point, there is no
    repair, and the step is kept if it decreases the model). On output, s
    is the step, xs = x + s, the scaled predicted reduction and directional
    derivative are in prered and dirder, and *shortened is 1 if the step is
-   not p (variables fixed, alpha < 1, zeroed components, a repair, or the
-   Cauchy step), 0 otherwise. Returns |D s|. On output, fjac, ipvt and
+   not p (variables fixed, clamped or scaled, zeroed components, a repair,
+   or the Cauchy step), 0 otherwise. Returns |D s|. On output, fjac, ipvt and
    qtf hold a QR factorization of the same matrix, in the same column
    order: R, and the first rank(J) components of qtf, are restored up to
    rounding and the signs of their rows (lmbc_givens gives each new
@@ -420,6 +425,25 @@ real __cminpack_func__(lmbc_step)(int n, const real *x, const real *lb, const re
     }
     if (alpha < 1.) {
         *shortened = 1;
+        /* clamp p to the box instead of scaling it, if that keeps most */
+        /* of its model decrease: a bound close to x then stops only its */
+        /* own variable, not the whole step */
+        for (j = 0; j < n; ++j) {
+            xj = x[j] + s[j];
+            if (lb != NULL && xj < lb[j]) {
+                xj = lb[j];
+            }
+            if (ub != NULL && xj > ub[j]) {
+                xj = ub[j];
+            }
+            sc[j] = xj - x[j];
+        }
+        dec = lmbc_decrease(n, fjac, ldfjac, ipvt, g, fnorm, s, &gv, wa);
+        if (lmbc_decrease(n, fjac, ldfjac, ipvt, g, fnorm, sc, &gv, wa) >=
+            (real)LMBC_CLAMP * dec) {
+            alpha = 1.;     /* the loop below clamps */
+            jmin = -1;
+        }
     }
     for (j = 0; j < n; ++j) {
         xj = x[j] + alpha * s[j];

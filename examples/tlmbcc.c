@@ -1892,6 +1892,34 @@ static void vanishing_column(void)
     }
 }
 
+/* API test 5: the first step of lmder_bc on MGH problem 1 from next to the
+   bounds x1..x4 >= -0.9, with x5 free and its solution, -1, far away. The
+   step must be clamped, which stops x1..x4 only: x5 reaches -1. Scaled as a
+   whole to stay in the box, it would leave x5 above 4. */
+static void clamped_step(void)
+{
+    real x[5], lb[5], diag[5], qtf[5], w[4 * 5 + 10 + 3 * 5];
+    int j, nfev, njev;
+    cbdata d;
+
+    for (j = 0; j < 5; ++j) {
+        lb[j] = (real)-.9;
+        x[j] = (real)(-.9 + .01 * (j + 1));
+    }
+    lb[4] = -INF;
+    x[4] = 5;
+    d.pb = &LIN; d.lb = lb; d.ub = NULL; d.ncalls = 0; d.outside = 0;
+    __cminpack_func__(lmder_bc)(fcnder, &d, LIN_M, 5, x, lb, NULL, fvec, fjac,
+                                LIN_M, 0., 0., 0., 2, diag, 1, 100., 0, &nfev,
+                                &njev, ipvt, qtf, w, w + 5, w + 10, w + 15,
+                                w + 25);
+    printf("MGH 1, x1..x4 >= -0.9: lmder_bc x5 %g after one step\n",
+           (double)x[4]);
+    if (nfev != 2 || d.outside || !(FABS(x[4] + 1) <= 10 * SQRT(EPS))) {
+        fail("lmder_bc: the first step is not clamped");
+    }
+}
+
 /* HATFLDB, x >= 0, x2 <= 0.8, from x0 and with a variable starting on its
    bound, with mode = 1 and mode = 2. HATFLDB_HUGE has the same function,
    and lmdif1_bc never calls the Jacobian, so it is run only with lmder1_bc
@@ -2001,6 +2029,7 @@ int main(void)
     invalid_input();
     fixed_variable();
     vanishing_column();
+    clamped_step();
 
     for (k = 0; k < 3; ++k) {
         const int solver = k;   /* see run() */
@@ -2468,9 +2497,9 @@ int main(void)
             }
             /* FJS_EXTROS_A: eight active bounds with the multipliers 1,
                0, 0, 1e-3, 0.1, 1e-6, 0 and 1e-4, and six variables that
-               start on their bounds. The ftol test can stop it with
-               stationarity 1e-4 (single precision here, double precision
-               in issue #252), so the gate is 1e-3. FJS_BROWNBS_A and _B:
+               start on their bounds. The ftol test stopped earlier
+               versions of the solvers with stationarity 1e-4 (issue
+               #252), so the gate is 1e-3. FJS_BROWNBS_A and _B:
                J'J is about 1e12 on x2; in single precision, f1 and f4, of
                order 1e6, change by less than their rounding over the
                difference step of x1, so lmdif1_bc is only reported, and
@@ -2484,12 +2513,10 @@ int main(void)
                allows about 6e-3 and 1e-3 here); their margins, of
                at least 10 in every build tried, are empirical. In single
                precision, FJS_EXTROS_A keeps the default stationarity gate,
-               eps^(1/4), and is gated on its error to xbar (1e-3, margin
-               above 100): lmder1_bc and lmstr1_bc stop with stationarity
-               1.3e-3, one step before xbar. Their last trial point is
-               xbar itself, but its relative decrease of |f|^2, 6.8e-9, is
-               below eps, so rho = 0 and the ftol test stops at the
-               previous point, 1.5e-5 from xbar. */
+               eps^(1/4), and is gated on its error to xbar (1e-3): the
+               solvers end at xbar, but an ftol stop one step before it
+               would leave a stationarity of about 1e-3, since the relative
+               decrease of |f|^2 of the last step is below eps. */
 #ifndef __cminpack_float__
             if (i == 0) {
                 stat_gate = (real)1e-3;
