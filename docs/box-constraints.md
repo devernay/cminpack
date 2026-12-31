@@ -219,7 +219,7 @@ The stopping tests are MINPACK's, except that with `mode` 1 the `xtol` test leav
 
 ## 5. The stages of an iteration
 
-This section describes the stages of [section 4](#4-overview-of-the-method) in the order in which the code runs them, each with what it does, how, and why. The iteration is `lmcore` in [`src/lmder.c`](../src/lmder.c), shared by `lmder`, `lmdif`, `lmder_bc` and `lmdif_bc`, and `lmstrcore` in [`src/lmstr.c`](../src/lmstr.c) for `lmstr` and `lmstr_bc`; both take the bounds and the work array `wab` as their last arguments, `NULL` for the unbounded functions, and run their bounded code in blocks behind `if (bounded)`. The steps between `lmpar` and the evaluation of $`f(x+s)`$ are in [`src/lmbc.c`](../src/lmbc.c): [`lmbc_step`](../src/lmbc.c#L276-L511) calls the fixing rule, the shortening and snapping, the exact model decrease [`lmbc_decrease`](../src/lmbc.c#L69-L95), the Cauchy search [`lmbc_cauchy`](../src/lmbc.c#L105-L172), the repair and the safeguard. Line numbers below are those of `lmcore` unless another file is named.
+This section describes the stages of [section 4](#4-overview-of-the-method) in the order in which the code runs them, each with what it does, how, and why. The iteration is `lmcore` in [`src/lmder.c`](../src/lmder.c), shared by `lmder`, `lmdif`, `lmder_bc` and `lmdif_bc`, and `lmstrcore` in [`src/lmstr.c`](../src/lmstr.c) for `lmstr` and `lmstr_bc`; both take the bounds and the work array `wab` as their last arguments, `NULL` for the unbounded functions, and run their bounded code in blocks behind `if (bounded)`. The steps between `lmpar` and the evaluation of $`f(x+s)`$ are in [`src/lmbc.c`](../src/lmbc.c): [`lmbc_step`](../src/lmbc.c#L276-L512) calls the fixing rule, the shortening and snapping, the exact model decrease [`lmbc_decrease`](../src/lmbc.c#L69-L95), the Cauchy search [`lmbc_cauchy`](../src/lmbc.c#L105-L172), the repair and the safeguard. Line numbers below are those of `lmcore` unless another file is named.
 
 ### 5.1 The Jacobian of `lmdif_bc`
 
@@ -281,7 +281,7 @@ On the first iteration, MINPACK reduces the initial radius to the first step's l
 
 ### 5.5 The fixing rule
 
-`lmcore` then hands the step to [`lmbc_step`](../src/lmbc.c#L276-L511), whose first stage is the fixing rule ([L321-L402 of `lmbc.c`](../src/lmbc.c#L321-L402)). If $`p`$ moves a variable that is on a bound, and not frozen, outward ($`p_j \lt 0`$ with $`x_j = \ell_j`$, or $`p_j \gt 0`$ with $`x_j = u_j`$), the variables on a bound that $`p`$ moves outward or leaves in place are **fixed** on their bound, and $`p`$ is replaced by the LM step of the others: `lmpar` is called again, on their columns only, for the same radius $`\min(\Delta, \Delta_L)`$, starting from the same $`\lambda`$, and its step is scaled back as in [section 5.4](#54-the-levenberg-marquardt-step-and-the-scale-back). This is repeated while the new step moves another variable on a bound outward. A fixed variable has $`p_j = 0`$ in the next round, so the set of fixed variables grows strictly, and there are at most $`n`$ rounds; the step counts as shortened.
+`lmcore` then hands the step to [`lmbc_step`](../src/lmbc.c#L276-L512), whose first stage is the fixing rule ([L322-L403 of `lmbc.c`](../src/lmbc.c#L322-L403)). If $`p`$ moves a variable that is on a bound, and not frozen, outward ($`p_j \lt 0`$ with $`x_j = \ell_j`$, or $`p_j \gt 0`$ with $`x_j = u_j`$), the variables on a bound that $`p`$ moves outward or leaves in place are **fixed** on their bound, and $`p`$ is replaced by the LM step of the others: `lmpar` is called again, on their columns only, for the same radius $`\min(\Delta, \Delta_L)`$, starting from the same $`\lambda`$, and its step is scaled back as in [section 5.4](#54-the-levenberg-marquardt-step-and-the-scale-back). This is repeated while the new step moves another variable on a bound outward. A fixed variable has $`p_j = 0`$ in the next round, so the set of fixed variables grows strictly, and there are at most $`n`$ rounds; the step counts as shortened.
 
 *Why:* the LM step can move a variable on a bound outward through its coupling with the others, although its gradient points inward. Zeroing that component, as cmpfit does, leaves a step that is no longer an LM step and often fails the safeguard; the Cauchy step that replaces it can leave a neighbouring variable a rounding error from its bound, where the next steps are blocked ([appendix C.4](#c4-the-fixing-rule)). The recomputed step is the LM step on the face where the fixed variables stay, as in the inner loop of active-set methods.
 
@@ -289,7 +289,7 @@ On the first iteration, MINPACK reduces the initial radius to the first step's l
 
 ### 5.6 Shortening and snapping
 
-The step is then made feasible ([L404-L466 of `lmbc.c`](../src/lmbc.c#L404-L466)):
+The step is then made feasible ([L405-L467 of `lmbc.c`](../src/lmbc.c#L405-L467)):
 1. **Zero** the components that still move a variable on a bound outward (by rounding, or when $`n \gt 2/\varepsilon`$), and $`p_j`$ for $`j \in F`$, which is already 0 up to rounding.
 2. **Clamp or scale**, if $`x + p`$ is outside the box. The clamped step $`p^\Omega = P(x + p) - x`$ cuts only the components that cross a bound; the scaled step $`\alpha p`$ cuts them all by the same factor, the largest $`\alpha \le 1`$ that keeps $`x + \alpha p`$ in the box:
 
@@ -367,7 +367,7 @@ computed from the QR factors in $`O(n^2)`$. By the bound above with $`\hat\beta`
 
 ### 5.9 The repair and the safeguard
 
-**The repair** ([L474-L491 of `lmbc.c`](../src/lmbc.c#L474-L491)). Let $`x_C = x + s_C`$ and $`A_C = \{j : x_{C,j} \in \{\ell_j, u_j\}\}`$, the variables on a bound at the Cauchy point. The candidate step $`\tilde s`$ of [section 5.6](#56-shortening-and-snapping) is replaced by
+**The repair** ([L475-L492 of `lmbc.c`](../src/lmbc.c#L475-L492)). Let $`x_C = x + s_C`$ and $`A_C = \{j : x_{C,j} \in \{\ell_j, u_j\}\}`$, the variables on a bound at the Cauchy point. The candidate step $`\tilde s`$ of [section 5.6](#56-shortening-and-snapping) is replaced by
 
 ```math
 s^R_j = \begin{cases} s_{C,j} & j \in A_C,\\ \tilde s_j & j \notin A_C , \end{cases}
@@ -375,7 +375,7 @@ s^R_j = \begin{cases} s_{C,j} & j \in A_C,\\ \tilde s_j & j \notin A_C , \end{ca
 
 which puts $`x_j + s^R_j`$ on the bound for $`j \in A_C`$, and its model decrease is computed again, exactly. If $`\tilde s`$ already keeps those bounds, $`s^R = \tilde s`$; otherwise the step counts as shortened. The repaired step stays in the box, and every bound active at $`x_C`$ is active at $`x + s^R`$. *Why:* keeping the bounds of the Cauchy point is the hypothesis of the identification theorems [[CGT88a]](#ref-cgt88a) [[BMT90]](#ref-bmt90); rejecting outright a step that leaves one would replace by Cauchy steps many LM steps that reduce the model far more, while the repair keeps them.
 
-**The safeguard** ([L493-L511 of `lmbc.c`](../src/lmbc.c#L493-L511)). The step, repaired or not, is kept only if
+**The safeguard** ([L494-L512 of `lmbc.c`](../src/lmbc.c#L494-L512)). The step, repaired or not, is kept only if
 
 ```math
 q(0) - q(s^R) \;\gt\; 0
@@ -461,17 +461,17 @@ The stages of [section 5](#5-the-stages-of-an-iteration) use a few constants of 
 
 | Constant | Value | Code | Role | Why this value |
 |---|---|---|---|---|
-| $`\kappa`$ | 0.1 | [`lmbc.c` L493-L511](../src/lmbc.c#L493-L511) | fraction of the Cauchy decrease that a kept step must reach ([section 5.9](#59-the-repair-and-the-safeguard)) | any fixed fraction in $`(0, 1)`$ gives the theory; 0.1 keeps most repaired LM steps |
+| $`\kappa`$ | 0.1 | [`lmbc.c` L494-L512](../src/lmbc.c#L494-L512) | fraction of the Cauchy decrease that a kept step must reach ([section 5.9](#59-the-repair-and-the-safeguard)) | any fixed fraction in $`(0, 1)`$ gives the theory; 0.1 keeps most repaired LM steps |
 | $`\mu_0`$ | 0.1 | [`lmbc.c` L105-L172](../src/lmbc.c#L105-L172) | the Armijo constant of the Cauchy search ([section 5.8](#58-the-cauchy-step)) | a standard value; it sets the last-try constant |
 | `LMBC_PMAX` | 1.1 | [`cminpackP.h` L129](../src/cminpackP.h#L129) | the scale-back of a long LM step ([section 5.4](#54-the-levenberg-marquardt-step-and-the-scale-back)) | `lmpar`'s own bound on every exit but the 10th |
 | `LMBC_MAXHALF` | 60 | [`lmbc.c` L97-L99](../src/lmbc.c#L97-L99) | the halvings of the Cauchy search | $`2^{-60} \approx 10^{-18}`$: enough whenever $`\lVert JD^{-1}\rVert ^2 \le n`$ and $`\lVert D^{-1}g\rVert `$ is not tiny |
 | `LMBC_LASTT` | 1.8 | [`lmbc.c` L101-L103](../src/lmbc.c#L101-L103) | the last try $`\hat t = \min(t_0, 1.8/\hat\beta)`$ | $`2(1 - \mu_0)`$, the largest $`t\hat\beta`$ for which the decrease condition is proved |
-| $`\theta_c`$ (`LMBC_CLAMP`) | 0.97 | [`lmbc.c` L272-L274](../src/lmbc.c#L272-L274) | fraction of the model decrease of $`p`$ that the clamped step must keep ([section 5.6](#56-shortening-and-snapping)) | values from 0.93 to 0.99 behave alike ([section 12.6](#126-shortening-and-snapping)) |
-| snapping tolerance | $`\varepsilon\max(\lvert\text{bound}\rvert, \lvert x_j\rvert)`$ | [`lmbc.c` L425-L466](../src/lmbc.c#L425-L466) | snap a point within rounding of a bound onto it ([section 5.6](#56-shortening-and-snapping)) | relative to the bound and to $`x_j`$, so that a bound at 0 snaps, but 0 for a variable leaving a bound at 0 |
+| $`\theta_c`$ (`LMBC_CLAMP`) | 0.97 | [`lmbc.c` L272-L274](../src/lmbc.c#L272-L274) | fraction of the model decrease of $`p`$ that the clamped step must keep ([section 5.6](#56-shortening-and-snapping)) | values from 0.95 to 0.99 lose no run of the hard sets ([section 12.6](#126-shortening-and-snapping)) |
+| snapping tolerance | $`\varepsilon\max(\lvert\text{bound}\rvert, \lvert x_j\rvert)`$ | [`lmbc.c` L448-L467](../src/lmbc.c#L448-L467) | snap a point within rounding of a bound onto it ([section 5.6](#56-shortening-and-snapping)) | relative to the bound and to $`x_j`$, so that a bound at 0 snaps, but 0 for a variable leaving a bound at 0 |
 | $`\Delta_L`$ floor | $`\Delta_L/2`$ | [L612-L658](../src/lmder.c#L612-L658) | the smallest $`\Delta_L^+`$ after a good shortened step ([section 5.10](#510-the-trust-region-radii)) | lets $`\Delta_L`$ follow short steps, at most halving it per step |
 | provisional scale | 1 | [L366-L382](../src/lmder.c#L366-L382) | $`d_j`$ of a variable that starts on a bound ([section 5.3](#53-the-scaling)) | MINPACK's value for a zero column |
 | retry threshold | $`10\,\varepsilon\max_k\lvert f_k\rvert`$, for $`\lvert x_j\rvert \lt 1`$ | [`lmdif.c` L288-L359](../src/lmdif.c#L288-L359) | a difference column that is rounding noise is computed again ([section 5.1](#51-the-jacobian-of-lmdif_bc)) | ten rounding errors of the largest residual |
-| fixing-rule limit | $`n \le 2/\varepsilon`$ | [`lmbc.c` L321-L402](../src/lmbc.c#L321-L402) | the largest $`n`$ for which the fixing rule runs ([section 5.5](#55-the-fixing-rule)) | the largest integer that a real holds exactly, with its neighbours |
+| fixing-rule limit | $`n \le 2/\varepsilon`$ | [`lmbc.c` L322-L403](../src/lmbc.c#L322-L403) | the largest $`n`$ for which the fixing rule runs ([section 5.5](#55-the-fixing-rule)) | the largest integer that a real holds exactly, with its neighbours |
 
 The restart of [section 5.11](#511-the-restart) has no constant of its own: it uses the `xtol` threshold and the `ftol` test of the user.
 
@@ -563,7 +563,7 @@ The theory of [section 9](#9-convergence) says nothing about where the solver st
 ### 10.1 The test program `tlmbcc`
 
 [`examples/tlmbcc.c`](../examples/tlmbcc.c) is a self-checking test, run in every precision (`stlmbcc`, `tlmbcc`, `ldtlmbcc` and the C++ `half` build) by CTest and by the Makefile's `check` target. It prints one line per run, with its calls of the user's callback, $`\|f\|`$ and the stationarity measure, and fails if any check fails. It has four parts:
-- **API tests.** With `NULL` and with infinite bounds, the six bounded functions give bit-identical `x`, `fvec`, `info`, `nfev` and `njev` to the unbounded ones; invalid input ($`\ell_j \gt u_j`$, NaN, $`x_0`$ outside the box, a `NULL` `wab` with a finite bound) gives `info` 0 without a call; [`lmdif_bc`](../src/lmdif.c) spends no evaluation on a variable with equal bounds, and its `nfev` counts every call.
+- **API tests.** With `NULL` and with infinite bounds, the six bounded functions give bit-identical `x`, `fvec`, `info`, `nfev` and `njev` to the unbounded ones; invalid input ($`\ell_j \gt u_j`$, NaN, $`x_0`$ outside the box, a `NULL` `wab` with a finite bound) gives `info` 0 without a call; [`lmdif_bc`](../src/lmdif.c) spends no evaluation on a variable with equal bounds, and its `nfev` counts every call; from a start next to four bounds, the first step of `lmder_bc` is clamped, not scaled.
 - **The problems of [section 3.4](#34-the-test-problems)**, with [`lmder1_bc`](../src/lmder1.c), [`lmdif1_bc`](../src/lmdif1.c) and [`lmstr1_bc`](../src/lmstr1.c), and for some also the long forms with `mode` 2. A run passes if `info` is 1 to 4, $`x`$ is in the box and no call left it, $`x`$ is stationary to $`\varepsilon^{1/4}`$ (the `ftol` test stops nonzero-residual problems with a gradient of that order), $`x`$ matches the solution where it is known (to $`10\sqrt{\varepsilon}`$, or to $`\sqrt{\mathrm{tol}}`$ for nonzero residuals), and `lmstr1_bc` reaches the $`\|f\|`$ of `lmder1_bc`. The runs without a unique solution, or that end at a local minimizer (parts of problems 18 to 24), are checked on $`\|f\|`$ or for the guarantees only, each with its reason in `tlmbcc.c`. The analytic Jacobians are checked against central differences, and problems 18 to 24 against independent transcriptions in Python. Some runs gate particular rules: HATFLDB from $`x_2 = 0`$ and from $`x_3 = x_4 = 0`$ (the repair and $`\Delta_L`$), NONSCOMP with $`n = 25`$ and the Moré-Toraldo seed 5 ($`\Delta_L`$), HS25 with `mode` 1 (the rescaling and the `xtol` test), DECONVB (the fixing rule), and HATFLDB with the huge Jacobian from $`(0.5, 0, 0, 0)`$ (the restart).
 - **The difference retry** of [section 5.1](#51-the-jacobian-of-lmdif_bc), on the linear function with $`x_1 \ge 0`$ and the helical valley with $`x_1 \le 0`$.
 - **The MGH problems with a bound** on $`x_1`$, halfway between the start and the unbounded solution, in the spirit of [[CGT88b]](#ref-cgt88b): the guarantees in every precision, and stationarity to $`10^{-3}`$ in double precision, except where no minimizer exists in the box (Osborne 1) or where an `ftol` stop allows a large measure (the rank-1 linear function, checked on $`\|f\|`$).
@@ -640,7 +640,7 @@ xychart-beta
     line [0.00, 0.07, 0.07, 0.14, 0.21]
 ```
 
-Lines, from top to bottom at $`r = 16`$: blue `lmder_bc`, orange `lmstr_bc` and dark grey cmpfit (all at 1.00), pink SciPy `trf`, green SciPy `dogbox`, violet Ceres, yellow levmar; $`\pi(r)`$ between the ticks is not measured.
+Lines, from top to bottom at $`r = 16`$: orange `lmstr_bc`, which hides the identical blue line of `lmder_bc`, and dark grey cmpfit (all at 1.00), pink SciPy `trf`, green SciPy `dogbox`, violet Ceres, yellow levmar; $`\pi(r)`$ between the ticks is not measured.
 
 | Finite differences, $`\pi(r)`$ (higher is better) | $`r = 1`$ | 2 | 4 | 8 | 16 |
 |---|---|---|---|---|---|
@@ -678,7 +678,7 @@ The 32 runs were run with the solvers and settings of [section 10.3](#103-the-ha
 | lmfit-py (`leastsq`) | 12 | 10 | 0 | — |
 | Ceres (forward differences) | 17 | 16 | 15 (1292 calls) | — |
 
-No solver solves 5 runs (the heart dipole sets 3 to 5, EX14_1_8 from both starts): every solver stops at a local minimizer on a bound or in another basin. On EX14_1_7 from the midpoint, all do but `lmder_bc` and `lmstr_bc` with `mode` 1. Against cmpfit, cminpack solves DECONVB, PALMER5B and LINVERSE, where cmpfit stops at its iteration limit or at $`\|f\| = 2.685`$, and cmpfit solves EX14_1_3 from the corner, where cminpack stops at the local minimizer of problem 23, and FJS_POWSING_B, where most solvers stop 2 to 20 times $`10^{-3}`$ from $`\bar x`$. [Appendix B.2](#b2-the-second-hard-set) gives the runs and the limits of these results: one platform and compiler, several runs sensitive to multiply-add contraction, computed reference solutions, and our adaptation of the FJS generator.
+No solver solves 5 runs (the heart dipole sets 3 to 5, EX14_1_8 from both starts): every solver stops at a local minimizer on a bound or in another basin. On EX14_1_7 from the midpoint, all do but `lmder_bc` and `lmstr_bc` with `mode` 1, and this success is fragile: of 80 runs from random points within about 10% of the midpoint (40 per solver), they solve 4 in one draw and 12 in another, against 6 and 6 when every step that leaves the box is scaled. Against cmpfit, cminpack solves DECONVB, PALMER5B and LINVERSE, where cmpfit stops at its iteration limit or at $`\|f\| = 2.685`$, and cmpfit solves EX14_1_3 from the corner, where cminpack stops at the local minimizer of problem 23, and FJS_POWSING_B, where most solvers stop 2 to 20 times $`10^{-3}`$ from $`\bar x`$. [Appendix B.2](#b2-the-second-hard-set) gives the runs and the limits of these results: one platform and compiler, several runs sensitive to multiply-add contraction, computed reference solutions, and our adaptation of the FJS generator.
 
 ## 11. Limitations
 
@@ -701,12 +701,14 @@ The table describes the paths (no better direction). MINPACK's rule is kept, sin
 
 When clamping would lose more than 3% of the model decrease of the LM step, the step is still scaled as a whole by $`\alpha`$ ([section 5.6](#56-shortening-and-snapping)). The clamping, the repair, $`\Delta_L`$ and the fixing rule make the resulting zigzag of tiny steps next to a bound rare, but do not remove it.
 
-Clamping changes the path, and so the basin of a few runs. From random starts around its two standard starts, Kojima-Shindo with `mode` 2 ends more often at a local minimizer than with the scaled step alone, while the second hard set gains runs:
+Clamping changes the path, and so the outcome of a few runs. From random starts around the standard ones, two problems with `mode` 2 are solved less often than with the scaled step alone: Kojima-Shindo ends more often at a local minimizer, and PALMER5B ([appendix A.3](#a3-the-other-problems-of-the-second-hard-set)) stops in some runs on the `xtol` test at $`\|f\| \approx 0.13`$, where 0.0988 is reachable. The second hard set as a whole gains runs, mostly on DECONVB with `mode` 2:
 
 | Random starts (solved runs, higher is better) | Scaled step only | Adopted rule |
 |---|---|---|
 | Kojima-Shindo, `mode` 2, first draw (of 240) | 232 | 224 |
 | Kojima-Shindo, `mode` 2, second draw (of 240) | 234 | 225 |
+| PALMER5B, `mode` 2, first / second draw (of 120) | 80 / 80 | 71 / 71 |
+| DECONVB, `mode` 2, first / second draw (of 120) | 38 / 27 | 64 / 64 |
 | the hard set, first / second draw (of 3360) | 3302 / 3306 | 3295 / 3297 |
 | the second hard set, first / second draw (of 7680) | 5353 / 5267 | 5366 / 5303 |
 
@@ -744,7 +746,7 @@ Each $`x_{0,i}`$ is 0 with probability 1/4 and otherwise uniform in $`(0, 1)`$ (
 
 ### 11.4 Precision-dependent stops
 
-In single precision, the zero residual of DECONVB (problem 18) is at the rounding level of its residuals, and `lmdif1_bc` stops on `ftol` with $`\|f\| \gt 10^{-5}`$ from half the starts, since its difference columns for variables a rounding error from a bound are noise; NONSCOMP with $`n = 25`$ and `lmder_bc` in `mode` 2 stops at $`1.3 \cdot 10^{-2}`$ from $`x^*`$. In half precision, a few MGH runs stop at stationarity measures that are rounding noise.
+In single precision, the zero residual of DECONVB (problem 18) is at the rounding level of its residuals, and `lmdif1_bc` stops on `ftol` with $`\|f\| \gt 10^{-5}`$ from 28 of the 44 starts of [appendix C.4](#c4-the-fixing-rule), since its difference columns for variables a rounding error from a bound are noise; NONSCOMP with $`n = 25`$ and `lmder_bc` in `mode` 2 stops at $`1.3 \cdot 10^{-2}`$ from $`x^*`$. In half precision, a few MGH runs stop at stationarity measures that are rounding noise.
 
 ### 11.5 Rank deficiency next to a bound
 
@@ -752,7 +754,9 @@ On PALMER1 (problem 22), whose solutions form a curve that ends on a bound, the 
 
 ### 11.6 Where the solver stops
 
-`info` 1 to 4 reports convergence, but MINPACK's tests do not prove stationarity, and the relative `ftol` test can stop just short of a solution at a nonzero residual. On FJS_EXTROS_A (problem 21), `lmder1_bc` and `lmstr1_bc` in single precision reach $`\bar x`$ as a trial point whose relative decrease of $`\|f\|^2`$ ($`6.8 \cdot 10^{-9}`$) is below $`\varepsilon`$, so $`\rho = 0`$ and the `ftol` test stops at the previous point, with a stationarity measure of $`1.3 \cdot 10^{-3}`$; in double precision they end at $`\bar x`$. On the large-residual MGH problems (MGH 2, 3 and 7), an `ftol` stop likewise leaves a large stationarity measure.
+`info` 1 to 4 reports convergence, but MINPACK's tests do not prove stationarity, and the relative `ftol` test can stop just short of a solution at a nonzero residual. On MGH 2 (linear, of rank 1) with $`m = 50`$ and a bound on $`x_1`$, `lmdif1_bc` in double precision stops with a stationarity measure of 0.14, although $`\|f\|^2`$ is above its minimum by a relative $`2 \cdot 10^{-9}`$ only: near the minimum, the measure decreases as the square root of that excess. On MGH 7 in single precision, an `ftol` stop likewise leaves a measure of about $`10^{-2}`$.
+
+Conversely, a run can fail to stop at an exact solution. In quad long double (Linux aarch64), `lmder1_bc` reaches the zero residual of Kojima-Shindo from $`x = 2`$, but returns `info` 5: every step is shortened, so $`\Delta`$ does not shrink ([section 5.10](#510-the-trust-region-radii)) and the `xtol` test never holds, while $`\|f\|`$ keeps decreasing toward the underflow threshold until `maxfev`.
 
 ### 11.7 Open questions
 
@@ -771,7 +775,7 @@ Each rule of [section 5](#5-the-stages-of-an-iteration) was chosen against alter
 | the fixing rule ([12.7](#127-the-fixing-rule)) | the method with zeroing instead of the fixing rule | the variants of the fixing rule | 684 |
 | the Cauchy point ([12.3](#123-the-cauchy-point)) | the same | the two Cauchy points | 665 |
 | the middle band ([12.9](#129-the-middle-band)) | the same | every rule, mode and solver of the comparison, also unbounded | 582 |
-| the clamping ([12.6](#126-shortening-and-snapping)) | the method with the fixing rule and the scaled step only | the variants of the clamping | 649, at 410441 evaluations |
+| the clamping ([12.6](#126-shortening-and-snapping)) | the method with the fixing rule and the scaled step only | the variants of the clamping | 651, at 410441 evaluations |
 | the same method | — | the variants of the fixing rule | 713, at 410441 evaluations |
 
 Further measurements are in [appendix C](#appendix-c-evidence-for-the-adopted-rules).
@@ -857,18 +861,37 @@ The snapping tolerance $`\varepsilon\max(|\ell_j|, |x_j|)`$ is 0 for a variable 
 
 | Rule | `tlmbcc` failed checks, double (lower is better) | Hard set (of 84) | Second hard set (of 192) | MGH probe (of 774) | Moré-Toraldo, 100 seeds (evaluations) | DECONVB, 100 starts (of 600) |
 |---|---|---|---|---|---|---|
-| scale only | 0 | 84, 20509 | 141, 79735 | 649, 410441 | 287350 | 488, 2546832 |
+| scale only | 0 | 84, 20509 | 141, 79735 | 651, 410441 | 287350 | 488, 2546832 |
 | clamp only | 9 | 81, 170364 | 135, 71075 | 644, 440925 | 176680 | 294, 3832618 |
 | clamp; halve $`p`$, up to 3 times, if the safeguard fails | 3 | 83, 16727 | 138, 70520 | 631, 447738 | 120012 | 411, 2320268 |
 | clamp; scale if the safeguard fails | 3 | 82, 14249 | 138, 67281 | 650, 457682 | 117439 | 493, 1924263 |
-| clamp if $`\alpha \lt 0.5`$, otherwise scale | 0 | 84, 13470 | 140, 66506 | 655, 404271 | 136132 | 486, 2180340 |
-| clamp if $`\alpha \lt 0.1`$, otherwise scale | 0 | 84, 14642 | 140, 68509 | 655, 406374 | 197264 | 488, 2420606 |
+| clamp if $`\alpha \lt 0.5`$, otherwise scale | 0 | 84, 13470 | 140, 66506 | 657, 404271 | 136132 | 486, 2180340 |
+| clamp if $`\alpha \lt 0.1`$, otherwise scale | 0 | 84, 14642 | 140, 68509 | 657, 406374 | 197264 | 488, 2420606 |
 | clamp if it keeps $`\theta_c = 0.93`$ of the decrease | 0 | 84, 15222 | 143, 70497 | 650, 410727 | 145618 | 483, 2212123 |
 | $`\theta_c = 0.95`$ | 0 | 84, 15317 | 144, 78449 | 650, 411176 | 149989 | 485, 2283479 |
 | **$`\theta_c = 0.97`$ (adopted)** | 0 | 84, 12777 | 143, 81637 | 651, 410752 | 158080 | 485, 2256387 |
 | $`\theta_c = 0.99`$ | 0 | 84, 16008 | 141, 78291 | 651, 412319 | 186135 | 486, 2161423 |
 
-The rules that clamp first lose Kojima-Shindo runs and fail `tlmbcc` on MGH 7 with a bound on $`x_1`$; those on $`\alpha`$ lose PALMER5B with `mode` 2. With $`\theta_c \ge 0.95`$, no run of the two hard sets that scaling solves is lost. On DECONVB from the 100 starts, the runs that fail converge to another stationary point, at $`\|f\| \approx 3.9 \cdot 10^{-7}`$, with the adopted rule and with scaling only. The value of $`\theta_c`$ was chosen on these sets; on other random draws (seeds 101 to 200, 100 other DECONVB starts, and the starts of [section 11.2](#112-blocked-steps)), it also takes fewer evaluations than scaling only. On the second hard set, no rule changes the total by more than 17%.
+The rules that clamp first fail `tlmbcc` on MGH 7 with a bound on $`x_1`$. Six rules lose runs of the hard sets that scaling solves:
+- clamping only: NONSCOMP with $`n = 25`$ and the heart dipole set 3, both with `mode` 2 (3 runs each), FJS_POWSING_B with `lmdif_bc` and PALMER5B with `mode` 2 (2 runs each);
+- the two other rules that clamp first: Kojima-Shindo with `mode` 2 (1 or 2 runs), and the same FJS_POWSING_B and PALMER5B runs;
+- the rules on $`\alpha`$ and $`\theta_c = 0.93`$: the PALMER5B runs only.
+
+With $`\theta_c \ge 0.95`$, no such run is lost. On DECONVB from the 100 starts, most runs that fail (72 of 115 with the adopted rule, 64 of 112 with scaling only) end at another stationary point, at $`\|f\| \approx 3.9 \cdot 10^{-7}`$; the others stop between $`1.2 \cdot 10^{-7}`$ and $`3 \cdot 10^{-6}`$.
+
+The gain of the adopted rule comes mostly from the Moré-Toraldo problems, where many bounds are active. On the other problems, the total changes little on average, and can change either way:
+
+| Evaluations (lower is better) | Scale only | Adopted rule |
+|---|---|---|
+| hard set, the 30 Moré-Toraldo runs | 14135 | 6354 |
+| hard set, the 54 other runs | 6374 | 6423 |
+| second hard set (192 runs) | 79735 | 81637 |
+| second hard set, random starts, first draw (7680 runs) | 4674307 | 3991849 |
+| the same, without multiply-add contraction | 5399703 | 4140235 |
+| second hard set, random starts, second draw (7680 runs) | 5065714 | 4331500 |
+| the same, without multiply-add contraction | 4777977 | 5579042 |
+
+The value of $`\theta_c`$ was chosen on the sets of the first table. On the other random draws (Moré-Toraldo seeds 101 to 200, 100 other DECONVB starts, and the starts of [section 11.2](#112-blocked-steps)), with and without multiply-add contraction, the adopted rule takes fewer evaluations than scaling only, except in the last row, where it takes 17% more. On the second hard set from its standard starts, no rule changes the total by more than 17%.
 
 ### 12.7 The fixing rule
 

@@ -400,7 +400,7 @@ when those options are on.</p>
 <ul>
   <li>1.4.1 (unreleased):
   <ul>
-    <li><b>Bounded solvers:</b> a step that leaves the box is clamped to it when that keeps at least 97% of its predicted decrease, instead of always being scaled as a whole. On problems that are hard because of the bounds, this takes about a third fewer evaluations; results can differ slightly from those of 1.4.0 <a href="https://github.com/devernay/cminpack/issues/311">#311</a></li>
+    <li><b>Bounded solvers:</b> a step that leaves the box is clamped to it when that keeps at least 97% of its predicted decrease, instead of always being scaled as a whole. This takes about half the evaluations on the Moré-Toraldo problems, where many bounds are active, and changes little on average on the others; results can differ from those of 1.4.0 <a href="https://github.com/devernay/cminpack/issues/311">#311</a></li>
   </ul></li>
   <li>1.4.0 (17/12/2026): bound constraints for the Levenberg-Marquardt solvers.
   <ul>
