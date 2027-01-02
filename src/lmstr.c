@@ -38,6 +38,9 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
     real ratio;
     real fnorm, gnorm, pnorm = 0., xnorm = 0., fnorm1, actred, dirder, 
 	    epsmch, prered;
+    /* with bounds, the radius that MINPACK's rule gives after a good LM step */
+    /* (before lmbc_step), and the radius of the xtol tests */
+    real dlm = 0., dstop;
     int info;
     const int bounded = (lb != NULL || ub != NULL);
     real prered_bc = 0., dirder_bc = 0.;
@@ -556,6 +559,7 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
 
 /*           with bounds, take a step that stays in the box (lmbc_step). */
 
+            dlm = pnorm / p5;
             if (bounded) {
                 pnorm = __cminpack_func__(lmbc_step)(n, x, lb, ub, diag,
                                   delta, min(delta,deltal), par, fjac, ldfjac,
@@ -709,12 +713,21 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 ++iter;
             }
 
-/*           tests for convergence. */
+/*           tests for convergence. a good shortened step does not shrink */
+/*           delta, so if every step is shortened, delta may never pass the */
+/*           xtol tests. after a good gauss-newton step that was shortened */
+/*           and is at the rounding level of x, they use the radius that */
+/*           minpack's rule gives for that step before it was shortened. */
 
+            dstop = delta;
+            if (shortened && par == 0. && ratio > p25 &&
+                dlm <= epsmch * xnorm) {
+                dstop = min(delta,dlm);
+            }
             if (fabs(actred) <= ftol && prered <= ftol && p5 * ratio <= 1.) {
                 info = 1;
             }
-            if (delta <= xtol * xnorm) {
+            if (dstop <= xtol * xnorm) {
                 info = 2;
             }
             if (fabs(actred) <= ftol && prered <= ftol && p5 * ratio <= 1. && info == 2) {
@@ -732,7 +745,7 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
             if (fabs(actred) <= epsmch && prered <= epsmch && p5 * ratio <= 1.) {
                 info = 6;
             }
-            if (delta <= epsmch * xnorm) {
+            if (dstop <= epsmch * xnorm) {
                 info = 7;
             }
             if (gnorm <= epsmch) {
