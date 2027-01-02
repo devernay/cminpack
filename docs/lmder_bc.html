@@ -147,9 +147,9 @@
       cannot stop the solver, unless the radius drops to 0. The initial radius, factor times the norm of
       diag*x, uses all the variables. With mode = 2, the norm is that of
       the unbounded functions.</li>
-  <li>In both modes, these tests also stop the solver when the
-      Levenberg-Marquardt step, before it is shortened to stay in the box, is
-      at the rounding level of x.</li>
+  <li>In both modes, these tests also stop the solver after a good
+      Gauss-Newton step, shortened to stay in the box, that is at the rounding
+      level of x (in the norm of diag*x) before it is shortened.</li>
   <li>Known limitation: when a variable is left very close to a bound, but not
       on it, where the Jacobian is huge (sqrt(x[j]) near lb[j] = 0, for
       example), the linear model can be far off there, and the solver can

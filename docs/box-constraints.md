@@ -215,7 +215,7 @@ At each new point, after the Jacobian, the method computes $`g = J^\top f`$ and 
 5. evaluates $`f(x + s)`$, and computes $`\rho`$ with the **exact predicted reduction** of $`s`$;
 6. updates the **radii** $`\Delta`$ and $`\Delta_L`$, and accepts the step if $`\rho \ge 10^{-4}`$, or by a **restart**, when the `xtol` test would otherwise stop the solver after a rejected step that decreased $`\|f\|`$.
 
-The stopping tests are MINPACK's, except that with `mode` 1 the `xtol` test leaves out the variables with the provisional scale 1, and that the restart replaces some `xtol` stops. Two parts of the method, the scale-back of step 1 and the last try of the Cauchy search of step 4, are not needed in practice but make the hypotheses of the convergence theory hold at every iteration; they are called the **two guards** below, to keep them apart from the safeguard.
+The stopping tests are MINPACK's, except that with `mode` 1 the `xtol` test leaves out the variables with the provisional scale 1, that the restart replaces some `xtol` stops, and that the `xtol` test can also hold after a good shortened step, if the step before it was shortened is a Gauss-Newton step at the rounding level of $`x`$. Two parts of the method, the scale-back of step 1 and the last try of the Cauchy search of step 4, are not needed in practice but make the hypotheses of the convergence theory hold at every iteration; they are called the **two guards** below, to keep them apart from the safeguard.
 
 ## 5. The stages of an iteration
 
@@ -382,7 +382,7 @@ Without a Cauchy point, the candidate is not repaired, and is kept if it decreas
 ### 5.10 The trust-region radii
 
 After the evaluation of $`f(x+s)`$, the ratio test is unchanged ($`\rho \ge 10^{-4}`$), with the exact predicted reduction, and the radii are updated ([L616-L662](../src/lmder.c#L616-L662)). There are two:
-- $`\Delta`$, the radius of the theory: it bounds the Cauchy step, and it is the radius of the `xtol` test, except after a tiny LM step ([section 5.12](#512-the-stopping-tests));
+- $`\Delta`$, the radius of the theory: it bounds the Cauchy step, and it is the radius of the `xtol` test;
 - $`\Delta_L \le \Delta`$, the radius of the LM step only.
 
 With "poor", "good" and the "middle band" as in [section 3.2](#32-minpacks-levenberg-marquardt-iteration), $`s`$ the step taken and $`\tau \in [0.1, 0.5]`$ MINPACK's factor, the radii are updated by
@@ -441,19 +441,19 @@ When a step is accepted ([L679-L707](../src/lmder.c#L679-L707)), it is kept in `
 \|Dx\|_{\ne 1} = \Bigl(\sum_{j:\ d_j \ne 1} d_j^2 x_j^2\Bigr)^{1/2} ,
 ```
 
-which leave out the variables whose $`d_j`$ is exactly 1: the provisional scale of a variable that started on a bound (or of a zero column, as in MINPACK), as long as its column norm has not exceeded 1. The initial $`\Delta = \text{factor}\cdot\|Dx\|`$ uses the whole norm. *Why:* on HS25, $`x_1 = 100`$ starts on its bound with $`d_1 = 1`$, so $`\|Dx\| \approx 100`$ comes from $`x_1`$ alone, and the test would stop the solver after one Gauss-Newton step, far from the solution. Leaving terms out can only delay an `xtol` stop; if every $`d_j`$ is 1, the run ends on another test. With `mode` 2, and without bounds, the norm is MINPACK's ([L709-L730](../src/lmder.c#L709-L730)).
+which leave out the variables whose $`d_j`$ is exactly 1: the provisional scale of a variable that started on a bound (or of a zero column, as in MINPACK), as long as its column norm has not exceeded 1. The initial $`\Delta = \text{factor}\cdot\|Dx\|`$ uses the whole norm. *Why:* on HS25, $`x_1 = 100`$ starts on its bound with $`d_1 = 1`$, so $`\|Dx\| \approx 100`$ comes from $`x_1`$ alone, and the test would stop the solver after one Gauss-Newton step, far from the solution. Leaving terms out can only delay an `xtol` stop; if every $`d_j`$ is 1, the run ends on another test. With `mode` 2, and without bounds, the norm is MINPACK's ([L709-L731](../src/lmder.c#L709-L731)).
 
-In both modes, the radius of these two tests is also lowered when the LM step $`p`$ of [section 5.4](#54-the-levenberg-marquardt-step-and-the-scale-back) is at the rounding level of $`x`$:
+In both modes, the `xtol` and `info` 7 tests use another radius after a good shortened step $`s`$ with $`\lambda = 0`$ (a Gauss-Newton step), if the step $`p`$ of [section 5.4](#54-the-levenberg-marquardt-step-and-the-scale-back), before it is shortened, is at the rounding level of $`x`$:
 
 ```math
 \Delta_{\text{stop}} =
 \begin{cases}
-\min(\Delta,\ 2\|Dp\|) & \text{if } 2\|Dp\| \le \varepsilon\,\|Dx\|_{\ne 1},
+\min(\Delta,\ 2\|Dp\|) & \text{good shortened step with } \lambda = 0 \text{ and } 2\|Dp\| \le \varepsilon\,\|Dx\|_{\ne 1},
 \\ \Delta & \text{otherwise}
 \end{cases}
 ```
 
-(with $`\|Dx\|`$ in `mode` 2) replaces $`\Delta`$ in them, and only there: the iteration keeps $`\Delta`$. *Why:* $`2\|Dp\|`$ is the radius that MINPACK's rule gives after a good step $`p`$, but a good shortened step does not shrink $`\Delta`$ ([section 5.10](#510-the-trust-region-radii)). At a degenerate solution with a zero residual, every step can be shortened; then $`\Delta`$ stays large, $`\|f\|`$ keeps decreasing by large factors so that the `ftol` test does not hold either, and the solver would run until `maxfev` at the solution. The condition uses $`\varepsilon`$ and not `xtol`, so that the stop cannot come before the last digits of $`x`$ are settled.
+(with $`\|Dx\|`$ in `mode` 2) replaces $`\Delta`$ in the tests; the iteration keeps $`\Delta`$. *Why:* $`2\|Dp\|`$ is the radius that MINPACK's rule gives after the good step $`p`$, but a good shortened step does not shrink $`\Delta`$ ([section 5.10](#510-the-trust-region-radii)). At a solution with a zero residual, the multipliers of the active bounds are zero, and every step can be shortened. Then $`\Delta`$ stays large, $`\|f\|`$ keeps decreasing by large factors, so that the `ftol` test does not hold either, and the solver can run until `maxfev` at the solution. The condition asks for $`\varepsilon`$ instead of `xtol`, and for a good Gauss-Newton step, because a tiny LM step alone does not show convergence: it can come from a small $`\Delta_L`$ or precede a rejected trial, far from a solution.
 
 ### 5.13 `lmstr_bc`
 
@@ -566,7 +566,7 @@ The theory of [section 9](#9-convergence) says nothing about where the solver st
 ### 10.1 The test program `tlmbcc`
 
 [`examples/tlmbcc.c`](../examples/tlmbcc.c) is a self-checking test, run in every precision (`stlmbcc`, `tlmbcc`, `ldtlmbcc` and the C++ `half` build) by CTest and by the Makefile's `check` target. It prints one line per run, with its calls of the user's callback, $`\|f\|`$ and the stationarity measure, and fails if any check fails. It has four parts:
-- **API tests.** With `NULL` and with infinite bounds, the six bounded functions give bit-identical `x`, `fvec`, `info`, `nfev` and `njev` to the unbounded ones; invalid input ($`\ell_j \gt u_j`$, NaN, $`x_0`$ outside the box, a `NULL` `wab` with a finite bound) gives `info` 0 without a call; [`lmdif_bc`](../src/lmdif.c) spends no evaluation on a variable with equal bounds, and its `nfev` counts every call.
+- **API tests.** With `NULL` and with infinite bounds, the six bounded functions give bit-identical `x`, `fvec`, `info`, `nfev` and `njev` to the unbounded ones; invalid input ($`\ell_j \gt u_j`$, NaN, $`x_0`$ outside the box, a `NULL` `wab` with a finite bound) gives `info` 0 without a call; [`lmdif_bc`](../src/lmdif.c) spends no evaluation on a variable with equal bounds, and its `nfev` counts every call. The `xtol` test with $`\Delta_{\text{stop}}`$ ([section 5.12](#512-the-stopping-tests)) must stop Kojima-Shindo from 36 starts, and must not stop a three-equation problem in $`\sqrt{x_j}`$ at a restart, far from its solution.
 - **The problems of [section 3.4](#34-the-test-problems)**, with [`lmder1_bc`](../src/lmder1.c), [`lmdif1_bc`](../src/lmdif1.c) and [`lmstr1_bc`](../src/lmstr1.c), and for some also the long forms with `mode` 2. A run passes if `info` is 1 to 4, $`x`$ is in the box and no call left it, $`x`$ is stationary to $`\varepsilon^{1/4}`$ (the `ftol` test stops nonzero-residual problems with a gradient of that order), $`x`$ matches the solution where it is known (to $`10\sqrt{\varepsilon}`$, or to $`\sqrt{\mathrm{tol}}`$ for nonzero residuals), and `lmstr1_bc` reaches the $`\|f\|`$ of `lmder1_bc`. The runs without a unique solution, or that end at a local minimizer (parts of problems 18 to 24), are checked on $`\|f\|`$ or for the guarantees only, each with its reason in `tlmbcc.c`. The analytic Jacobians are checked against central differences, and problems 18 to 24 against independent transcriptions in Python. Some runs gate particular rules: HATFLDB from $`x_2 = 0`$ and from $`x_3 = x_4 = 0`$ (the repair and $`\Delta_L`$), NONSCOMP with $`n = 25`$ and the Moré-Toraldo seed 5 ($`\Delta_L`$), HS25 with `mode` 1 (the rescaling and the `xtol` test), DECONVB (the fixing rule), and HATFLDB with the huge Jacobian from $`(0.5, 0, 0, 0)`$ (the restart).
 - **The difference retry** of [section 5.1](#51-the-jacobian-of-lmdif_bc), on the linear function with $`x_1 \ge 0`$ and the helical valley with $`x_1 \le 0`$.
 - **The MGH problems with a bound** on $`x_1`$, halfway between the start and the unbounded solution, in the spirit of [[CGT88b]](#ref-cgt88b): the guarantees in every precision, and stationarity to $`10^{-3}`$ in double precision, except where no minimizer exists in the box (Osborne 1) or where an `ftol` stop allows a large measure (the rank-1 linear function, checked on $`\|f\|`$).
@@ -588,7 +588,7 @@ Unless stated otherwise, the measurements are in double precision, on macOS arm6
 
 The criterion is the same everywhere; only $`\|f\|_{\text{best}}`$ depends on the solvers or rules compared, so counts are comparable within a table, and may differ by a few runs between tables.
 
-The measurements precede the stop on a tiny LM step ([section 5.12](#512-the-stopping-tests)). Measured again with it on these three sets, every run reaches the same $`\|f\|`$ to within rounding or a lower one, and the evaluations decrease by less than 1%.
+The measurements precede the use of $`\Delta_{\text{stop}}`$ in the stopping tests ([section 5.12](#512-the-stopping-tests)). Measured again with it on these three sets, 5 of the 1050 runs change, none ends at a higher $`\|f\|`$, and the evaluations of each set decrease by less than 1%.
 
 ### 10.3 The hard set
 
@@ -747,6 +747,8 @@ On PALMER1 (problem 22), whose solutions form a curve that ends on a bound, the 
 ### 11.6 Where the solver stops
 
 `info` 1 to 4 reports convergence, but MINPACK's tests do not prove stationarity, and the relative `ftol` test can stop just short of a solution at a nonzero residual. On FJS_EXTROS_A (problem 21), `lmder1_bc` and `lmstr1_bc` in single precision reach $`\bar x`$ as a trial point whose relative decrease of $`\|f\|^2`$ ($`6.8 \cdot 10^{-9}`$) is below $`\varepsilon`$, so $`\rho = 0`$ and the `ftol` test stops at the previous point, with a stationarity measure of $`1.3 \cdot 10^{-3}`$; in double precision they end at $`\bar x`$. On the large-residual MGH problems (MGH 2, 3 and 7), an `ftol` stop likewise leaves a large stationarity measure.
+
+The `xtol` test with $`\Delta_{\text{stop}}`$ ([section 5.12](#512-the-stopping-tests)) can stop too early in single precision: on random problems with bounds, 51 of 177,814 runs (0.03%) end at a $`\|f\|`$ more than 0.1% higher than with $`\Delta`$ alone, against none of 15,129 in double precision.
 
 ### 11.7 Open questions
 
@@ -934,7 +936,7 @@ The functions are declared in [`include/cminpack.h`](../include/cminpack.h), in 
 - **`x`:** on input, a starting point in the box; on output, the final estimate, in the box. A variable is on a bound exactly when $`x_j = \ell_j`$ or $`x_j = u_j`$.
 - **`wab`:** a work array of $`3n`$ reals at the end of the long forms (the gradient, which must survive [`lmpar`](../src/lmpar.c), the Cauchy point and the Cauchy step, and between iterations the last step); it may be `NULL` if no bound is finite.
 - **`lwa`:** at least $`8n + m`$ for [`lmder1_bc`](../src/lmder1.c) and [`lmstr1_bc`](../src/lmstr1.c), and $`mn + 8n + m`$ for [`lmdif1_bc`](../src/lmdif1.c).
-- **Return value:** the `info` of the unbounded function ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), with the same meanings (the short forms map 8 to 4), except that with `mode` 1 the `xtol` test leaves out the variables whose scale is still the provisional 1, that in both modes it also holds after an LM step at the rounding level of $`x`$ ([section 5.12](#512-the-stopping-tests)), and 0 for the invalid inputs and non-finite values of [section 7](#7-edge-cases).
+- **Return value:** the `info` of the unbounded function ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), with the same meanings (the short forms map 8 to 4), except that with `mode` 1 the `xtol` test leaves out the variables whose scale is still the provisional 1, that in both modes it also holds after a good shortened step whose Gauss-Newton step is at the rounding level of $`x`$ ([section 5.12](#512-the-stopping-tests)), and 0 for the invalid inputs and non-finite values of [section 7](#7-edge-cases).
 - **Covariance:** [`covar`](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c) and [`covar1`](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar1.c) work on the returned `fjac` and `ipvt`. A frozen variable, or one with equal bounds, has a zero column, which `covar` treats as singular ([`src/covar.c` L79-85](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c#L79-L85)), so its variance is reported as 0, which is not an uncertainty estimate; `covar1` then divides the residual sum of squares by $`m`$ minus the estimated rank of the Jacobian, the number of free variables when the free columns have full rank ([`src/covar1.c` L151-160](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar1.c#L151-L160)).
 
 For example, in C, with any precision's `real`:
@@ -1053,7 +1055,7 @@ Notes on the problems (what each one stresses is in [section 3.4](#34-the-test-p
 - **13, GENROSEB.** The solution was computed: the solvers give its active set in every precision, and the first-order condition on $`x_2`$ reduces to $`200t^3 + 61t - 26 = 0`$, whose only real root was computed with 50-digit Newton iterations.
 - **14, HS25.** The flat start gives the columns of $`x_2`$ and $`x_3`$ norms of about $`10^{-9}`$; the SIF file truncates the exponent $`2/3`$ to 0.66666666666, and the test uses $`2/3`$, which gives the zero residual.
 - **15, propane.** The solution was computed with the three solvers from both starts and checked by Newton's method in 50-digit arithmetic, which moves it by $`3 \cdot 10^{-15}`$.
-- **16, Kojima-Shindo.** The problem has a second, non-degenerate solution, $`x = (1, 0, 3, 0)`$; the solvers reach the degenerate one.
+- **16, Kojima-Shindo.** The problem has a second solution, $`x = (1, 0, 3, 0)`$, non-degenerate as a complementarity problem ($`x_i + F_i(x) \gt 0`$ for every $`i`$); from the two starts of the table, the solvers reach the degenerate one.
 - **17, Moré-Toraldo.** The generator ([[dSTVB18]](#ref-dstvb18) section 5.1) draws $`x^*`$, $`H = G\Lambda G^\top`$ ($`G`$ three Householder reflections, $`\Lambda = \mathrm{diag}(10^{\text{ncond}(i-1)/(n-1)})`$), a set of active variables with degenerate or small gradient components, and the bounds that make $`x^*`$ stationary; here $`f(x) = J(x - x^*) + \Lambda^{-1/2}G^\top g^*`$ with $`J = \Lambda^{1/2}G^\top`$, a nonzero residual. The random numbers come from the generator of Park and Miller [[PM88]](#ref-pm88), so the problems are the same everywhere. Seeds: (1) 13 of 16 active bounds degenerate; (2), (3) gradient components down to $`1.3 \cdot 10^{-3}`$ and $`1.9 \cdot 10^{-6}`$; (4) `ncond` = 4; (5) `ncond` = 6, 28 of 30 bounds active.
 - **20, heart dipole.** Set 1's solution was computed with [`lmder1_bc`](../src/lmder1.c) and refined in 60-digit arithmetic. For set 3, both zero-residual points lie outside the box, contrary to [[ACMX92]](#ref-acmx92), so the solution has a nonzero residual with $`x_8 = -20`$ active.
 - **22, PALMER1.** $`f`$ depends on $`B`$, $`C`$ and $`D`$ only through $`BD`$ and $`CD`$, so $`J`$ has rank 3.

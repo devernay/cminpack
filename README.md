@@ -257,8 +257,8 @@ History
 
 * version 1.4.1 (unreleased):
   - **Bounded solvers:** `lmder_bc`, `lmdif_bc`, `lmstr_bc` and their short
-    forms now stop at a solution where every step has to be shortened to stay
-    in the box, instead of sometimes running until `maxfev` (`info` 5) there
+    forms no longer run until `maxfev` (`info` 5), except in rare cases, at a
+    solution where every step has to be shortened to stay in the box
     [#313](https://github.com/devernay/cminpack/issues/313)
 
 * version 1.4.0 (17/12/2026): bound constraints for the Levenberg-Marquardt solvers.

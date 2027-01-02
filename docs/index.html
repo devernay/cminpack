@@ -400,7 +400,7 @@ when those options are on.</p>
 <ul>
   <li>1.4.1 (unreleased):
   <ul>
-    <li><b>Bounded solvers:</b> <code>lmder_bc</code>, <code>lmdif_bc</code>, <code>lmstr_bc</code> and their short forms now stop at a solution where every step has to be shortened to stay in the box, instead of sometimes running until <code>maxfev</code> (<code>info</code> 5) there <a href="https://github.com/devernay/cminpack/issues/313">#313</a></li>
+    <li><b>Bounded solvers:</b> <code>lmder_bc</code>, <code>lmdif_bc</code>, <code>lmstr_bc</code> and their short forms no longer run until <code>maxfev</code> (<code>info</code> 5), except in rare cases, at a solution where every step has to be shortened to stay in the box <a href="https://github.com/devernay/cminpack/issues/313">#313</a></li>
   </ul></li>
   <li>1.4.0 (17/12/2026): bound constraints for the Levenberg-Marquardt solvers.
   <ul>
