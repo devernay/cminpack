@@ -38,9 +38,9 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
     real ratio;
     real fnorm, gnorm, pnorm = 0., xnorm = 0., fnorm1, actred, dirder, 
 	    epsmch, prered;
-    /* with bounds, |D p| of the LM step p before lmbc_step, and the radius */
-    /* of the xtol tests */
-    real pnlm = 0., dstop;
+    /* with bounds, the radius that MINPACK's rule gives after a good LM step */
+    /* (before lmbc_step), and the radius of the xtol tests */
+    real dlm = 0., dstop;
     int info;
     const int bounded = (lb != NULL || ub != NULL);
     real prered_bc = 0., dirder_bc = 0.;
@@ -559,7 +559,7 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
 
 /*           with bounds, take a step that stays in the box (lmbc_step). */
 
-            pnlm = pnorm;
+            dlm = pnorm / p5;
             if (bounded) {
                 pnorm = __cminpack_func__(lmbc_step)(n, x, lb, ub, diag,
                                   delta, min(delta,deltal), par, fjac, ldfjac,
@@ -713,15 +713,16 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 ++iter;
             }
 
-/*           tests for convergence. with bounds, a good shortened step does */
-/*           not shrink delta, so a run whose steps are all shortened might */
-/*           never stop. if the step p before lmbc_step is at the rounding */
-/*           level of x, the tests use the radius that it gives without */
-/*           bounds. */
+/*           tests for convergence. a good shortened step does not shrink */
+/*           delta, so if every step is shortened, delta may never pass the */
+/*           xtol tests. after a good gauss-newton step that was shortened */
+/*           and is at the rounding level of x, they use the radius that */
+/*           minpack's rule gives for that step before it was shortened. */
 
             dstop = delta;
-            if (bounded && pnlm / p5 <= epsmch * xnorm) {
-                dstop = min(delta,pnlm / p5);
+            if (shortened && par == 0. && ratio > p25 &&
+                dlm <= epsmch * xnorm) {
+                dstop = min(delta,dlm);
             }
             if (fabs(actred) <= ftol && prered <= ftol && p5 * ratio <= 1.) {
                 info = 1;
