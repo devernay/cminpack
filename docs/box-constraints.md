@@ -245,23 +245,23 @@ the column is computed again, once, with the step $`\eta`$, still towards the in
 
 ### 5.2 Freezing
 
-With the Jacobian, `lmcore` computes the gradient $`g = J^\top f`$, before the factorization ([L315-L345](../src/lmder.c#L315-L345)), and stops with `info` 0 (4 at a zero residual) if it is not finite. The **frozen set** ([`lmbc_frozen`](../src/lmbc.c#L35-L51)) is
+With the Jacobian, `lmcore` computes the gradient $`g = J^\top f`$, before the factorization ([L318-L348](../src/lmder.c#L318-L348)), and stops with `info` 0 (4 at a zero residual) if it is not finite. The **frozen set** ([`lmbc_frozen`](../src/lmbc.c#L35-L51)) is
 
 ```math
 F = \{\, j : \ell_j = u_j \,\} \;\cup\; \{\, j : x_j = \ell_j,\ g_j \gt 0 \,\} \;\cup\; \{\, j : x_j = u_j,\ g_j \lt 0 \,\} ,
 ```
 
-and the columns $`j \in F`$ of $`J`$ are set to zero, as cmpfit does. MINPACK's QR factorization with column pivoting, [`qrfac`](../src/qrfac.c), moves the zero columns to the end, [`lmpar`](../src/lmpar.c) handles the rank deficiency, and the LM step has $`p_j = 0`$ for $`j \in F`$. Since the frozen columns are zero, the `gtol` test measures the scaled gradient on the variables that are not frozen, which is the part of the gradient that matters for stationarity. The factorization is then checked: a non-finite column norm stops the solver with `info` 0, or 4 at a zero residual ([L352-L364](../src/lmder.c#L352-L364)).
+and the columns $`j \in F`$ of $`J`$ are set to zero, as cmpfit does. MINPACK's QR factorization with column pivoting, [`qrfac`](../src/qrfac.c), moves the zero columns to the end, [`lmpar`](../src/lmpar.c) handles the rank deficiency, and the LM step has $`p_j = 0`$ for $`j \in F`$. Since the frozen columns are zero, the `gtol` test measures the scaled gradient on the variables that are not frozen, which is the part of the gradient that matters for stationarity. The factorization is then checked: a non-finite column norm stops the solver with `info` 0, or 4 at a zero residual ([L355-L367](../src/lmder.c#L355-L367)).
 
 ### 5.3 The scaling
 
 With `mode` 1, MINPACK's $`d_j`$ is the largest column norm seen so far, and never decreases. Bounded iterates can be exactly on a bound, where the Jacobian can be huge (for example $`d\sqrt{x}/dx`$ at $`x = 0`$, problem 4), and one such norm would make $`x_j`$'s scale huge for the rest of the run, freezing it in practice. So, with `mode` 1:
-- **at the first iteration, $`d_j = 1`$ for a variable that starts on a bound** ([L366-L382](../src/lmder.c#L366-L382)), as MINPACK does for a zero column (a variable frozen at the start already has a zero column). This value is provisional: once $`x_j`$ leaves the bound, MINPACK's update makes $`d_j`$ the column norm if that is larger;
-- **$`d_j`$ is not updated while $`x_j`$ is on a bound** ([L462-L476](../src/lmder.c#L462-L476)).
+- **at the first iteration, $`d_j = 1`$ for a variable that starts on a bound** ([L369-L385](../src/lmder.c#L369-L385)), as MINPACK does for a zero column (a variable frozen at the start already has a zero column). This value is provisional: once $`x_j`$ leaves the bound, MINPACK's update makes $`d_j`$ the column norm if that is larger;
+- **$`d_j`$ is not updated while $`x_j`$ is on a bound** ([L465-L479](../src/lmder.c#L465-L479)).
 
-With `mode` 2, $`D`$ is the user's and is not changed. The initial radius is MINPACK's, $`\Delta = \text{factor}\cdot\|Dx\|`$, and the second radius $`\Delta_L`$ of [section 5.10](#510-the-trust-region-radii) starts equal to it ([L384-L411](../src/lmder.c#L384-L411)).
+With `mode` 2, $`D`$ is the user's and is not changed. The initial radius is MINPACK's, $`\Delta = \text{factor}\cdot\|Dx\|`$, and the second radius $`\Delta_L`$ of [section 5.10](#510-the-trust-region-radii) starts equal to it ([L387-L414](../src/lmder.c#L387-L414)).
 
-**Rescaling the radii** (`mode` 1, [L478-L494](../src/lmder.c#L478-L494)). When the update at a new Jacobian makes $`D`$ grow, $`\Delta`$ and $`\Delta_L`$ are multiplied by the same factor
+**Rescaling the radii** (`mode` 1, [L481-L497](../src/lmder.c#L481-L497)). When the update at a new Jacobian makes $`D`$ grow, $`\Delta`$ and $`\Delta_L`$ are multiplied by the same factor
 
 ```math
 r = \frac{\|D_{\text{new}}\, s\|}{\|D_{\text{old}}\, s\|} \;\ge\; 1 ,
@@ -271,13 +271,13 @@ where $`s`$ is the last accepted step, and $`\lambda`$ (only the starting value 
 
 ### 5.4 The Levenberg-Marquardt step and the scale-back
 
-`lmpar` computes the LM step $`p`$, as in MINPACK, for the radius $`\min(\Delta, \Delta_L)`$ ([L501-L507](../src/lmder.c#L501-L507)). $`\Delta_L`$ is **binding** when $`\Delta_L \lt \Delta`$ and `lmpar` returned $`\lambda \gt 0`$.
+`lmpar` computes the LM step $`p`$, as in MINPACK, for the radius $`\min(\Delta, \Delta_L)`$ ([L504-L510](../src/lmder.c#L504-L510)). $`\Delta_L`$ is **binding** when $`\Delta_L \lt \Delta`$ and `lmpar` returned $`\lambda \gt 0`$.
 
-**The scale-back** ([L518-L534](../src/lmder.c#L518-L534)). If $`\|Dp\| \gt 1.1\min(\Delta, \Delta_L)`$, which only `lmpar`'s 10th exit can return ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), $`p`$ is scaled to $`\|Dp\| = 1.1\min(\Delta, \Delta_L)`$, and the step counts as shortened. *Why:* every step then stays within a fixed multiple of its radius, which the convergence theory needs; it is the first of the two guards.
+**The scale-back** ([L521-L537](../src/lmder.c#L521-L537)). If $`\|Dp\| \gt 1.1\min(\Delta, \Delta_L)`$, which only `lmpar`'s 10th exit can return ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), $`p`$ is scaled to $`\|Dp\| = 1.1\min(\Delta, \Delta_L)`$, and the step counts as shortened. *Why:* every step then stays within a fixed multiple of its radius, which the convergence theory needs; it is the first of the two guards.
 
 `lmpar`'s other exits can also return a step much shorter than the radius, which MINPACK's radius rule then turns into a smaller radius after a good step: with the rows $`(1, 1)`$ and $`(0, 0)`$ of $`J`$, $`f = (-1, 0)`$, $`D = \mathrm{diag}(10, 0.1)`$ and $`\Delta = 1`$, `lmpar` returns $`\lambda \approx 10^{-18}`$ and $`\|Dp\| \approx 0.1\,\Delta`$. The proof shows that this happens only when $`\Delta`$ is large compared with the gradient, so not once the radius is small.
 
-On the first iteration, MINPACK reduces the initial radius to the first step's length; the bounded solvers use the length of the LM step *before* the later stages shorten it (after the scale-back), for $`\Delta`$ and for $`\Delta_L`$ ([L536-L548](../src/lmder.c#L536-L548)). With the length of the shortened step, as in cmpfit, a start near a bound would make the radius tiny, and the `xtol` test would stop the solver far from the solution. The radii of this first trial at each point are kept for the restart of [section 5.11](#511-the-restart).
+On the first iteration, MINPACK reduces the initial radius to the first step's length; the bounded solvers use the length of the LM step *before* the later stages shorten it (after the scale-back), for $`\Delta`$ and for $`\Delta_L`$ ([L539-L551](../src/lmder.c#L539-L551)). With the length of the shortened step, as in cmpfit, a start near a bound would make the radius tiny, and the `xtol` test would stop the solver far from the solution. The radii of this first trial at each point are kept for the restart of [section 5.11](#511-the-restart).
 
 ### 5.5 The fixing rule
 
@@ -319,7 +319,7 @@ The model decrease is computed for the step actually taken ([`lmbc_decrease`](..
 \|J s\| = \|R\,\Pi^\top s\| ,
 ```
 
-where $`J\Pi = QR`$ is the QR factorization of the frozen Jacobian. This is exact because $`s_j = 0`$ for $`j \in F`$, so the frozen Jacobian and the full one give the same $`Js`$. It costs $`O(n^2)`$ and no function evaluation. The directional derivative used by MINPACK's shrink factor $`\tau`$ (`dirder`) is likewise replaced by $`g^\top s/\|f\|^2`$. MINPACK's own computation of `prered` and `dirder` is left in place; its results are overwritten when there are bounds ([L597-L602](../src/lmder.c#L597-L602)).
+where $`J\Pi = QR`$ is the QR factorization of the frozen Jacobian. This is exact because $`s_j = 0`$ for $`j \in F`$, so the frozen Jacobian and the full one give the same $`Js`$. It costs $`O(n^2)`$ and no function evaluation. The directional derivative used by MINPACK's shrink factor $`\tau`$ (`dirder`) is likewise replaced by $`g^\top s/\|f\|^2`$. MINPACK's own computation of `prered` and `dirder` is left in place; its results are overwritten when there are bounds ([L601-L606](../src/lmder.c#L601-L606)).
 
 ### 5.8 The Cauchy step
 
@@ -381,8 +381,8 @@ Without a Cauchy point, the candidate is not repaired, and is kept if it decreas
 
 ### 5.10 The trust-region radii
 
-After the evaluation of $`f(x+s)`$, the ratio test is unchanged ($`\rho \ge 10^{-4}`$), with the exact predicted reduction, and the radii are updated ([L612-L658](../src/lmder.c#L612-L658)). There are two:
-- $`\Delta`$, the radius of the theory: it bounds the Cauchy step, and it is the radius of the `xtol` test;
+After the evaluation of $`f(x+s)`$, the ratio test is unchanged ($`\rho \ge 10^{-4}`$), with the exact predicted reduction, and the radii are updated ([L616-L662](../src/lmder.c#L616-L662)). There are two:
+- $`\Delta`$, the radius of the theory: it bounds the Cauchy step, and it is the radius of the `xtol` test, except after a tiny LM step ([section 5.12](#512-the-stopping-tests));
 - $`\Delta_L \le \Delta`$, the radius of the LM step only.
 
 With "poor", "good" and the "middle band" as in [section 3.2](#32-minpacks-levenberg-marquardt-iteration), $`s`$ the step taken and $`\tau \in [0.1, 0.5]`$ MINPACK's factor, the radii are updated by
@@ -428,24 +428,36 @@ So $`0 \lt \Delta_L \le \Delta`$ at every iteration, unless a zero step makes bo
 
 ### 5.11 The restart
 
-After the radius update ([L660-L673](../src/lmder.c#L660-L673)), if the trial step is rejected ($`\rho \lt 10^{-4}`$) although it decreased the sum of squares (actual and predicted reductions both positive), $`\Delta`$ is at the `xtol` threshold ($`\Delta \le \text{xtol}\cdot\|Dx\|`$), and the `ftol` test does not stop the solver, the trial point is accepted, and $`\Delta`$ and $`\Delta_L`$ are reset to the radii of the first trial at the point just left (at the starting point, after MINPACK's first-iteration cut of the radius to the step length); $`\lambda`$ is not reset, since `lmpar` clamps its starting value to its own bounds. All the stopping tests then apply at the new point: with `maxfev` reached, for example, the solver stops with `info` 5 instead of the `xtol` stop.
+After the radius update ([L664-L677](../src/lmder.c#L664-L677)), if the trial step is rejected ($`\rho \lt 10^{-4}`$) although it decreased the sum of squares (actual and predicted reductions both positive), $`\Delta`$ is at the `xtol` threshold ($`\Delta \le \text{xtol}\cdot\|Dx\|`$), and the `ftol` test does not stop the solver, the trial point is accepted, and $`\Delta`$ and $`\Delta_L`$ are reset to the radii of the first trial at the point just left (at the starting point, after MINPACK's first-iteration cut of the radius to the step length); $`\lambda`$ is not reset, since `lmpar` clamps its starting value to its own bounds. All the stopping tests then apply at the new point: with `maxfev` reached, for example, the solver stops with `info` 5 instead of the `xtol` stop.
 
 *Why:* when the radius reaches the `xtol` threshold through rejected trials, the stop says that the model is inaccurate at every larger radius, not that the iterates converge, and the solver holds a point with a lower sum of squares. Under a Jacobian column that grows without bound at a face, the model of a variable a hair inside the bound can overestimate the decrease by a factor $`10^4`$ at every such radius ([section 11.3](#113-huge-jacobians-on-a-face)). Each restart costs an evaluation and lowers the sum of squares, so `maxfev` bounds their number; the restart needs `xtol` > 0, so the method without stopping tests, which the theory is about, never restarts.
 
 ### 5.12 The stopping tests
 
-When a step is accepted ([L675-L703](../src/lmder.c#L675-L703)), it is kept in `wab + n` for the rescaling of [section 5.3](#53-the-scaling), and the norm $`\|Dx\|`$ of the `xtol` test is computed. With `mode` 1, the `xtol` test (`info` 2 or 3) and the `info` 7 test become
+When a step is accepted ([L679-L707](../src/lmder.c#L679-L707)), it is kept in `wab + n` for the rescaling of [section 5.3](#53-the-scaling), and the norm $`\|Dx\|`$ of the `xtol` test is computed. With `mode` 1, the `xtol` test (`info` 2 or 3) and the `info` 7 test become
 
 ```math
 \Delta \le \text{xtol}\cdot\|Dx\|_{\ne 1}, \qquad \Delta \le \varepsilon\,\|Dx\|_{\ne 1}, \qquad
 \|Dx\|_{\ne 1} = \Bigl(\sum_{j:\ d_j \ne 1} d_j^2 x_j^2\Bigr)^{1/2} ,
 ```
 
-which leave out the variables whose $`d_j`$ is exactly 1: the provisional scale of a variable that started on a bound (or of a zero column, as in MINPACK), as long as its column norm has not exceeded 1. The initial $`\Delta = \text{factor}\cdot\|Dx\|`$ uses the whole norm. *Why:* on HS25, $`x_1 = 100`$ starts on its bound with $`d_1 = 1`$, so $`\|Dx\| \approx 100`$ comes from $`x_1`$ alone, and the test would stop the solver after one Gauss-Newton step, far from the solution. Leaving terms out can only delay an `xtol` stop; if every $`d_j`$ is 1, the run ends on another test. With `mode` 2, and without bounds, the tests are MINPACK's ([L705-L718](../src/lmder.c#L705-L718)).
+which leave out the variables whose $`d_j`$ is exactly 1: the provisional scale of a variable that started on a bound (or of a zero column, as in MINPACK), as long as its column norm has not exceeded 1. The initial $`\Delta = \text{factor}\cdot\|Dx\|`$ uses the whole norm. *Why:* on HS25, $`x_1 = 100`$ starts on its bound with $`d_1 = 1`$, so $`\|Dx\| \approx 100`$ comes from $`x_1`$ alone, and the test would stop the solver after one Gauss-Newton step, far from the solution. Leaving terms out can only delay an `xtol` stop; if every $`d_j`$ is 1, the run ends on another test. With `mode` 2, and without bounds, the norm is MINPACK's ([L709-L730](../src/lmder.c#L709-L730)).
+
+In both modes, the radius of these two tests is also lowered when the LM step $`p`$ of [section 5.4](#54-the-levenberg-marquardt-step-and-the-scale-back) is at the rounding level of $`x`$:
+
+```math
+\Delta_{\text{stop}} =
+\begin{cases}
+\min(\Delta,\ 2\|Dp\|) & \text{if } 2\|Dp\| \le \varepsilon\,\|Dx\|_{\ne 1},
+\\ \Delta & \text{otherwise}
+\end{cases}
+```
+
+(with $`\|Dx\|`$ in `mode` 2) replaces $`\Delta`$ in them, and only there: the iteration keeps $`\Delta`$. *Why:* $`2\|Dp\|`$ is the radius that MINPACK's rule gives after a good step $`p`$, but a good shortened step does not shrink $`\Delta`$ ([section 5.10](#510-the-trust-region-radii)). At a degenerate solution with a zero residual, every step can be shortened; then $`\Delta`$ stays large, $`\|f\|`$ keeps decreasing by large factors so that the `ftol` test does not hold either, and the solver would run until `maxfev` at the solution. The condition uses $`\varepsilon`$ and not `xtol`, so that the stop cannot come before the last digits of $`x`$ are settled.
 
 ### 5.13 `lmstr_bc`
 
-[`lmstr`](../src/lmstr.c) does not store $`J`$: it builds the triangular factor $`R`$ one Jacobian row at a time with [`rwupdt`](../src/rwupdt.c). If $`J = QR`$, zeroing column $`j`$ of $`J`$ only zeroes column $`j`$ of $`R`$, which stays triangular. So [`lmstr_bc`](../src/lmstr.c) builds $`R`$ exactly as `lmstr` does, computes the gradient as $`g = R^\top(Q^\top f)`$, zeroes the frozen columns of $`R`$ ([`src/lmstr.c` L317-L349](../src/lmstr.c#L317-L349)), and lets `lmstr`'s existing rank-deficient path ([`qrfac`](../src/qrfac.c) with pivoting) handle the zero diagonal. The rest is the iteration of [`lmder_bc`](../src/lmder.c), with the same blocks in `lmstrcore`.
+[`lmstr`](../src/lmstr.c) does not store $`J`$: it builds the triangular factor $`R`$ one Jacobian row at a time with [`rwupdt`](../src/rwupdt.c). If $`J = QR`$, zeroing column $`j`$ of $`J`$ only zeroes column $`j`$ of $`R`$, which stays triangular. So [`lmstr_bc`](../src/lmstr.c) builds $`R`$ exactly as `lmstr` does, computes the gradient as $`g = R^\top(Q^\top f)`$, zeroes the frozen columns of $`R`$ ([`src/lmstr.c` L320-L352](../src/lmstr.c#L320-L352)), and lets `lmstr`'s existing rank-deficient path ([`qrfac`](../src/qrfac.c) with pivoting) handle the zero diagonal. The rest is the iteration of [`lmder_bc`](../src/lmder.c), with the same blocks in `lmstrcore`.
 
 ## 6. Parameters
 
@@ -459,8 +471,8 @@ The stages of [section 5](#5-the-stages-of-an-iteration) use a few constants of 
 | `LMBC_MAXHALF` | 60 | [`lmbc.c` L97-L99](../src/lmbc.c#L97-L99) | the halvings of the Cauchy search | $`2^{-60} \approx 10^{-18}`$: enough whenever $`\lVert JD^{-1}\rVert ^2 \le n`$ and $`\lVert D^{-1}g\rVert `$ is not tiny |
 | `LMBC_LASTT` | 1.8 | [`lmbc.c` L101-L103](../src/lmbc.c#L101-L103) | the last try $`\hat t = \min(t_0, 1.8/\hat\beta)`$ | $`2(1 - \mu_0)`$, the largest $`t\hat\beta`$ for which the decrease condition is proved |
 | snapping tolerance | $`\varepsilon\max(\lvert\text{bound}\rvert, \lvert x_j\rvert)`$ | [`lmbc.c` L420-L442](../src/lmbc.c#L420-L442) | snap a point within rounding of a bound onto it ([section 5.6](#56-shortening-and-snapping)) | relative to the bound and to $`x_j`$, so that a bound at 0 snaps, but 0 for a variable leaving a bound at 0 |
-| $`\Delta_L`$ floor | $`\Delta_L/2`$ | [L612-L658](../src/lmder.c#L612-L658) | the smallest $`\Delta_L^+`$ after a good shortened step ([section 5.10](#510-the-trust-region-radii)) | lets $`\Delta_L`$ follow short steps, at most halving it per step |
-| provisional scale | 1 | [L366-L382](../src/lmder.c#L366-L382) | $`d_j`$ of a variable that starts on a bound ([section 5.3](#53-the-scaling)) | MINPACK's value for a zero column |
+| $`\Delta_L`$ floor | $`\Delta_L/2`$ | [L616-L662](../src/lmder.c#L616-L662) | the smallest $`\Delta_L^+`$ after a good shortened step ([section 5.10](#510-the-trust-region-radii)) | lets $`\Delta_L`$ follow short steps, at most halving it per step |
+| provisional scale | 1 | [L369-L385](../src/lmder.c#L369-L385) | $`d_j`$ of a variable that starts on a bound ([section 5.3](#53-the-scaling)) | MINPACK's value for a zero column |
 | retry threshold | $`10\,\varepsilon\max_k\lvert f_k\rvert`$, for $`\lvert x_j\rvert \lt 1`$ | [`lmdif.c` L288-L359](../src/lmdif.c#L288-L359) | a difference column that is rounding noise is computed again ([section 5.1](#51-the-jacobian-of-lmdif_bc)) | ten rounding errors of the largest residual |
 | fixing-rule limit | $`n \le 2/\varepsilon`$ | [`lmbc.c` L316-L397](../src/lmbc.c#L316-L397) | the largest $`n`$ for which the fixing rule runs ([section 5.5](#55-the-fixing-rule)) | the largest integer that a real holds exactly, with its neighbours |
 
@@ -575,6 +587,8 @@ Unless stated otherwise, the measurements are in double precision, on macOS arm6
 - and, where the solution $`x^*`$ is unique, $`\max_j |x_j - x^*_j|/(1 + |x^*_j|) \le 10^{-3}`$ (on NONSCOMP with $`n = 25`$, $`\|f\|`$ cannot tell a stall in its curved valley from the solution).
 
 The criterion is the same everywhere; only $`\|f\|_{\text{best}}`$ depends on the solvers or rules compared, so counts are comparable within a table, and may differ by a few runs between tables.
+
+The measurements precede the stop on a tiny LM step ([section 5.12](#512-the-stopping-tests)). Measured again with it on these three sets, every run reaches the same $`\|f\|`$ to within rounding or a lower one, and the evaluations decrease by less than 1%.
 
 ### 10.3 The hard set
 
@@ -920,7 +934,7 @@ The functions are declared in [`include/cminpack.h`](../include/cminpack.h), in 
 - **`x`:** on input, a starting point in the box; on output, the final estimate, in the box. A variable is on a bound exactly when $`x_j = \ell_j`$ or $`x_j = u_j`$.
 - **`wab`:** a work array of $`3n`$ reals at the end of the long forms (the gradient, which must survive [`lmpar`](../src/lmpar.c), the Cauchy point and the Cauchy step, and between iterations the last step); it may be `NULL` if no bound is finite.
 - **`lwa`:** at least $`8n + m`$ for [`lmder1_bc`](../src/lmder1.c) and [`lmstr1_bc`](../src/lmstr1.c), and $`mn + 8n + m`$ for [`lmdif1_bc`](../src/lmdif1.c).
-- **Return value:** the `info` of the unbounded function ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), with the same meanings (the short forms map 8 to 4), except that with `mode` 1 the `xtol` test leaves out the variables whose scale is still the provisional 1 ([section 5.12](#512-the-stopping-tests)), and 0 for the invalid inputs and non-finite values of [section 7](#7-edge-cases).
+- **Return value:** the `info` of the unbounded function ([section 3.2](#32-minpacks-levenberg-marquardt-iteration)), with the same meanings (the short forms map 8 to 4), except that with `mode` 1 the `xtol` test leaves out the variables whose scale is still the provisional 1, that in both modes it also holds after an LM step at the rounding level of $`x`$ ([section 5.12](#512-the-stopping-tests)), and 0 for the invalid inputs and non-finite values of [section 7](#7-edge-cases).
 - **Covariance:** [`covar`](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c) and [`covar1`](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar1.c) work on the returned `fjac` and `ipvt`. A frozen variable, or one with equal bounds, has a zero column, which `covar` treats as singular ([`src/covar.c` L79-85](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar.c#L79-L85)), so its variance is reported as 0, which is not an uncertainty estimate; `covar1` then divides the residual sum of squares by $`m`$ minus the estimated rank of the Jacobian, the number of free variables when the free columns have full rank ([`src/covar1.c` L151-160](https://github.com/devernay/cminpack/blob/07eea43dd3c6ea7a7bb38433cd06a7a75fda2c07/src/covar1.c#L151-L160)).
 
 For example, in C, with any precision's `real`:

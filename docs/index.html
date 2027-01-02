@@ -398,6 +398,10 @@ when those options are on.</p>
 
 <h2>History</h2>
 <ul>
+  <li>1.4.1 (unreleased):
+  <ul>
+    <li><b>Bounded solvers:</b> <code>lmder_bc</code>, <code>lmdif_bc</code>, <code>lmstr_bc</code> and their short forms now stop at a solution where every step has to be shortened to stay in the box, instead of sometimes running until <code>maxfev</code> (<code>info</code> 5) there <a href="https://github.com/devernay/cminpack/issues/313">#313</a></li>
+  </ul></li>
   <li>1.4.0 (17/12/2026): bound constraints for the Levenberg-Marquardt solvers.
   <ul>
     <li><b>Bound constraints:</b> the new <code>lmder_bc</code>, <code>lmdif_bc</code> and <code>lmstr_bc</code>, and their short forms <code>lmder1_bc</code>, <code>lmdif1_bc</code> and <code>lmstr1_bc</code>, minimize the sum of squares subject to <code>lb &lt;= x &lt;= ub</code>, in every precision and in the C++ wrapper. With no finite bound, they give the same results as <code>lmder</code>, <code>lmdif</code> and <code>lmstr</code>. See the man page <a href="lmder_bc.html">lmder_bc(3)</a>, the <a href="https://github.com/devernay/cminpack/blob/master/docs/box-constraints.md">design and test study</a> and the <a href="https://github.com/devernay/cminpack/blob/master/docs/box-constraints-proof.md">convergence proof</a> <a href="https://github.com/devernay/cminpack/issues/204">#204</a></li>
