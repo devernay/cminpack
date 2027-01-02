@@ -5,7 +5,9 @@
       bit-identical to lmder1/lmdif1/lmstr1 and lmder/lmdif/lmstr; invalid
       bounds or a starting point outside the box give info = 0 without
       calling the function; a variable with equal bounds costs no function
-      evaluation in lmdif_bc, and nfev counts every call.
+      evaluation in lmdif_bc, and nfev counts every call; the xtol tests
+      stop the solver at a solution where every step is shortened, but not
+      just after a restart.
    2. Bound-constrained test problems, solved with lmder1_bc (analytic
       Jacobian), lmdif1_bc (finite differences) and lmstr1_bc (analytic
       Jacobian, one row at a time), and a few with the long forms and
@@ -1892,16 +1894,20 @@ static void vanishing_column(void)
     }
 }
 
-/* API test 5: Kojima-Shindo from 36 starts that lead to its degenerate
-   solution, where every step is shortened. The solvers must stop there,
+/* API test 5: Kojima-Shindo from 36 starts, most of which (27) end at its
+   solution (1, 0, 3, 0). The residual is 0 there, so the active bounds have
+   zero multipliers, and every step can be shortened. The solvers must stop,
    instead of going on to maxfev while |f| decreases to the underflow
-   threshold. Which starts do so without the stopping test for short steps
-   depends on rounding: 4 to 11 of the 72 runs in double and long double,
-   none in single precision, which underflows early. */
+   threshold. Without the xtol tests on the step before it is shortened, 4 to
+   11 of the 72 runs reach maxfev in double and long double, depending on
+   rounding, and none in single precision, which underflows early. A few runs
+   end at a local minimizer with |f| = 2, so |f| is not checked. lmdif1_bc is
+   left out: from a few other starts, it still reaches maxfev in x87 long
+   double, so that it stops from these ones may depend on rounding. */
 static void shortened_steps(void)
 {
     const real tol = SQRT(EPS);
-    int start, solver, j, runs = 0, endless = 0, calls = 0;
+    int start, solver, j, runs = 0, failed = 0, calls = 0;
 
     for (start = 0; start < 36; ++start) {
         for (solver = 0; solver < 3; solver += 2) {  /* not lmdif1_bc */
@@ -1922,17 +1928,68 @@ static void shortened_steps(void)
             d.ncalls = 0; d.outside = 0;
             info = solve_short(solver, &d, 8, 8, x, lb, NULL, tol);
             ++runs;
-            endless += info == 5;
+            failed += info < 1 || info > 4;
             calls += d.ncalls;
             if (d.outside) {
                 fail("Kojima-Shindo: a call outside the box");
             }
         }
     }
-    printf("Kojima-Shindo, 36 starts: %d of %d runs reach maxfev, calls %d\n",
-           endless, runs, calls);
-    if (endless != 0) {
+    printf("Kojima-Shindo, 36 starts: %d of %d runs without info 1 to 4, "
+           "calls %d\n", failed, runs, calls);
+    if (failed != 0) {
         fail("Kojima-Shindo: the solver does not stop");
+    }
+}
+
+/* three equations linear in sqrt(x), with the derivative dsqrt_huge; the
+   zero is at sqrt(x) = (30/19, 891/38, 3/19) */
+static void sqrt3_f(int n, const real *x, real *f)
+{
+    const real s1 = SQRT(x[0]), s2 = SQRT(x[1]), s3 = SQRT(x[2]);
+    (void)n;
+    f[0] = 3 * s1 - 30 * s3;
+    f[1] = 30 * s1 - 2 * s2 - 3 * s3;
+    f[2] = 2 * s1 - s3 - 3;
+}
+static void sqrt3_j(int n, const real *x, real *fj, int ld)
+{
+    const real d1 = dsqrt_huge(x[0]), d2 = dsqrt_huge(x[1]),
+        d3 = dsqrt_huge(x[2]);
+    (void)n;
+    fj[0] = 3 * d1;  fj[ld] = 0;           fj[2 * ld] = -30 * d3;
+    fj[1] = 30 * d1; fj[1 + ld] = -2 * d2; fj[1 + 2 * ld] = -3 * d3;
+    fj[2] = 2 * d1;  fj[2 + ld] = 0;       fj[2 + 2 * ld] = -d3;
+}
+static const problem SQRT3 = { "sqrt, 3 equations", 3, 3, sqrt3_f, sqrt3_j };
+
+/* API test 6: the LM step that leads to a restart (docs/box-constraints.md,
+   "The restart") is tiny, since the radius is, but it must not stop the
+   solver at the restart, where |f| = 12.4. In single and half precision, the
+   solver stops there for other reasons (the radius itself is at the xtol
+   threshold, or half overflows), so |f| and info are only printed. */
+static void stop_after_restart(void)
+{
+    const real tol = SQRT(EPS);
+    int solver;
+
+    for (solver = 0; solver < 3; solver += 2) {  /* not lmdif1_bc */
+        real x[3] = { 100, 2, 3 }, lb[3] = { 0, 0, 0 }, fnorm;
+        int info;
+        cbdata d;
+        d.pb = &SQRT3; d.lb = lb; d.ub = NULL;
+        d.ncalls = 0; d.outside = 0;
+        info = solve_short(solver, &d, 3, 3, x, lb, NULL, tol);
+        fnorm = __cminpack_func__(enorm)(3, fvec);
+        printf("sqrt, 3 equations: %s info %d calls %d |f| %.2e\n",
+               solver == 0 ? "lmder1_bc" : "lmstr1_bc", info, d.ncalls,
+               (double)fnorm);
+        if (d.outside) {
+            fail("sqrt, 3 equations: a call outside the box");
+        }
+        if (EPS < 1e-10 && !(info >= 1 && info <= 4 && fnorm <= tol)) {
+            fail("sqrt, 3 equations: stopped after a restart");
+        }
     }
 }
 
@@ -2046,6 +2103,7 @@ int main(void)
     fixed_variable();
     vanishing_column();
     shortened_steps();
+    stop_after_restart();
 
     for (k = 0; k < 3; ++k) {
         const int solver = k;   /* see run() */
