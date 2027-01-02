@@ -38,6 +38,9 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
     real ratio;
     real fnorm, gnorm, pnorm = 0., xnorm = 0., fnorm1, actred, dirder, 
 	    epsmch, prered;
+    /* with bounds, |D p| of the LM step p before lmbc_step, and the radius */
+    /* of the xtol tests */
+    real pnlm = 0., dstop;
     int info;
     const int bounded = (lb != NULL || ub != NULL);
     real prered_bc = 0., dirder_bc = 0.;
@@ -556,6 +559,7 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
 
 /*           with bounds, take a step that stays in the box (lmbc_step). */
 
+            pnlm = pnorm;
             if (bounded) {
                 pnorm = __cminpack_func__(lmbc_step)(n, x, lb, ub, diag,
                                   delta, min(delta,deltal), par, fjac, ldfjac,
@@ -709,12 +713,20 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
                 ++iter;
             }
 
-/*           tests for convergence. */
+/*           tests for convergence. with bounds, a good shortened step does */
+/*           not shrink delta, so a run whose steps are all shortened might */
+/*           never stop. if the step p before lmbc_step is at the rounding */
+/*           level of x, the tests use the radius that it gives without */
+/*           bounds. */
 
+            dstop = delta;
+            if (bounded && pnlm / p5 <= epsmch * xnorm) {
+                dstop = min(delta,pnlm / p5);
+            }
             if (fabs(actred) <= ftol && prered <= ftol && p5 * ratio <= 1.) {
                 info = 1;
             }
-            if (delta <= xtol * xnorm) {
+            if (dstop <= xtol * xnorm) {
                 info = 2;
             }
             if (fabs(actred) <= ftol && prered <= ftol && p5 * ratio <= 1. && info == 2) {
@@ -732,7 +744,7 @@ static int lmstrcore(__cminpack_decl_fcnderstr_mn__ void *p, int m, int n, real 
             if (fabs(actred) <= epsmch && prered <= epsmch && p5 * ratio <= 1.) {
                 info = 6;
             }
-            if (delta <= epsmch * xnorm) {
+            if (dstop <= epsmch * xnorm) {
                 info = 7;
             }
             if (gnorm <= epsmch) {

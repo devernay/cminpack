@@ -1892,6 +1892,50 @@ static void vanishing_column(void)
     }
 }
 
+/* API test 5: Kojima-Shindo from 36 starts that lead to its degenerate
+   solution, where every step is shortened. The solvers must stop there,
+   instead of going on to maxfev while |f| decreases to the underflow
+   threshold. Which starts do so without the stopping test for short steps
+   depends on rounding: 4 to 11 of the 72 runs in double and long double,
+   none in single precision, which underflows early. */
+static void shortened_steps(void)
+{
+    const real tol = SQRT(EPS);
+    int start, solver, j, runs = 0, endless = 0, calls = 0;
+
+    for (start = 0; start < 36; ++start) {
+        for (solver = 0; solver < 3; solver += 2) {  /* not lmdif1_bc */
+            real x[8], lb[8];
+            int info;
+            cbdata d;
+            x[0] = (real)(2 + start % 2);
+            x[1] = (real)(start / 2 % 3) / 2;
+            x[2] = (real)(2 + start / 6 % 2);
+            x[3] = 0;
+            for (j = 4; j < 8; ++j) {
+                x[j] = (real)(start / 12);
+            }
+            for (j = 0; j < 8; ++j) {
+                lb[j] = 0;
+            }
+            d.pb = &KOJSHIN; d.lb = lb; d.ub = NULL;
+            d.ncalls = 0; d.outside = 0;
+            info = solve_short(solver, &d, 8, 8, x, lb, NULL, tol);
+            ++runs;
+            endless += info == 5;
+            calls += d.ncalls;
+            if (d.outside) {
+                fail("Kojima-Shindo: a call outside the box");
+            }
+        }
+    }
+    printf("Kojima-Shindo, 36 starts: %d of %d runs reach maxfev, calls %d\n",
+           endless, runs, calls);
+    if (endless != 0) {
+        fail("Kojima-Shindo: the solver does not stop");
+    }
+}
+
 /* HATFLDB, x >= 0, x2 <= 0.8, from x0 and with a variable starting on its
    bound, with mode = 1 and mode = 2. HATFLDB_HUGE has the same function,
    and lmdif1_bc never calls the Jacobian, so it is run only with lmder1_bc
@@ -2001,6 +2045,7 @@ int main(void)
     invalid_input();
     fixed_variable();
     vanishing_column();
+    shortened_steps();
 
     for (k = 0; k < 3; ++k) {
         const int solver = k;   /* see run() */
